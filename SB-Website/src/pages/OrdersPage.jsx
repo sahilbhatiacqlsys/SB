@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { Package, Truck, CheckCircle2, Clock, ChevronRight, ShieldCheck, ArrowRight } from "lucide-react";
+import { Package, Truck, CheckCircle2, Clock, ChevronRight, ShieldCheck, ArrowRight, FileText } from "lucide-react";
 
 export default function OrdersPage() {
   const { orders } = useStore();
@@ -17,64 +17,104 @@ export default function OrdersPage() {
   });
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+    <div style={{ maxWidth: "1320px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
       {/* Success Notification if redirected from checkout */}
       {successOrderId && (
         <div
           style={{
-            padding: "1.2rem 1.75rem",
-            borderRadius: "16px",
-            background: "linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(6, 182, 212, 0.15) 100%)",
-            border: "1px solid rgba(16, 185, 129, 0.4)",
+            padding: "1.25rem 1.75rem",
+            background: "var(--brutal-green)",
+            border: "3px solid #000000",
+            boxShadow: "6px 6px 0px #000000",
             marginBottom: "2.5rem",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             flexWrap: "wrap",
-            gap: "1rem"
+            gap: "1rem",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <div style={{ width: "42px", height: "42px", borderRadius: "50%", background: "#10b981", color: "#fff", display: "grid", placeItems: "center" }}>
-              <CheckCircle2 size={24} />
+            <div style={{ width: "42px", height: "42px", background: "#000", color: "#fff", border: "2px solid #000", display: "grid", placeItems: "center" }}>
+              <CheckCircle2 size={24} color="var(--brutal-green)" />
             </div>
             <div>
-              <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "2px" }}>
-                Order #{successOrderId} Confirmed!
+              <h3 style={{ color: "#000", fontSize: "1.2rem", fontWeight: 900, textTransform: "uppercase" }}>
+                ORDER #{successOrderId} CONFIRMED!
               </h3>
-              <p style={{ color: "#cbd5e1", fontSize: "0.85rem" }}>
-                Tracking updates have been dispatched to your registered email &amp; phone.
+              <p style={{ color: "#000", fontSize: "0.85rem", fontWeight: 700 }}>
+                TRACKING UPDATES HAVE BEEN DISPATCHED TO YOUR REGISTERED CONTACT.
               </p>
             </div>
           </div>
-          <span className="badge badge-emerald" style={{ padding: "0.4rem 0.8rem", fontSize: "0.8rem" }}>
-            Instant Fulfillment Queued
+          <span
+            style={{
+              background: "#000000",
+              color: "#ffffff",
+              padding: "4px 10px",
+              fontSize: "0.78rem",
+              fontWeight: 900,
+              textTransform: "uppercase",
+            }}
+          >
+            INSTANT FULFILLMENT QUEUED
           </span>
         </div>
       )}
 
       {/* Header */}
-      <div style={{ marginBottom: "2.5rem" }}>
-        <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem" }}>My Order History</h1>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.92rem" }}>
-          Track real-time shipment status, carrier tracking ID, and download GST invoices.
+      <div style={{ marginBottom: "2rem" }}>
+        <div
+          style={{
+            display: "inline-block",
+            background: "var(--brutal-yellow)",
+            border: "2px solid #000",
+            boxShadow: "3px 3px 0px #000",
+            padding: "2px 8px",
+            fontSize: "0.75rem",
+            fontWeight: 900,
+            textTransform: "uppercase",
+            marginBottom: "0.6rem",
+          }}
+        >
+          LOGISTICS // REAL-TIME DISPATCH
+        </div>
+        <h1 style={{ fontSize: "2.4rem", color: "#000", fontWeight: 900, textTransform: "uppercase" }}>
+          MY ORDER HISTORY
+        </h1>
+        <p style={{ color: "#404040", fontSize: "0.95rem", fontWeight: 700 }}>
+          TRACK REAL-TIME SHIPMENT STATUS, CARRIER TRACKING ID, AND DOWNLOAD GST INVOICES.
         </p>
       </div>
 
       {orders.length === 0 ? (
-        <div className="glass-panel" style={{ padding: "4rem 2rem", textAlign: "center", borderRadius: "20px" }}>
-          <Package size={48} color="#a78bfa" style={{ margin: "0 auto 1rem" }} />
-          <h3 style={{ color: "#fff", fontSize: "1.4rem", marginBottom: "0.5rem" }}>No orders placed yet</h3>
-          <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem" }}>Discover our new arrivals and place your first order.</p>
-          <Link to="/shop" className="btn-primary">Browse Catalog</Link>
+        <div
+          style={{
+            background: "#ffffff",
+            border: "3px solid #000000",
+            boxShadow: "6px 6px 0px #000000",
+            padding: "4rem 2rem",
+            textAlign: "center",
+          }}
+        >
+          <Package size={52} color="#000" style={{ margin: "0 auto 1rem" }} />
+          <h3 style={{ color: "#000", fontSize: "1.4rem", fontWeight: 900, textTransform: "uppercase", marginBottom: "0.5rem" }}>
+            NO ORDERS PLACED YET
+          </h3>
+          <p style={{ color: "#525252", fontWeight: 700, marginBottom: "1.5rem" }}>
+            DISCOVER OUR NEW ARRIVALS AND PLACE YOUR FIRST ORDER.
+          </p>
+          <Link to="/shop" className="btn-primary">
+            BROWSE CATALOG
+          </Link>
         </div>
       ) : (
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
             gap: "2.5rem",
-            alignItems: "flex-start"
+            alignItems: "flex-start",
           }}
         >
           {/* Left Column: Order Cards List */}
@@ -85,53 +125,79 @@ export default function OrdersPage() {
                 <div
                   key={order.id}
                   onClick={() => setSelectedOrder(order)}
-                  className="glass-card"
                   style={{
-                    padding: "1.5rem",
-                    borderRadius: "18px",
+                    padding: "1.35rem",
+                    background: isSelected ? "var(--brutal-yellow)" : "#ffffff",
+                    border: "3px solid #000000",
+                    boxShadow: isSelected ? "7px 7px 0px #000000" : "4px 4px 0px #000000",
+                    transform: isSelected ? "translate(-2px, -2px)" : "none",
                     cursor: "pointer",
-                    border: isSelected ? "2px solid var(--accent-purple-light)" : "1px solid var(--border)",
-                    background: isSelected ? "rgba(139, 92, 246, 0.12)" : "var(--bg-card)"
+                    transition: "all 0.15s ease",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.85rem" }}>
                     <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "3px" }}>
-                        <strong style={{ color: "#fff", fontSize: "1.05rem" }}>{order.id}</strong>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                        <strong style={{ color: "#000", fontSize: "1.1rem", fontWeight: 900 }}>{order.id}</strong>
                         <span
-                          className={`badge ${
-                            order.status === "Delivered"
-                              ? "badge-emerald"
-                              : order.status === "Shipped"
-                              ? "badge-cyan"
-                              : "badge-purple"
-                          }`}
+                          style={{
+                            background:
+                              order.status === "Delivered"
+                                ? "var(--brutal-green)"
+                                : order.status === "Shipped"
+                                ? "var(--brutal-cyan)"
+                                : "var(--brutal-yellow)",
+                            color: "#000",
+                            border: "1.5px solid #000",
+                            boxShadow: "2px 2px 0px #000",
+                            padding: "2px 8px",
+                            fontSize: "0.72rem",
+                            fontWeight: 900,
+                            textTransform: "uppercase",
+                          }}
                         >
                           {order.status}
                         </span>
                       </div>
-                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Placed on {order.date}</div>
+                      <div style={{ fontSize: "0.8rem", color: "#404040", fontWeight: 800 }}>
+                        PLACED ON {order.date}
+                      </div>
                     </div>
-                    <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#fff" }}>
+                    <div style={{ fontSize: "1.25rem", fontWeight: 900, color: "#000" }}>
                       ₹{order.total.toLocaleString("en-IN")}
                     </div>
                   </div>
 
                   {/* Thumbnail snippet */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "1rem", paddingTop: "0.85rem", borderTop: "1px solid rgba(255, 255, 255, 0.05)" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      marginTop: "1rem",
+                      paddingTop: "0.85rem",
+                      borderTop: "2px dashed #000",
+                    }}
+                  >
                     {order.items.slice(0, 3).map((item, i) => (
                       <img
                         key={i}
                         src={item.img}
                         alt={item.name}
-                        style={{ width: "42px", height: "42px", borderRadius: "8px", objectFit: "cover" }}
+                        style={{
+                          width: "46px",
+                          height: "46px",
+                          border: "2px solid #000",
+                          boxShadow: "2px 2px 0px #000",
+                          objectFit: "cover",
+                        }}
                       />
                     ))}
-                    <div style={{ flex: 1, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+                    <div style={{ flex: 1, fontSize: "0.85rem", color: "#000", fontWeight: 800 }}>
                       {order.items[0]?.name}
-                      {order.items.length > 1 && ` +${order.items.length - 1} more`}
+                      {order.items.length > 1 && ` +${order.items.length - 1} MORE`}
                     </div>
-                    <ChevronRight size={18} color="var(--text-muted)" />
+                    <ChevronRight size={20} color="#000" strokeWidth={3} />
                   </div>
                 </div>
               );
@@ -140,58 +206,60 @@ export default function OrdersPage() {
 
           {/* Right Column: Active Order Tracking Timeline & Details */}
           {selectedOrder && (
-            <div className="glass-panel" style={{ borderRadius: "24px", padding: "2rem", position: "sticky", top: "100px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+            <div
+              style={{
+                background: "#ffffff",
+                border: "4px solid #000000",
+                boxShadow: "8px 8px 0px #000000",
+                padding: "2rem",
+                position: "sticky",
+                top: "100px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem", flexWrap: "wrap", gap: "10px" }}>
                 <div>
-                  <span style={{ fontSize: "0.8rem", color: "var(--accent-purple-light)", fontWeight: 700 }}>
+                  <span style={{ fontSize: "0.75rem", background: "var(--brutal-cyan)", border: "1.5px solid #000", padding: "2px 6px", fontWeight: 900 }}>
                     SHIPMENT TRACKING DETAILS
                   </span>
-                  <h3 style={{ fontSize: "1.4rem", color: "#fff" }}>{selectedOrder.id}</h3>
+                  <h3 style={{ fontSize: "1.5rem", color: "#000", fontWeight: 900, marginTop: "4px" }}>
+                    {selectedOrder.id}
+                  </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => alert(`Downloading official GST invoice for ${selectedOrder.id}...`)}
                   style={{
-                    padding: "0.45rem 0.85rem",
-                    borderRadius: "8px",
-                    background: "rgba(255, 255, 255, 0.05)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-secondary)",
+                    padding: "0.5rem 1rem",
+                    background: "#ffffff",
+                    border: "2px solid #000000",
+                    boxShadow: "3px 3px 0px #000000",
+                    color: "#000000",
                     fontSize: "0.8rem",
-                    fontWeight: 600,
-                    cursor: "pointer"
+                    fontWeight: 900,
+                    textTransform: "uppercase",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    cursor: "pointer",
                   }}
                 >
-                  📄 Download Invoice
+                  <FileText size={16} /> DOWNLOAD INVOICE
                 </button>
               </div>
 
-              {/* Progress Stepper Animation */}
+              {/* Neo-Brutalist Step Progress Bar */}
               <div style={{ padding: "1.5rem 0", marginBottom: "1.5rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", position: "relative", marginBottom: "0.75rem" }}>
-                  {/* Background line */}
+                  {/* Background Track */}
                   <div
                     style={{
                       position: "absolute",
-                      top: "14px",
+                      top: "16px",
                       left: "5%",
                       right: "5%",
-                      height: "3px",
-                      background: "rgba(255, 255, 255, 0.1)",
-                      zIndex: 1
-                    }}
-                  />
-                  {/* Filled progress line */}
-                  <div
-                    style={{
-                      position: "absolute",
-                      top: "14px",
-                      left: "5%",
-                      width: `${((selectedOrder.statusStep - 1) / 3) * 90}%`,
-                      height: "3px",
-                      background: "linear-gradient(90deg, #8b5cf6, #34d399)",
-                      zIndex: 2,
-                      transition: "width 0.4s ease"
+                      height: "4px",
+                      background: "#000000",
+                      zIndex: 1,
                     }}
                   />
 
@@ -199,25 +267,44 @@ export default function OrdersPage() {
                     const stepNum = idx + 1;
                     const isDone = selectedOrder.statusStep >= stepNum;
                     return (
-                      <div key={step} style={{ zIndex: 3, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
+                      <div
+                        key={step}
+                        style={{
+                          zIndex: 3,
+                          textAlign: "center",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                        }}
+                      >
                         <div
                           style={{
-                            width: "30px",
-                            height: "30px",
-                            borderRadius: "50%",
-                            background: isDone ? "#10b981" : "var(--bg-secondary)",
-                            border: isDone ? "2px solid #34d399" : "2px solid var(--border)",
-                            color: "#fff",
-                            fontSize: "0.75rem",
-                            fontWeight: 800,
+                            width: "36px",
+                            height: "36px",
+                            background: isDone ? "var(--brutal-green)" : "#ffffff",
+                            border: "3px solid #000000",
+                            boxShadow: isDone ? "2px 2px 0px #000" : "none",
+                            color: "#000000",
+                            fontSize: "0.85rem",
+                            fontWeight: 900,
                             display: "grid",
                             placeItems: "center",
-                            boxShadow: isDone ? "0 0 12px rgba(16, 185, 129, 0.5)" : "none"
                           }}
                         >
                           {isDone ? "✓" : stepNum}
                         </div>
-                        <span style={{ fontSize: "0.75rem", color: isDone ? "#fff" : "var(--text-muted)", marginTop: "6px", fontWeight: isDone ? 700 : 500 }}>
+                        <span
+                          style={{
+                            fontSize: "0.78rem",
+                            color: "#000",
+                            marginTop: "8px",
+                            fontWeight: 900,
+                            textTransform: "uppercase",
+                            background: isDone ? "var(--brutal-yellow)" : "transparent",
+                            padding: isDone ? "1px 6px" : "0",
+                            border: isDone ? "1px solid #000" : "none",
+                          }}
+                        >
                           {step}
                         </span>
                       </div>
@@ -226,56 +313,98 @@ export default function OrdersPage() {
                 </div>
               </div>
 
-              {/* Carrier & Tracking Meta */}
+              {/* Carrier & Tracking Meta Grid */}
               <div
                 style={{
-                  padding: "1rem 1.25rem",
-                  background: "rgba(255, 255, 255, 0.03)",
-                  borderRadius: "12px",
-                  border: "1px solid var(--border)",
+                  padding: "1.25rem",
+                  background: "#f9f9f9",
+                  border: "3px solid #000000",
+                  boxShadow: "4px 4px 0px #000000",
                   display: "grid",
                   gridTemplateColumns: "1fr 1fr",
-                  gap: "1rem",
+                  gap: "1.2rem",
                   marginBottom: "1.5rem",
-                  fontSize: "0.85rem"
                 }}
               >
                 <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Carrier Partner</span>
-                  <strong style={{ color: "#fff" }}>{selectedOrder.carrier}</strong>
+                  <span style={{ color: "#525252", display: "block", fontSize: "0.75rem", fontWeight: 900, textTransform: "uppercase" }}>
+                    CARRIER PARTNER
+                  </span>
+                  <strong style={{ color: "#000", fontSize: "0.95rem", fontWeight: 900 }}>
+                    {selectedOrder.carrier}
+                  </strong>
                 </div>
                 <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Tracking Airway Bill</span>
-                  <strong style={{ color: "#a78bfa", fontFamily: "monospace" }}>{selectedOrder.trackingNumber}</strong>
+                  <span style={{ color: "#525252", display: "block", fontSize: "0.75rem", fontWeight: 900, textTransform: "uppercase" }}>
+                    TRACKING AIRWAY BILL
+                  </span>
+                  <strong style={{ color: "#000", fontFamily: "var(--font-mono)", fontSize: "0.95rem", fontWeight: 900 }}>
+                    {selectedOrder.trackingNumber}
+                  </strong>
                 </div>
                 <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Estimated Delivery</span>
-                  <strong style={{ color: "#34d399" }}>{selectedOrder.estimatedDelivery}</strong>
+                  <span style={{ color: "#525252", display: "block", fontSize: "0.75rem", fontWeight: 900, textTransform: "uppercase" }}>
+                    ESTIMATED DELIVERY
+                  </span>
+                  <strong style={{ color: "var(--brutal-green)", background: "#000", padding: "1px 6px", fontSize: "0.85rem", fontWeight: 900 }}>
+                    {selectedOrder.estimatedDelivery}
+                  </strong>
                 </div>
                 <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.75rem" }}>Payment Mode</span>
-                  <strong style={{ color: "#fff" }}>{selectedOrder.paymentMode}</strong>
+                  <span style={{ color: "#525252", display: "block", fontSize: "0.75rem", fontWeight: 900, textTransform: "uppercase" }}>
+                    PAYMENT MODE
+                  </span>
+                  <strong style={{ color: "#000", fontSize: "0.95rem", fontWeight: 900 }}>
+                    {selectedOrder.paymentMode}
+                  </strong>
                 </div>
               </div>
 
-              {/* Delivery Address */}
-              <div style={{ marginBottom: "1.5rem" }}>
-                <h4 style={{ color: "#fff", fontSize: "0.95rem", marginBottom: "0.4rem" }}>Shipping Destination:</h4>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", lineHeight: 1.4 }}>
-                  <strong>{selectedOrder.shippingAddress?.name}</strong> • {selectedOrder.shippingAddress?.phone}<br />
-                  {selectedOrder.shippingAddress?.address}, {selectedOrder.shippingAddress?.city}, {selectedOrder.shippingAddress?.state} - {selectedOrder.shippingAddress?.pincode}
-                </p>
+              {/* Shipping Address */}
+              <div style={{ marginBottom: "1.5rem", borderTop: "2px dashed #000", paddingTop: "1rem" }}>
+                <span style={{ fontSize: "0.78rem", fontWeight: 900, textTransform: "uppercase", color: "#525252", display: "block", marginBottom: "4px" }}>
+                  SHIPPING DESTINATION:
+                </span>
+                <div style={{ color: "#000", fontWeight: 900, fontSize: "0.9rem" }}>
+                  {selectedOrder.shippingAddress.name} • {selectedOrder.shippingAddress.phone}
+                </div>
+                <div style={{ color: "#262626", fontSize: "0.85rem", fontWeight: 700 }}>
+                  {selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.city}, {selectedOrder.shippingAddress.state} - {selectedOrder.shippingAddress.pincode}
+                </div>
               </div>
 
-              {/* Ordered Items Breakdown */}
-              <div>
-                <h4 style={{ color: "#fff", fontSize: "0.95rem", marginBottom: "0.75rem" }}>Items in this parcel:</h4>
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+              {/* Items Breakdown in Parcel */}
+              <div style={{ borderTop: "2px dashed #000", paddingTop: "1rem" }}>
+                <span style={{ fontSize: "0.78rem", fontWeight: 900, textTransform: "uppercase", color: "#525252", display: "block", marginBottom: "8px" }}>
+                  ITEMS IN THIS PARCEL:
+                </span>
+                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   {selectedOrder.items.map((item, idx) => (
-                    <div key={idx} style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "0.85rem" }}>
-                      <img src={item.img} alt={item.name} style={{ width: "36px", height: "36px", borderRadius: "8px", objectFit: "cover" }} />
-                      <div style={{ flex: 1, color: "#fff" }}>{item.name} (x{item.quantity})</div>
-                      <div style={{ fontWeight: 700, color: "#a78bfa" }}>₹{(item.price * item.quantity).toLocaleString("en-IN")}</div>
+                    <div
+                      key={idx}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "8px",
+                        background: "#f4f4f4",
+                        border: "1.5px solid #000",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <img
+                          src={item.img}
+                          alt={item.name}
+                          style={{ width: "36px", height: "36px", border: "1.5px solid #000", objectFit: "cover" }}
+                        />
+                        <div>
+                          <div style={{ color: "#000", fontWeight: 900, fontSize: "0.85rem" }}>{item.name}</div>
+                          <div style={{ color: "#525252", fontSize: "0.75rem", fontWeight: 700 }}>QTY: {item.quantity}</div>
+                        </div>
+                      </div>
+                      <div style={{ fontWeight: 900, color: "#000", fontSize: "0.95rem" }}>
+                        ₹{(item.price * item.quantity).toLocaleString("en-IN")}
+                      </div>
                     </div>
                   ))}
                 </div>

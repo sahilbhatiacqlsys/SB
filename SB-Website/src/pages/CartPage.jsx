@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { Trash2, Plus, Minus, ArrowRight, ShieldCheck, Tag, ShoppingBag, Sparkles } from "lucide-react";
+import { Trash2, Plus, Minus, ArrowRight, ShieldCheck, Tag, ShoppingBag, Sparkles, UserCheck, LogIn } from "lucide-react";
 import confetti from "canvas-confetti";
 
 export default function CartPage() {
@@ -16,7 +16,8 @@ export default function CartPage() {
     cartTotal,
     appliedCoupon,
     applyCouponCode,
-    removeCoupon
+    removeCoupon,
+    user
   } = useStore();
 
   const navigate = useNavigate();
@@ -54,56 +55,128 @@ export default function CartPage() {
     }
   };
 
+  // Checkout gate handler:
+  // If user is already logged in, go straight to /checkout.
+  // If guest, redirect to /login?redirect=/checkout where they enter phone number first.
+  const handleProceedToCheckout = () => {
+    if (!user) {
+      navigate("/login?redirect=/checkout");
+    } else {
+      navigate("/checkout");
+    }
+  };
+
   if (cart.length === 0) {
     return (
       <div
-        className="animate-fade-in"
         style={{
           maxWidth: "600px",
           margin: "5rem auto",
           padding: "3rem 2rem",
-          textAlign: "center"
+          textAlign: "center",
+          background: "#ffffff",
+          border: "4px solid #000000",
+          boxShadow: "8px 8px 0px #000000",
         }}
       >
         <div
           style={{
             width: "80px",
             height: "80px",
-            borderRadius: "50%",
-            background: "rgba(139, 92, 246, 0.15)",
-            border: "1px solid rgba(139, 92, 246, 0.3)",
+            background: "var(--brutal-yellow)",
+            border: "3px solid #000000",
+            boxShadow: "4px 4px 0px #000000",
             display: "grid",
             placeItems: "center",
             margin: "0 auto 1.5rem",
-            color: "#a78bfa"
           }}
         >
-          <ShoppingBag size={38} />
+          <ShoppingBag size={40} color="#000" />
         </div>
-        <h2 style={{ fontSize: "2rem", color: "#fff", marginBottom: "0.5rem" }}>Your Bag is Empty</h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.95rem", marginBottom: "2rem" }}>
-          Explore our trending audio gear, carbon propulsion shoes, and titanium smartwatches.
+        <h2 style={{ fontSize: "1.8rem", color: "#000", fontWeight: 900, textTransform: "uppercase", marginBottom: "0.5rem" }}>
+          YOUR SHOPPING BAG IS EMPTY
+        </h2>
+        <p style={{ color: "#404040", fontWeight: 700, marginBottom: "2rem" }}>
+          Explore our collection and add tech gear to proceed. Guest users can browse freely!
         </p>
         <Link to="/shop" className="btn-primary" style={{ padding: "0.85rem 2rem" }}>
-          Start Shopping <ArrowRight size={18} />
+          EXPLORE STORE NOW →
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
-      <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.5rem" }}>Shopping Bag</h1>
-      <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", marginBottom: "2.5rem" }}>
-        Review items, apply promo vouchers, and proceed to secured checkout.
-      </p>
+    <div style={{ maxWidth: "1320px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+      {/* Header Banner */}
+      <div style={{ marginBottom: "2rem" }}>
+        <div
+          style={{
+            display: "inline-block",
+            background: "var(--brutal-yellow)",
+            border: "2px solid #000",
+            boxShadow: "3px 3px 0px #000",
+            padding: "2px 8px",
+            fontSize: "0.75rem",
+            fontWeight: 900,
+            textTransform: "uppercase",
+            marginBottom: "0.6rem",
+          }}
+        >
+          SHOPPING CART // {cart.length} ITEMS
+        </div>
+        <h1 style={{ fontSize: "2.4rem", color: "#000", fontWeight: 900, textTransform: "uppercase" }}>
+          REVIEW YOUR CART
+        </h1>
+        <p style={{ color: "#404040", fontSize: "0.95rem", fontWeight: 700 }}>
+          FAST EXPRESS DELIVERY &amp; 7-DAY EASY REPLACEMENT ON ALL ORDERS.
+        </p>
+      </div>
+
+      {/* Guest Notice Badge (if not logged in) */}
+      {!user && (
+        <div
+          style={{
+            background: "var(--brutal-yellow)",
+            border: "3px solid #000",
+            boxShadow: "5px 5px 0px #000",
+            padding: "1rem 1.25rem",
+            marginBottom: "2rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "10px",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <Sparkles size={20} color="#000" />
+            <span style={{ fontSize: "0.9rem", fontWeight: 900, color: "#000" }}>
+              YOU ARE BROWSING AS GUEST. WHEN YOU CLICK PROCEED, ENTER YOUR MOBILE NUMBER FOR INSTANT SIGN-IN.
+            </span>
+          </div>
+          <Link
+            to="/login?redirect=/cart"
+            style={{
+              background: "#000000",
+              color: "#ffffff",
+              padding: "4px 10px",
+              fontSize: "0.8rem",
+              fontWeight: 900,
+              textTransform: "uppercase",
+            }}
+          >
+            LOGIN NOW →
+          </Link>
+        </div>
+      )}
 
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
           gap: "2.5rem",
-          alignItems: "flex-start"
+          alignItems: "flex-start",
         }}
       >
         {/* Left Column: Cart Items List */}
@@ -111,53 +184,52 @@ export default function CartPage() {
           {cart.map((item) => (
             <div
               key={item.product.id}
-              className="glass-panel"
               style={{
-                borderRadius: "18px",
-                padding: "1.25rem",
                 display: "flex",
+                alignItems: "center",
                 gap: "1.25rem",
-                alignItems: "center"
+                padding: "1.25rem",
+                background: "#ffffff",
+                border: "3px solid #000000",
+                boxShadow: "5px 5px 0px #000000",
+                position: "relative",
               }}
             >
-              {/* Product Thumbnail */}
+              {/* Product Image */}
               <Link to={`/product/${item.product.id}`}>
                 <img
                   src={item.product.img}
                   alt={item.product.name}
                   style={{
-                    width: "90px",
-                    height: "90px",
-                    borderRadius: "14px",
+                    width: "80px",
+                    height: "80px",
                     objectFit: "cover",
-                    border: "1px solid var(--border)"
+                    border: "2px solid #000000",
+                    boxShadow: "2px 2px 0px #000000",
                   }}
                 />
               </Link>
 
-              {/* Item Info */}
+              {/* Product Info */}
               <div style={{ flex: 1 }}>
-                <span style={{ fontSize: "0.75rem", color: "var(--accent-purple-light)", fontWeight: 700 }}>
-                  {item.product.category}
-                </span>
                 <Link
                   to={`/product/${item.product.id}`}
                   style={{
-                    display: "block",
-                    fontWeight: 700,
-                    color: "#fff",
                     fontSize: "1.05rem",
-                    marginBottom: "4px"
+                    fontWeight: 900,
+                    color: "#000",
+                    display: "block",
+                    marginBottom: "4px",
                   }}
                 >
                   {item.product.name}
                 </Link>
                 {item.selectedVariant && (
-                  <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: "6px" }}>
-                    Color: {item.selectedVariant}
+                  <div style={{ fontSize: "0.78rem", color: "#525252", fontWeight: 800, marginBottom: "6px" }}>
+                    COLOR: {item.selectedVariant}
                   </div>
                 )}
-                <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#fff" }}>
+                <div style={{ fontSize: "1.2rem", fontWeight: 900, color: "#000" }}>
                   ₹{(item.product.price * item.quantity).toLocaleString("en-IN")}
                 </div>
               </div>
@@ -167,26 +239,25 @@ export default function CartPage() {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "10px",
-                  padding: "2px"
+                  background: "#ffffff",
+                  border: "2px solid #000000",
+                  boxShadow: "3px 3px 0px #000000",
                 }}
               >
                 <button
                   type="button"
                   onClick={() => updateQuantity(item.product.id, -1)}
-                  style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
+                  style={{ width: "32px", height: "32px", color: "#000", fontWeight: 900, display: "grid", placeItems: "center" }}
                 >
                   <Minus size={14} />
                 </button>
-                <span style={{ width: "30px", textAlign: "center", fontWeight: 700, fontSize: "0.9rem", color: "#fff" }}>
+                <span style={{ width: "32px", textAlign: "center", fontWeight: 900, fontSize: "0.95rem", color: "#000" }}>
                   {item.quantity}
                 </span>
                 <button
                   type="button"
                   onClick={() => updateQuantity(item.product.id, 1)}
-                  style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
+                  style={{ width: "32px", height: "32px", color: "#000", fontWeight: 900, display: "grid", placeItems: "center" }}
                 >
                   <Plus size={14} />
                 </button>
@@ -199,33 +270,34 @@ export default function CartPage() {
                 style={{
                   width: "38px",
                   height: "38px",
-                  borderRadius: "10px",
-                  background: "rgba(244, 63, 94, 0.12)",
-                  border: "1px solid rgba(244, 63, 94, 0.3)",
-                  color: "#f43f5e",
+                  background: "var(--brutal-pink)",
+                  border: "2px solid #000000",
+                  boxShadow: "2px 2px 0px #000000",
+                  color: "#000000",
                   display: "grid",
                   placeItems: "center",
                   cursor: "pointer",
-                  transition: "transform 0.2s"
                 }}
                 title="Remove item"
               >
-                <Trash2 size={16} />
+                <Trash2 size={18} />
               </button>
             </div>
           ))}
 
-          {/* Quick return/continue shopping link */}
+          {/* Return link */}
           <Link
             to="/shop"
             style={{
-              color: "var(--accent-purple-light)",
-              fontSize: "0.88rem",
-              fontWeight: 600,
+              color: "#000",
+              fontSize: "0.9rem",
+              fontWeight: 900,
+              textTransform: "uppercase",
+              textDecoration: "underline",
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
-              marginTop: "0.5rem"
+              marginTop: "0.5rem",
             }}
           >
             ← Add more items to your bag
@@ -235,82 +307,80 @@ export default function CartPage() {
         {/* Right Column: Order Summary & Coupon Vouchers */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
           {/* Coupon Redemption Card */}
-          <div className="glass-panel" style={{ borderRadius: "20px", padding: "1.5rem" }}>
-            <h3 style={{ fontSize: "1.1rem", color: "#fff", marginBottom: "0.75rem", display: "flex", alignItems: "center", gap: "8px" }}>
-              <Tag size={18} color="#a78bfa" />
-              <span>Apply Promo Voucher</span>
+          <div
+            style={{
+              background: "#ffffff",
+              border: "4px solid #000000",
+              boxShadow: "8px 8px 0px #000000",
+              padding: "1.75rem",
+            }}
+          >
+            <h3 style={{ fontSize: "1.2rem", color: "#000", marginBottom: "0.85rem", fontWeight: 900, textTransform: "uppercase", display: "flex", alignItems: "center", gap: "8px" }}>
+              <Tag size={18} color="#000" />
+              <span>APPLY PROMO VOUCHER</span>
             </h3>
 
             {appliedCoupon ? (
               <div
                 style={{
                   padding: "0.85rem 1rem",
-                  borderRadius: "12px",
-                  background: "rgba(16, 185, 129, 0.15)",
-                  border: "1px solid rgba(16, 185, 129, 0.4)",
+                  background: "var(--brutal-green)",
+                  border: "2px solid #000000",
+                  boxShadow: "3px 3px 0px #000000",
                   display: "flex",
+                  justifyContent: "space-between",
                   alignItems: "center",
-                  justifyContent: "space-between"
+                  marginBottom: "1rem",
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 800, color: "#34d399", fontSize: "0.95rem" }}>
-                    ✓ {appliedCoupon.code} Applied
+                  <div style={{ fontWeight: 900, fontSize: "0.95rem", color: "#000" }}>
+                    PROMO APPLIED: {appliedCoupon.code}
                   </div>
-                  <div style={{ fontSize: "0.78rem", color: "#cbd5e1" }}>{appliedCoupon.label}</div>
+                  <div style={{ fontSize: "0.78rem", color: "#000", fontWeight: 800 }}>
+                    {appliedCoupon.title}
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={removeCoupon}
                   style={{
-                    color: "#f87171",
-                    fontSize: "0.82rem",
-                    fontWeight: 700,
-                    textDecoration: "underline",
-                    cursor: "pointer"
+                    background: "#000000",
+                    color: "#ffffff",
+                    padding: "3px 8px",
+                    fontSize: "0.75rem",
+                    fontWeight: 900,
+                    cursor: "pointer",
                   }}
                 >
-                  Remove
+                  REMOVE
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleApplyCoupon} style={{ display: "flex", gap: "8px", marginBottom: "0.75rem" }}>
+              <form onSubmit={handleApplyCoupon} style={{ display: "flex", gap: "8px", marginBottom: "0.85rem" }}>
                 <input
                   type="text"
-                  placeholder="Enter code (e.g. CYBER25)"
+                  placeholder="ENTER COUPON CODE"
                   value={couponInput}
-                  onChange={(e) => {
-                    setCouponInput(e.target.value.toUpperCase());
-                    if (couponError) setCouponError("");
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: "0.65rem 0.85rem",
-                    borderRadius: "10px",
-                    background: "rgba(255, 255, 255, 0.05)",
-                    border: "1px solid var(--border)",
-                    color: "#fff",
-                    textTransform: "uppercase",
-                    fontWeight: 700,
-                    outline: "none"
-                  }}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                  style={{ flex: 1 }}
                 />
                 <button type="submit" className="btn-primary" style={{ padding: "0.65rem 1.25rem" }}>
-                  Apply
+                  APPLY
                 </button>
               </form>
             )}
 
             {couponError && (
-              <div style={{ fontSize: "0.8rem", color: "#f87171", marginBottom: "0.75rem" }}>
+              <div style={{ fontSize: "0.8rem", color: "#b91c1c", fontWeight: 900, marginBottom: "0.75rem" }}>
                 ⚠️ {couponError}
               </div>
             )}
 
             {/* Quick 1-click apply suggestion pills */}
-            <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
-              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-                Available Store Coupons:
+            <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "2px dashed #000000" }}>
+              <span style={{ fontSize: "0.75rem", color: "#525252", fontWeight: 900, textTransform: "uppercase", display: "block", marginBottom: "6px" }}>
+                AVAILABLE STORE COUPONS:
               </span>
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                 {["CYBER25", "FESTIVE15", "FLAT500"].map((code) => (
@@ -320,13 +390,13 @@ export default function CartPage() {
                     onClick={() => handleQuickApply(code)}
                     style={{
                       padding: "4px 8px",
-                      borderRadius: "6px",
-                      background: "rgba(139, 92, 246, 0.12)",
-                      border: "1px dashed rgba(139, 92, 246, 0.4)",
-                      color: "#a78bfa",
+                      background: "var(--brutal-yellow)",
+                      border: "1.5px solid #000000",
+                      boxShadow: "2px 2px 0px #000000",
+                      color: "#000",
                       fontSize: "0.75rem",
-                      fontWeight: 700,
-                      cursor: "pointer"
+                      fontWeight: 900,
+                      cursor: "pointer",
                     }}
                   >
                     + {code}
@@ -337,25 +407,34 @@ export default function CartPage() {
           </div>
 
           {/* Price Calculation Card */}
-          <div className="glass-panel" style={{ borderRadius: "20px", padding: "1.75rem" }}>
-            <h3 style={{ fontSize: "1.2rem", color: "#fff", marginBottom: "1.25rem" }}>Order Summary</h3>
+          <div
+            style={{
+              background: "#ffffff",
+              border: "4px solid #000000",
+              boxShadow: "8px 8px 0px #000000",
+              padding: "1.75rem",
+            }}
+          >
+            <h3 style={{ fontSize: "1.2rem", color: "#000", marginBottom: "1.25rem", fontWeight: 900, textTransform: "uppercase" }}>
+              ORDER SUMMARY
+            </h3>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", fontSize: "0.95rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
-                <span>Subtotal ({cart.length} items)</span>
-                <span style={{ color: "#fff", fontWeight: 600 }}>₹{cartSubtotal.toLocaleString("en-IN")}</span>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", fontSize: "0.95rem", fontWeight: 900 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>SUBTOTAL ({cart.length} ITEMS)</span>
+                <span>₹{cartSubtotal.toLocaleString("en-IN")}</span>
               </div>
 
               {discountAmount > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", color: "#34d399", fontWeight: 600 }}>
-                  <span>Promotional Discount</span>
+                <div style={{ display: "flex", justifyContent: "space-between", color: "#00e575" }}>
+                  <span>PROMO DISCOUNT</span>
                   <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
                 </div>
               )}
 
-              <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
-                <span>Insured Express Shipping</span>
-                <span style={{ color: shippingCost === 0 ? "#34d399" : "#fff", fontWeight: 600 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>INSURED EXPRESS SHIPPING</span>
+                <span style={{ color: shippingCost === 0 ? "#00e575" : "#000" }}>
                   {shippingCost === 0 ? "FREE" : `₹${shippingCost}`}
                 </span>
               </div>
@@ -363,41 +442,50 @@ export default function CartPage() {
               <div
                 style={{
                   margin: "0.75rem 0",
-                  borderTop: "1px solid var(--border)",
+                  borderTop: "3px solid #000",
                   paddingTop: "0.85rem",
                   display: "flex",
                   justifyContent: "space-between",
-                  alignItems: "baseline"
+                  alignItems: "baseline",
                 }}
               >
                 <div>
-                  <div style={{ fontSize: "1.2rem", fontWeight: 800, color: "#fff" }}>Total Amount</div>
-                  <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Inclusive of all GST taxes</div>
+                  <div style={{ fontSize: "1.2rem", fontWeight: 900, color: "#000" }}>TOTAL AMOUNT</div>
+                  <div style={{ fontSize: "0.75rem", color: "#525252", fontWeight: 800 }}>INCLUSIVE OF ALL TAXES</div>
                 </div>
-                <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#a78bfa", fontFamily: "var(--font-display)" }}>
+                <div style={{ fontSize: "1.7rem", fontWeight: 900, color: "#000" }}>
                   ₹{cartTotal.toLocaleString("en-IN")}
                 </div>
               </div>
             </div>
 
+            {/* Main Action Button */}
             <button
               type="button"
               className="btn-emerald"
-              onClick={() => navigate("/checkout")}
+              onClick={handleProceedToCheckout}
               style={{
                 width: "100%",
-                padding: "0.9rem",
-                fontSize: "1rem",
+                padding: "1rem",
+                fontSize: "1.05rem",
                 marginTop: "1.25rem",
-                justifyContent: "center"
+                justifyContent: "center",
               }}
             >
-              Proceed to Checkout <ArrowRight size={18} />
+              {user ? (
+                <>
+                  PROCEED TO CHECKOUT <ArrowRight size={18} />
+                </>
+              ) : (
+                <>
+                  ENTER PHONE NUMBER TO CHECKOUT <ArrowRight size={18} />
+                </>
+              )}
             </button>
 
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", marginTop: "1rem", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              <ShieldCheck size={14} color="#34d399" />
-              <span>256-Bit SSL Secured Checkout Encryption</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", marginTop: "1rem", fontSize: "0.78rem", color: "#525252", fontWeight: 800 }}>
+              <ShieldCheck size={16} color="#000" />
+              <span>256-BIT SSL SECURED CHECKOUT ENCRYPTION</span>
             </div>
           </div>
         </div>

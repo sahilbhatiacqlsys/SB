@@ -14,7 +14,7 @@ export default function ProductDetailPage() {
   const isWishlisted = wishlist.includes(product.id);
 
   const [quantity, setQuantity] = useState(1);
-  const [activeTab, setActiveTab] = useState("features"); // 'features', 'specs', 'reviews'
+  const [activeTab, setActiveTab] = useState("features"); // 'features', 'reviews'
   const [selectedColor, setSelectedColor] = useState("Midnight Titanium");
 
   const colors = ["Midnight Titanium", "Cyber Silver", "Deep Violet"];
@@ -26,19 +26,23 @@ export default function ProductDetailPage() {
   };
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2rem 1.5rem 5rem" }}>
+    <div style={{ maxWidth: "1320px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
       {/* Back button */}
       <Link
         to="/shop"
         style={{
           display: "inline-flex",
           alignItems: "center",
-          gap: "6px",
-          color: "var(--text-secondary)",
-          fontSize: "0.88rem",
+          gap: "8px",
+          color: "#000",
+          fontSize: "0.9rem",
+          fontWeight: 900,
+          textTransform: "uppercase",
           marginBottom: "2rem",
-          fontWeight: 600,
-          transition: "color 0.2s"
+          background: "#ffffff",
+          border: "2px solid #000",
+          boxShadow: "3px 3px 0px #000",
+          padding: "6px 14px",
         }}
       >
         <ArrowLeft size={16} /> Back to Catalog
@@ -51,20 +55,20 @@ export default function ProductDetailPage() {
           gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
           gap: "3.5rem",
           alignItems: "flex-start",
-          marginBottom: "4.5rem"
+          marginBottom: "4.5rem",
         }}
       >
-        {/* Left Gallery / Main Visual with Zoom effect */}
+        {/* Left Gallery / Main Visual */}
         <div style={{ position: "relative" }}>
           <div
             style={{
               position: "relative",
               width: "100%",
               height: "480px",
-              borderRadius: "24px",
+              background: "#ffffff",
+              border: "4px solid #000000",
+              boxShadow: "8px 8px 0px #000000",
               overflow: "hidden",
-              border: "1px solid var(--border)",
-              boxShadow: "0 20px 45px rgba(0, 0, 0, 0.6), var(--shadow-glow)"
             }}
           >
             <img
@@ -74,88 +78,132 @@ export default function ProductDetailPage() {
                 width: "100%",
                 height: "100%",
                 objectFit: "cover",
-                transition: "transform 0.5s ease"
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.05)")}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
             />
 
-            {/* Badges */}
-            <div style={{ position: "absolute", top: "18px", left: "18px", display: "flex", gap: "8px" }}>
-              {product.badge && <span className="badge badge-purple">{product.badge}</span>}
-              <span className="badge badge-emerald">Verified Stock</span>
+            {/* Badges on image */}
+            <div style={{ position: "absolute", top: "14px", left: "14px", display: "flex", gap: "8px", zIndex: 3 }}>
+              {product.badge && (
+                <span
+                  style={{
+                    background: "var(--brutal-purple)",
+                    color: "#fff",
+                    border: "2px solid #000",
+                    boxShadow: "2px 2px 0px #000",
+                    padding: "3px 8px",
+                    fontSize: "0.75rem",
+                    fontWeight: 900,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {product.badge}
+                </span>
+              )}
+              <span
+                style={{
+                  background: "var(--brutal-green)",
+                  color: "#000",
+                  border: "2px solid #000",
+                  boxShadow: "2px 2px 0px #000",
+                  padding: "3px 8px",
+                  fontSize: "0.75rem",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                }}
+              >
+                VERIFIED STOCK
+              </span>
             </div>
 
-            {/* Wishlist Button */}
+            {/* Wishlist button */}
             <button
               type="button"
               onClick={() => toggleWishlist(product.id)}
               style={{
                 position: "absolute",
-                top: "18px",
-                right: "18px",
-                width: "44px",
-                height: "44px",
-                borderRadius: "50%",
-                background: "rgba(10, 13, 24, 0.8)",
-                backdropFilter: "blur(10px)",
-                border: "1px solid rgba(255, 255, 255, 0.15)",
+                top: "14px",
+                right: "14px",
+                width: "42px",
+                height: "42px",
+                background: isWishlisted ? "var(--brutal-pink)" : "#ffffff",
+                border: "2px solid #000",
+                boxShadow: "3px 3px 0px #000",
                 display: "grid",
                 placeItems: "center",
-                color: isWishlisted ? "#f43f5e" : "#fff",
                 cursor: "pointer",
-                transition: "transform 0.2s ease"
+                zIndex: 4,
               }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.15)")}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+              title={isWishlisted ? "Remove from Wishlist" : "Add to Wishlist"}
             >
-              <Heart size={22} fill={isWishlisted ? "#f43f5e" : "none"} />
+              <Heart size={20} color="#000" fill={isWishlisted ? "#000" : "none"} />
             </button>
           </div>
         </div>
 
-        {/* Right Product Buy Box */}
+        {/* Right Info Column */}
         <div>
-          {/* Category & Rating */}
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "0.6rem" }}>
-            <span style={{ color: "var(--accent-purple-light)", fontWeight: 700, fontSize: "0.85rem", textTransform: "uppercase" }}>
+            <span
+              style={{
+                background: "var(--brutal-yellow)",
+                color: "#000",
+                padding: "2px 8px",
+                border: "1.5px solid #000",
+                fontWeight: 900,
+                fontSize: "0.8rem",
+                textTransform: "uppercase",
+              }}
+            >
               {product.category}
             </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#fbbf24", fontSize: "0.88rem" }}>
-              <Star size={16} fill="#fbbf24" />
-              <strong style={{ color: "#fff" }}>{product.rating}</strong>
-              <span style={{ color: "var(--text-muted)" }}>({product.reviewsCount} customer reviews)</span>
+            <div style={{ display: "flex", alignItems: "center", gap: "4px", fontSize: "0.88rem" }}>
+              <Star size={16} fill="#000" color="#000" />
+              <strong style={{ color: "#000", fontWeight: 900 }}>{product.rating}</strong>
+              <span style={{ color: "#525252", fontWeight: 700 }}>({product.reviewsCount} customer reviews)</span>
             </div>
           </div>
 
           {/* Title */}
-          <h1 style={{ fontSize: "2.3rem", color: "#fff", lineHeight: 1.2, marginBottom: "1rem" }}>
+          <h1 style={{ fontSize: "2.4rem", color: "#000", lineHeight: 1.1, marginBottom: "1rem", fontWeight: 900, textTransform: "uppercase" }}>
             {product.name}
           </h1>
 
           {/* Pricing */}
           <div style={{ display: "flex", alignItems: "baseline", gap: "12px", marginBottom: "1.5rem" }}>
-            <span style={{ fontSize: "2.2rem", fontWeight: 900, color: "#fff", fontFamily: "var(--font-display)" }}>
+            <span style={{ fontSize: "2.4rem", fontWeight: 900, color: "#000" }}>
               ₹{product.price.toLocaleString("en-IN")}
             </span>
             {product.originalPrice && (
-              <span style={{ fontSize: "1.15rem", color: "var(--text-muted)", textDecoration: "line-through" }}>
+              <span style={{ fontSize: "1.15rem", color: "#737373", textDecoration: "line-through", fontWeight: 800 }}>
                 ₹{product.originalPrice.toLocaleString("en-IN")}
               </span>
             )}
-            <span className="badge badge-emerald">Save ₹{(product.originalPrice - product.price).toLocaleString("en-IN")}</span>
+            <span
+              style={{
+                background: "var(--brutal-green)",
+                color: "#000",
+                border: "2px solid #000",
+                boxShadow: "2px 2px 0px #000",
+                padding: "2px 8px",
+                fontWeight: 900,
+                fontSize: "0.8rem",
+                textTransform: "uppercase",
+              }}
+            >
+              SAVE ₹{(product.originalPrice - product.price).toLocaleString("en-IN")}
+            </span>
           </div>
 
-          <p style={{ color: "var(--text-secondary)", fontSize: "0.98rem", lineHeight: 1.6, marginBottom: "2rem" }}>
+          <p style={{ color: "#262626", fontSize: "1rem", lineHeight: 1.6, marginBottom: "2rem", fontWeight: 600 }}>
             {product.description}
           </p>
 
-          {/* Color Finish Variant Selector */}
-          <div style={{ marginBottom: "1.8rem" }}>
-            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.6rem" }}>
-              Color Finish: <strong style={{ color: "#fff" }}>{selectedColor}</strong>
+          {/* Neo-Brutalist Color Finish Variant Selector */}
+          <div style={{ marginBottom: "2rem" }}>
+            <label style={{ display: "block", fontSize: "0.9rem", fontWeight: 900, color: "#000", textTransform: "uppercase", marginBottom: "0.6rem" }}>
+              COLOR FINISH: <span style={{ background: "var(--brutal-yellow)", padding: "1px 6px", border: "1px solid #000" }}>{selectedColor}</span>
             </label>
-            <div style={{ display: "flex", gap: "0.75rem" }}>
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
               {colors.map((color) => {
                 const isSelected = selectedColor === color;
                 return (
@@ -164,20 +212,23 @@ export default function ProductDetailPage() {
                     type="button"
                     onClick={() => setSelectedColor(color)}
                     style={{
-                      padding: "0.5rem 1rem",
-                      borderRadius: "10px",
-                      background: isSelected ? "rgba(139, 92, 246, 0.25)" : "rgba(255, 255, 255, 0.04)",
-                      border: isSelected ? "1px solid var(--accent-purple-light)" : "1px solid var(--border)",
-                      color: isSelected ? "#fff" : "var(--text-secondary)",
+                      padding: "0.6rem 1.1rem",
+                      background: isSelected ? "var(--brutal-yellow)" : "#ffffff",
+                      border: "2px solid #000000",
+                      boxShadow: isSelected ? "2px 2px 0px #000000" : "4px 4px 0px #000000",
+                      transform: isSelected ? "translate(2px, 2px)" : "none",
+                      color: "#000000",
                       fontSize: "0.85rem",
-                      fontWeight: 600,
+                      fontWeight: 900,
+                      textTransform: "uppercase",
                       cursor: "pointer",
                       display: "flex",
                       alignItems: "center",
-                      gap: "6px"
+                      gap: "6px",
+                      transition: "all 0.1s ease",
                     }}
                   >
-                    {isSelected && <Check size={14} color="#a78bfa" />}
+                    {isSelected && <Check size={16} color="#000" strokeWidth={3} />}
                     {color}
                   </button>
                 );
@@ -192,41 +243,44 @@ export default function ProductDetailPage() {
               style={{
                 display: "flex",
                 alignItems: "center",
-                background: "rgba(255, 255, 255, 0.05)",
-                border: "1px solid var(--border)",
-                borderRadius: "12px",
-                padding: "4px"
+                background: "#ffffff",
+                border: "3px solid #000000",
+                boxShadow: "4px 4px 0px #000000",
               }}
             >
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                 style={{
-                  width: "36px",
-                  height: "36px",
-                  color: "#fff",
-                  fontSize: "1.2rem",
+                  width: "40px",
+                  height: "44px",
+                  color: "#000",
+                  fontSize: "1.4rem",
+                  fontWeight: 900,
                   display: "grid",
                   placeItems: "center",
-                  cursor: "pointer"
+                  cursor: "pointer",
+                  borderRight: "2px solid #000",
                 }}
               >
                 -
               </button>
-              <span style={{ width: "36px", textAlign: "center", fontWeight: 800, color: "#fff" }}>
+              <span style={{ width: "42px", textAlign: "center", fontWeight: 900, color: "#000", fontSize: "1.1rem" }}>
                 {quantity}
               </span>
               <button
                 type="button"
                 onClick={() => setQuantity((q) => q + 1)}
                 style={{
-                  width: "36px",
-                  height: "36px",
-                  color: "#fff",
-                  fontSize: "1.2rem",
+                  width: "40px",
+                  height: "44px",
+                  color: "#000",
+                  fontSize: "1.4rem",
+                  fontWeight: 900,
                   display: "grid",
                   placeItems: "center",
-                  cursor: "pointer"
+                  cursor: "pointer",
+                  borderLeft: "2px solid #000",
                 }}
               >
                 +
@@ -239,7 +293,7 @@ export default function ProductDetailPage() {
               onClick={() => addToCart(product, quantity, { selectedVariant: selectedColor })}
               style={{ flex: 1, minWidth: "180px", padding: "0.85rem 1.5rem" }}
             >
-              <ShoppingBag size={18} /> Add to Cart
+              <ShoppingBag size={18} color="#000" /> ADD TO CART
             </button>
 
             <button
@@ -248,34 +302,36 @@ export default function ProductDetailPage() {
               onClick={handleBuyNow}
               style={{ flex: 1, minWidth: "160px", padding: "0.85rem 1.5rem" }}
             >
-              Buy Now with CYBER25
+              BUY NOW WITH CYBER25
             </button>
           </div>
 
           {/* Delivery & Assurance Checklist */}
           <div
-            className="glass-card"
             style={{
               padding: "1.25rem",
+              background: "#ffffff",
+              border: "3px solid #000000",
+              boxShadow: "5px 5px 0px #000000",
               display: "grid",
               gridTemplateColumns: "1fr 1fr",
-              gap: "1rem"
+              gap: "1rem",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-              <Truck size={18} color="#38bdf8" />
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "#000", fontWeight: 800 }}>
+              <Truck size={18} color="#000" />
               <span>Express Delivery in 2-3 Days</span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-              <ShieldCheck size={18} color="#34d399" />
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "#000", fontWeight: 800 }}>
+              <ShieldCheck size={18} color="#000" />
               <span>1 Year Official Warranty</span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-              <RotateCcw size={18} color="#f43f5e" />
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "#000", fontWeight: 800 }}>
+              <RotateCcw size={18} color="#000" />
               <span>7 Days Hassle-free Returns</span>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-              <Sparkles size={18} color="#fbbf24" />
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "#000", fontWeight: 800 }}>
+              <Sparkles size={18} color="#000" />
               <span>COD / UPI / Card Options</span>
             </div>
           </div>
@@ -284,7 +340,7 @@ export default function ProductDetailPage() {
 
       {/* Tabs: Specifications, Features & Verified Reviews */}
       <div style={{ marginBottom: "4rem" }}>
-        <div style={{ display: "flex", gap: "1rem", borderBottom: "1px solid var(--border)", marginBottom: "2rem" }}>
+        <div style={{ display: "flex", gap: "0.75rem", marginBottom: "1.5rem" }}>
           {[
             { id: "features", label: "Key Highlights & Engineering" },
             { id: "reviews", label: `Customer Reviews (${product.reviews?.length || 0})` }
@@ -296,13 +352,17 @@ export default function ProductDetailPage() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  padding: "0.75rem 1.25rem",
-                  color: isActive ? "#a78bfa" : "var(--text-secondary)",
-                  fontWeight: 700,
-                  fontSize: "1rem",
-                  borderBottom: isActive ? "2px solid #a78bfa" : "2px solid transparent",
+                  padding: "0.75rem 1.4rem",
+                  color: "#000",
+                  fontWeight: 900,
+                  fontSize: "0.95rem",
+                  textTransform: "uppercase",
+                  background: isActive ? "var(--brutal-yellow)" : "#ffffff",
+                  border: "2px solid #000000",
+                  boxShadow: isActive ? "2px 2px 0px #000000" : "4px 4px 0px #000000",
+                  transform: isActive ? "translate(2px, 2px)" : "none",
                   cursor: "pointer",
-                  transition: "all 0.2s ease"
+                  transition: "all 0.12s ease",
                 }}
               >
                 {tab.label}
@@ -312,13 +372,15 @@ export default function ProductDetailPage() {
         </div>
 
         {activeTab === "features" && (
-          <div className="glass-panel" style={{ borderRadius: "20px", padding: "2rem" }}>
-            <h3 style={{ color: "#fff", marginBottom: "1rem", fontSize: "1.2rem" }}>Technical Specifications:</h3>
+          <div style={{ background: "#ffffff", border: "3px solid #000000", boxShadow: "6px 6px 0px #000000", padding: "2rem" }}>
+            <h3 style={{ color: "#000", marginBottom: "1.2rem", fontSize: "1.2rem", fontWeight: 900, textTransform: "uppercase" }}>
+              Technical Specifications:
+            </h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.25rem" }}>
               {product.features?.map((f, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                  <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: "var(--accent-purple-light)" }} />
-                  <span style={{ color: "#e2e8f0", fontSize: "0.95rem" }}>{f}</span>
+                  <div style={{ width: "10px", height: "10px", background: "var(--brutal-yellow)", border: "1.5px solid #000" }} />
+                  <span style={{ color: "#000", fontSize: "0.95rem", fontWeight: 700 }}>{f}</span>
                 </div>
               ))}
             </div>
@@ -328,24 +390,24 @@ export default function ProductDetailPage() {
         {activeTab === "reviews" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             {product.reviews?.map((rev) => (
-              <div key={rev.id} className="glass-panel" style={{ borderRadius: "16px", padding: "1.5rem" }}>
+              <div key={rev.id} style={{ background: "#ffffff", border: "3px solid #000000", boxShadow: "4px 4px 0px #000000", padding: "1.5rem" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <div style={{ width: "32px", height: "32px", borderRadius: "50%", background: "var(--accent-purple)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: "0.85rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <div style={{ width: "36px", height: "36px", background: "var(--brutal-cyan)", border: "2px solid #000", color: "#000", display: "grid", placeItems: "center", fontWeight: 900, fontSize: "0.95rem" }}>
                       {rev.user[0]}
                     </div>
                     <div>
-                      <h4 style={{ color: "#fff", fontSize: "0.95rem" }}>{rev.user}</h4>
-                      <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Verified Purchaser • {rev.date}</span>
+                      <h4 style={{ color: "#000", fontSize: "1rem", fontWeight: 900 }}>{rev.user}</h4>
+                      <span style={{ fontSize: "0.75rem", color: "#525252", fontWeight: 700 }}>Verified Purchaser • {rev.date}</span>
                     </div>
                   </div>
-                  <div style={{ display: "flex", color: "#fbbf24" }}>
+                  <div style={{ display: "flex", color: "#000" }}>
                     {[...Array(rev.rating)].map((_, idx) => (
-                      <Star key={idx} size={14} fill="#fbbf24" />
+                      <Star key={idx} size={16} fill="#000" />
                     ))}
                   </div>
                 </div>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.9rem" }}>"{rev.comment}"</p>
+                <p style={{ color: "#262626", fontSize: "0.92rem", fontWeight: 600 }}>"{rev.comment}"</p>
               </div>
             ))}
           </div>
@@ -354,8 +416,10 @@ export default function ProductDetailPage() {
 
       {/* Related Gear Suggestions */}
       <div>
-        <h3 style={{ fontSize: "1.6rem", color: "#fff", marginBottom: "1.5rem" }}>You May Also Like</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1.75rem" }}>
+        <h3 style={{ fontSize: "1.6rem", color: "#000", marginBottom: "1.5rem", fontWeight: 900, textTransform: "uppercase" }}>
+          You May Also Like
+        </h3>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "2rem" }}>
           {relatedProducts.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

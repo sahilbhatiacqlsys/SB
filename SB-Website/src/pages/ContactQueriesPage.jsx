@@ -1,73 +1,192 @@
 // src/pages/ContactQueriesPage.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useStore } from "../context/StoreContext";
-import { MessageSquare, Send, HelpCircle, CheckCircle, Clock } from "lucide-react";
+import { MessageSquare, Send, CheckCircle, Clock, ShieldCheck, HelpCircle, Mail, Phone, UserCheck } from "lucide-react";
 
 export default function ContactQueriesPage() {
-  const { queries, submitQuery } = useStore();
+  const { queries, submitQuery, showToast, user } = useStore();
 
-  const [subject, setSubject] = useState("");
   const [category, setCategory] = useState("Product Inquiry");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [activeQuery, setActiveQuery] = useState(queries[0] || null);
 
+  // Automatically pick email and phone if user is logged in
+  useEffect(() => {
+    if (user) {
+      if (user.email && !email) setEmail(user.email);
+      if (user.phone && !phone) setPhone(user.phone);
+    }
+  }, [user]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!subject.trim() || !message.trim()) {
-      alert("Please enter subject and message.");
+    if (!email.trim() || !phone.trim() || !subject.trim() || !message.trim()) {
+      alert("Please enter email, phone, subject and message.");
       return;
     }
 
-    const created = submitQuery({ subject, category, message });
+    const created = submitQuery({ email, phone, subject, category, message });
     setActiveQuery(created);
     setSubject("");
     setMessage("");
+    // Keep email and phone if logged in, clear otherwise
+    if (!user) {
+      setEmail("");
+      setPhone("");
+    }
+    if (showToast) showToast("Ticket submitted to admin team! ⚡");
   };
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+    <div style={{ maxWidth: "1320px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
-        <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem" }}>
-          Help Center &amp; Support Tickets
+        <div
+          style={{
+            display: "inline-block",
+            background: "var(--brutal-yellow)",
+            border: "2px solid #000",
+            boxShadow: "3px 3px 0px #000",
+            padding: "2px 8px",
+            fontSize: "0.75rem",
+            fontWeight: 900,
+            textTransform: "uppercase",
+            marginBottom: "0.6rem",
+          }}
+        >
+          DIRECT ESCALATION // 24/7 HELPDESK
+        </div>
+        <h1 style={{ fontSize: "2.4rem", color: "#000", fontWeight: 900, textTransform: "uppercase" }}>
+          HELP &amp; CUSTOMER SUPPORT
         </h1>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.92rem" }}>
-          Synchronized directly with the SB Admin Queries Module for lightning-fast resolutions.
+        <p style={{ color: "#404040", fontSize: "0.95rem", fontWeight: 700 }}>
+          SYNCHRONIZED DIRECTLY WITH THE ADMIN QUERIES MODULE FOR LIGHTNING-FAST RESOLUTIONS.
         </p>
       </div>
 
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
           gap: "2.5rem",
-          alignItems: "flex-start"
+          alignItems: "flex-start",
         }}
       >
         {/* Left Column: Submit New Query Form */}
-        <div className="glass-panel" style={{ borderRadius: "20px", padding: "2rem" }}>
-          <h3 style={{ fontSize: "1.2rem", color: "#fff", marginBottom: "1.25rem", display: "flex", alignItems: "center", gap: "8px" }}>
-            <MessageSquare size={18} color="#a78bfa" />
-            <span>Submit a New Query</span>
+        <div
+          style={{
+            background: "#ffffff",
+            border: "4px solid #000000",
+            boxShadow: "8px 8px 0px #000000",
+            padding: "2rem",
+          }}
+        >
+          <h3
+            style={{
+              fontSize: "1.25rem",
+              color: "#000",
+              fontWeight: 900,
+              textTransform: "uppercase",
+              marginBottom: "1.5rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "10px",
+            }}
+          >
+            <MessageSquare size={20} color="#000" />
+            <span>SUBMIT A NEW QUERY</span>
           </h3>
 
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
+            {user && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "0.5rem 0.8rem",
+                  background: "var(--brutal-yellow)",
+                  border: "2px solid #000",
+                  boxShadow: "2px 2px 0px #000",
+                  fontSize: "0.78rem",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                }}
+              >
+                <UserCheck size={16} />
+                <span>Auto-filled from active account: {user.name || user.phone}</span>
+              </div>
+            )}
+
+            {/* Email and Phone Grid */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1rem" }}>
+              <div>
+                <label
+                  style={{
+                    fontSize: "0.85rem",
+                    fontWeight: 900,
+                    textTransform: "uppercase",
+                    color: "#000",
+                    display: "block",
+                    marginBottom: "6px",
+                  }}
+                >
+                  EMAIL ADDRESS
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="NAME@EXAMPLE.COM"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  style={{ width: "100%" }}
+                />
+              </div>
+
+              <div>
+                <label
+                  style={{
+                    fontSize: "0.85rem",
+                    fontWeight: 900,
+                    textTransform: "uppercase",
+                    color: "#000",
+                    display: "block",
+                    marginBottom: "6px",
+                  }}
+                >
+                  PHONE NUMBER
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="E.G. +91 98765 43210"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  style={{ width: "100%" }}
+                />
+              </div>
+            </div>
+
             <div>
-              <label style={{ fontSize: "0.85rem", color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
-                Topic / Category
+              <label
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  color: "#000",
+                  display: "block",
+                  marginBottom: "6px",
+                }}
+              >
+                TOPIC / CATEGORY
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "0.75rem 1rem",
-                  borderRadius: "10px",
-                  background: "var(--bg-secondary)",
-                  border: "1px solid var(--border)",
-                  color: "#fff",
-                  outline: "none"
-                }}
+                style={{ width: "100%" }}
               >
                 <option value="Product Inquiry">Product Inquiry &amp; Specifications</option>
                 <option value="Shipping">Shipping &amp; Delivery Tracking</option>
@@ -77,59 +196,71 @@ export default function ContactQueriesPage() {
             </div>
 
             <div>
-              <label style={{ fontSize: "0.85rem", color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
-                Subject Title
+              <label
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  color: "#000",
+                  display: "block",
+                  marginBottom: "6px",
+                }}
+              >
+                SUBJECT TITLE
               </label>
               <input
                 type="text"
                 required
-                placeholder="e.g. Delivery ETA for Airpods Pro Max"
+                placeholder="E.G. DELIVERY ETA FOR AIRPODS PRO MAX"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "0.75rem 1rem",
-                  borderRadius: "10px",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid var(--border)",
-                  color: "#fff",
-                  outline: "none"
-                }}
+                style={{ width: "100%" }}
               />
             </div>
 
             <div>
-              <label style={{ fontSize: "0.85rem", color: "var(--text-secondary)", display: "block", marginBottom: "6px" }}>
-                Message &amp; Detailed Description
+              <label
+                style={{
+                  fontSize: "0.85rem",
+                  fontWeight: 900,
+                  textTransform: "uppercase",
+                  color: "#000",
+                  display: "block",
+                  marginBottom: "6px",
+                }}
+              >
+                MESSAGE &amp; DETAILED DESCRIPTION
               </label>
               <textarea
-                rows={4}
+                rows={5}
                 required
-                placeholder="Explain what assistance or clarification you need from our team..."
+                placeholder="EXPLAIN WHAT ASSISTANCE OR CLARIFICATION YOU NEED FROM OUR TEAM..."
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                style={{
-                  width: "100%",
-                  padding: "0.75rem 1rem",
-                  borderRadius: "10px",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid var(--border)",
-                  color: "#fff",
-                  outline: "none",
-                  resize: "vertical"
-                }}
+                style={{ width: "100%", resize: "vertical" }}
               />
             </div>
 
-            <button type="submit" className="btn-primary" style={{ padding: "0.85rem", marginTop: "0.5rem" }}>
-              <Send size={16} /> Send Ticket to Admin Team
+            <button
+              type="submit"
+              className="btn-primary"
+              style={{
+                padding: "0.85rem 1.5rem",
+                marginTop: "0.5rem",
+                background: "var(--brutal-cyan)",
+                gap: "8px",
+              }}
+            >
+              <Send size={18} /> SEND TICKET TO ADMIN TEAM
             </button>
           </form>
         </div>
 
         {/* Right Column: Existing Tickets & Responses */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-          <h3 style={{ fontSize: "1.2rem", color: "#fff" }}>Your Support Tickets ({queries.length})</h3>
+          <h3 style={{ fontSize: "1.25rem", color: "#000", fontWeight: 900, textTransform: "uppercase" }}>
+            YOUR HELP REQUESTS ({queries.length})
+          </h3>
 
           {queries.map((q) => {
             const isSelected = activeQuery?.id === q.id;
@@ -138,53 +269,98 @@ export default function ContactQueriesPage() {
               <div
                 key={q.id}
                 onClick={() => setActiveQuery(q)}
-                className="glass-card"
                 style={{
                   padding: "1.5rem",
-                  borderRadius: "18px",
-                  border: isSelected ? "2px solid var(--accent-purple-light)" : "1px solid var(--border)",
-                  cursor: "pointer"
+                  background: isSelected ? "#ffffff" : "#fdfdfd",
+                  border: "4px solid #000000",
+                  boxShadow: isSelected ? "8px 8px 0px #000000" : "4px 4px 0px #000000",
+                  cursor: "pointer",
+                  transition: "all 0.15s ease",
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "0.6rem" }}>
+                {/* Header: ID, Badge, Date */}
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.8rem", flexWrap: "wrap", gap: "8px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <code style={{ color: "var(--accent-purple-light)", fontSize: "0.8rem", background: "rgba(139, 92, 246, 0.15)", padding: "2px 6px", borderRadius: "4px" }}>
+                    <span
+                      style={{
+                        background: "#000000",
+                        color: "#ffffff",
+                        padding: "3px 8px",
+                        fontSize: "0.8rem",
+                        fontWeight: 900,
+                        fontFamily: "var(--font-mono)",
+                      }}
+                    >
                       {q.id}
-                    </code>
-                    <span className={`badge ${isResolved ? "badge-emerald" : "badge-purple"}`}>
+                    </span>
+                    <span
+                      style={{
+                        background: isResolved ? "var(--brutal-green)" : "var(--brutal-yellow)",
+                        color: "#000000",
+                        border: "2px solid #000",
+                        boxShadow: "2px 2px 0px #000",
+                        padding: "3px 10px",
+                        fontSize: "0.75rem",
+                        fontWeight: 900,
+                        textTransform: "uppercase",
+                      }}
+                    >
                       {q.status}
                     </span>
                   </div>
-                  <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>{q.date}</span>
+                  <span style={{ fontSize: "0.82rem", color: "#000", fontWeight: 800 }}>
+                    {q.date}
+                  </span>
                 </div>
 
-                <h4 style={{ color: "#fff", fontSize: "1.05rem", marginBottom: "0.4rem" }}>{q.subject}</h4>
-                <div style={{ fontSize: "0.82rem", color: "var(--accent-cyan-light)", marginBottom: "0.75rem" }}>
-                  Category: {q.category}
+                {/* Subject & Category */}
+                <h4 style={{ color: "#000000", fontSize: "1.15rem", fontWeight: 900, textTransform: "uppercase", marginBottom: "0.3rem" }}>
+                  {q.subject}
+                </h4>
+                <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", fontSize: "0.82rem", color: "#525252", fontWeight: 800, textTransform: "uppercase", marginBottom: "1rem" }}>
+                  <div>CATEGORY: <span style={{ color: "#000" }}>{q.category}</span></div>
+                  {q.email && <div>EMAIL: <span style={{ color: "#000" }}>{q.email}</span></div>}
+                  {q.phone && <div>TEL: <span style={{ color: "#000" }}>{q.phone}</span></div>}
                 </div>
 
-                {/* Conversation thread */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem", marginTop: "1rem", paddingTop: "0.85rem", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
-                  {q.messages?.map((msg, i) => (
-                    <div
-                      key={i}
-                      style={{
-                        padding: "0.7rem 0.9rem",
-                        borderRadius: "10px",
-                        background: msg.sender === "admin" ? "rgba(16, 185, 129, 0.12)" : "rgba(255, 255, 255, 0.04)",
-                        border: msg.sender === "admin" ? "1px solid rgba(16, 185, 129, 0.3)" : "1px solid var(--border)",
-                        fontSize: "0.85rem"
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "3px" }}>
-                        <strong style={{ color: msg.sender === "admin" ? "#34d399" : "#a78bfa", fontSize: "0.75rem" }}>
-                          {msg.sender === "admin" ? "SB Store Support Team" : "You"}
-                        </strong>
-                        <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>{msg.time}</span>
+                {/* High Contrast Conversation Chat Thread */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginTop: "1rem", paddingTop: "1rem", borderTop: "2px dashed #000000" }}>
+                  {q.messages?.map((msg, i) => {
+                    const isAdmin = msg.sender === "admin";
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          padding: "1rem 1.1rem",
+                          background: isAdmin ? "var(--brutal-yellow)" : "#f4f4f4",
+                          border: "2px solid #000000",
+                          boxShadow: "3px 3px 0px #000000",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                          <span
+                            style={{
+                              background: isAdmin ? "#000000" : "var(--brutal-cyan)",
+                              color: isAdmin ? "#ffffff" : "#000000",
+                              padding: "2px 8px",
+                              fontSize: "0.75rem",
+                              fontWeight: 900,
+                              textTransform: "uppercase",
+                              border: "1.5px solid #000",
+                            }}
+                          >
+                            {isAdmin ? "LS STORE SUPPORT TEAM" : "YOU"}
+                          </span>
+                          <span style={{ fontSize: "0.75rem", color: "#000", fontWeight: 800 }}>
+                            {msg.time}
+                          </span>
+                        </div>
+                        <p style={{ color: "#000000", fontSize: "0.92rem", lineHeight: 1.45, fontWeight: 800 }}>
+                          {msg.text}
+                        </p>
                       </div>
-                      <p style={{ color: "#e2e8f0", lineHeight: 1.4 }}>{msg.text}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );

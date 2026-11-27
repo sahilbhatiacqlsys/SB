@@ -5,10 +5,23 @@ import { PRODUCTS as DEFAULT_PRODUCTS, ACTIVE_COUPONS, INITIAL_USER_ORDERS } fro
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  // Products state (persisted in localStorage or default)
+  // Products state
   const [products] = useState(() => {
     const saved = localStorage.getItem("sb_products");
-    return saved ? JSON.parse(saved) : DEFAULT_PRODUCTS;
+    if (!saved) return DEFAULT_PRODUCTS;
+    try {
+      const parsed = JSON.parse(saved);
+      // Ensure if saved products lacks any accessories or fashion items from DEFAULT_PRODUCTS, sync or supplement them
+      const missingProducts = DEFAULT_PRODUCTS.filter(dp => !parsed.some(p => p.id === dp.id));
+      if (missingProducts.length > 0) {
+        const merged = [...parsed, ...missingProducts];
+        localStorage.setItem("sb_products", JSON.stringify(merged));
+        return merged;
+      }
+      return parsed;
+    } catch {
+      return DEFAULT_PRODUCTS;
+    }
   });
 
   // Cart state: [ { product, quantity, selectedVariant } ]
@@ -17,24 +30,25 @@ export function StoreProvider({ children }) {
     return saved ? JSON.parse(saved) : [];
   });
 
-  // Wishlist state: array of product IDs
+  // Wishlist state: array of product IDs (starts empty for new users)
   const [wishlist, setWishlist] = useState(() => {
     const saved = localStorage.getItem("sb_wishlist");
-    return saved ? JSON.parse(saved) : [1, 3];
+    return saved ? JSON.parse(saved) : [];
   });
 
   // Applied Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
 
-  // User Profile State (Single User Role)
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem("sb_user");
+  // Registered registered phone users database in localStorage
+  const [registeredUsers, setRegisteredUsers] = useState(() => {
+    const saved = localStorage.getItem("ls_registered_users");
     return saved
       ? JSON.parse(saved)
       : {
+        "9876543210": {
           name: "Sahil Bhatia",
-          email: "sahil@cqlsys.com",
           phone: "+91 98765 43210",
+          email: "sahil@cqlsys.com",
           avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
           addresses: [
             {
@@ -45,7 +59,8 @@ export function StoreProvider({ children }) {
               city: "Noida",
               state: "Uttar Pradesh",
               pincode: "201301",
-              phone: "+91 98765 43210"
+              phone: "+91 98765 43210",
+              email: "sahil@cqlsys.com"
             },
             {
               id: "addr-2",
@@ -55,10 +70,18 @@ export function StoreProvider({ children }) {
               city: "Mohali",
               state: "Punjab",
               pincode: "160071",
-              phone: "+91 98112 33445"
+              phone: "+91 98112 33445",
+              email: "sahil.work@cqlsys.com"
             }
           ]
-        };
+        }
+      };
+  });
+
+  // User Profile State: starts as null if not logged in (Guest mode), or holds logged in user
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem("sb_user");
+    return saved ? JSON.parse(saved) : null;
   });
 
   // User Orders state
@@ -73,18 +96,18 @@ export function StoreProvider({ children }) {
     return saved
       ? JSON.parse(saved)
       : [
-          {
-            id: "QRY-108",
-            subject: "Express Delivery Inquiry for Order #SB-ORD-9821",
-            category: "Shipping",
-            status: "Resolved",
-            date: "28 Oct 2026",
-            messages: [
-              { sender: "user", text: "Can I receive this order before Friday evening?", time: "10:30 AM" },
-              { sender: "admin", text: "Hello Sahil! Your parcel is on priority dispatch with BlueDart and will reach on or before Oct 31.", time: "11:15 AM" }
-            ]
-          }
-        ];
+        {
+          id: "QRY-108",
+          subject: "Express Delivery Inquiry for Order #SB-ORD-9821",
+          category: "Shipping",
+          status: "Resolved",
+          date: "28 Oct 2026",
+          messages: [
+            { sender: "user", text: "Can I receive this order before Friday evening?", time: "10:30 AM" },
+            { sender: "admin", text: "Hello! Your parcel is on priority dispatch with BlueDart and will reach on or before Oct 31.", time: "11:15 AM" }
+          ]
+        }
+      ];
   });
 
   // Toast notifications state
@@ -115,8 +138,72 @@ export function StoreProvider({ children }) {
   }, [queries]);
 
   useEffect(() => {
-    localStorage.setItem("sb_user", JSON.stringify(user));
+    if (user) {
+      localStorage.setItem("sb_user", JSON.stringify(user));
+    } else {
+      localStorage.removeItem("sb_user");
+    }
   }, [user]);
+
+  useEffect(() => {
+    localStorage.setItem("ls_registered_users", JSON.stringify(registeredUsers));
+  }, [registeredUsers]);
+
+  // Auth Operations: Login / Register with Phone Number & OTP (without password)
+  const cleanPhone = (phoneStr) => {
+    return phoneStr.replace(/\D/g, "").slice(-10);
+  };
+
+  const checkPhoneRegistered = (rawPhone) => {
+    const key = cleanPhone(rawPhone);
+    return Boolean(registeredUsers[key]);
+  };
+
+  const loginWithPhone = (rawPhone, otp = "1234") => {
+    const key = cleanPhone(rawPhone);
+    const existing = registeredUsers[key];
+    if (existing) {
+      setUser(existing);
+      showToast(`Welcome back, ${existing.name}! 🚀`);
+      return { success: true, isNew: false, user: existing };
+    }
+    return { success: false, isNew: true, message: "Phone number not registered" };
+  };
+
+  const registerWithPhone = ({ rawPhone, countryCode = "+91", name, email }) => {
+    const key = cleanPhone(rawPhone);
+    const formattedPhone = `${countryCode} ${key.slice(0, 5)} ${key.slice(5)}`;
+    const newUser = {
+      name: name || `Customer ${key.slice(-4)}`,
+      phone: formattedPhone,
+      countryCode,
+      email: email || `user_${key.slice(-4)}@lsstore.in`,
+      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
+      addresses: [
+        {
+          id: `addr-${Date.now()}`,
+          title: "Home",
+          isDefault: true,
+          address: "Enter street address in profile or checkout",
+          city: "New Delhi",
+          state: "Delhi",
+          pincode: "110001",
+          phone: formattedPhone,
+          email: email || `user_${key.slice(-4)}@lsstore.in`
+        }
+      ]
+    };
+
+    setRegisteredUsers((prev) => ({ ...prev, [key]: newUser }));
+    setUser(newUser);
+    showToast(`Registration complete! Welcome to LS Store.`);
+    return { success: true, user: newUser };
+  };
+
+  const logout = () => {
+    setUser(null);
+    showToast("Logged out successfully. You are browsing as Guest.");
+  };
 
   // Cart operations
   const addToCart = (product, quantity = 1, options = {}) => {
@@ -129,7 +216,7 @@ export function StoreProvider({ children }) {
       }
       return [...prevCart, { product, quantity, ...options }];
     });
-    showToast(`Added "${product.name}" to your cart! ✨`);
+    showToast(`Added "${product.name}" to your cart! 🛍️`);
   };
 
   const removeFromCart = (productId) => {
@@ -209,7 +296,7 @@ export function StoreProvider({ children }) {
   // Place Order
   const placeOrder = ({ paymentMode, address }) => {
     const newOrder = {
-      id: `SB-ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: `LS-ORD-${Math.floor(1000 + Math.random() * 9000)}`,
       date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       status: "Confirmed",
       statusStep: 2,
@@ -242,51 +329,54 @@ export function StoreProvider({ children }) {
   };
 
   // Submit Query
-  const submitQuery = ({ subject, category, message }) => {
+  const submitQuery = ({ subject, category, message, email, phone }) => {
     const newQuery = {
       id: `QRY-${Math.floor(200 + Math.random() * 800)}`,
       subject,
       category,
+      email: email || user?.email || "",
+      phone: phone || user?.phone || "",
       status: "In Progress",
       date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       messages: [{ sender: "user", text: message, time: "Just now" }]
     };
+
     setQueries([newQuery, ...queries]);
-    showToast("Your support ticket has been submitted!");
     return newQuery;
   };
 
-  return (
-    <StoreContext.Provider
-      value={{
-        products,
-        cart,
-        wishlist,
-        user,
-        setUser,
-        orders,
-        queries,
-        appliedCoupon,
-        cartSubtotal,
-        discountAmount,
-        shippingCost,
-        cartTotal,
-        toast,
-        showToast,
-        addToCart,
-        removeFromCart,
-        updateQuantity,
-        clearCart,
-        toggleWishlist,
-        applyCouponCode,
-        removeCoupon,
-        placeOrder,
-        submitQuery
-      }}
-    >
-      {children}
-    </StoreContext.Provider>
-  );
+  const value = {
+    products,
+    cart,
+    addToCart,
+    removeFromCart,
+    updateQuantity,
+    clearCart,
+    wishlist,
+    toggleWishlist,
+    cartSubtotal,
+    discountAmount,
+    shippingCost,
+    cartTotal,
+    appliedCoupon,
+    applyCouponCode,
+    removeCoupon,
+    user,
+    setUser,
+    registeredUsers,
+    checkPhoneRegistered,
+    loginWithPhone,
+    registerWithPhone,
+    logout,
+    orders,
+    placeOrder,
+    queries,
+    submitQuery,
+    toast,
+    showToast
+  };
+
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 
 export function useStore() {

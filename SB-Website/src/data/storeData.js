@@ -2,11 +2,57 @@
 // Centralized mock data matching SB Admin Panel products, categories, coupons, and initial orders
 
 export const CATEGORIES = [
-  { id: "all", name: "All Products", icon: "✨" },
-  { id: "electric", name: "Electric Product", icon: "⚡", slug: "electric-product" },
-  { id: "shoes", name: "Shoes Product", icon: "👟", slug: "shoes-product" },
-  { id: "fashion", name: "Fashion & Style", icon: "👔", slug: "fashion-product" },
-  { id: "accessories", name: "Accessories", icon: "🎧", slug: "accessories" },
+  {
+    id: "all",
+    name: "All Products",
+    icon: "✨",
+    slug: "all",
+    subCategories: []
+  },
+  {
+    id: "electric",
+    name: "Electric Product",
+    icon: "⚡",
+    slug: "electric-product",
+    subCategories: [
+      { id: "headphones", name: "Headphones & Audio", slug: "headphones" },
+      { id: "smartwatches", name: "Smartwatches", slug: "smartwatches" },
+      { id: "chargers", name: "Chargers & Power", slug: "chargers" },
+    ]
+  },
+  {
+    id: "shoes",
+    name: "Shoes Product",
+    icon: "👟",
+    slug: "shoes-product",
+    subCategories: [
+      { id: "running", name: "Running Shoes", slug: "running" },
+      { id: "sneakers", name: "Lifestyle Sneakers", slug: "sneakers" },
+      { id: "sports", name: "Sports Footwear", slug: "sports" },
+    ]
+  },
+  {
+    id: "fashion",
+    name: "Fashion & Style",
+    icon: "👔",
+    slug: "fashion-product",
+    subCategories: [
+      { id: "tshirts", name: "T-Shirts & Tops", slug: "tshirts" },
+      { id: "hoodies", name: "Hoodies & Jackets", slug: "hoodies" },
+      { id: "pants", name: "Pants & Cargos", slug: "pants" },
+    ]
+  },
+  {
+    id: "accessories",
+    name: "Accessories",
+    icon: "🎧",
+    slug: "accessories",
+    subCategories: [
+      { id: "wallets", name: "Wallets & Clips", slug: "wallets" },
+      { id: "bags", name: "Tech Bags & Cases", slug: "bags" },
+      { id: "straps", name: "Watch Straps & Loops", slug: "straps" },
+    ]
+  },
 ];
 
 export const PRODUCTS = [
@@ -15,6 +61,8 @@ export const PRODUCTS = [
     name: "Airpods Pro Max 2024",
     category: "Electric Product",
     categorySlug: "electric",
+    subCategory: "headphones",
+    subCategorySlug: "headphones",
     sku: "#KMI662211",
     price: 9999,
     originalPrice: 12999,
@@ -41,6 +89,8 @@ export const PRODUCTS = [
     name: "Nike Cyber Carbon Runner",
     category: "Shoes Product",
     categorySlug: "shoes",
+    subCategory: "running",
+    subCategorySlug: "running",
     sku: "#KMI662222",
     price: 10600,
     originalPrice: 14500,
@@ -67,6 +117,8 @@ export const PRODUCTS = [
     name: "Apple Watch Ultra 2 Titanium",
     category: "Electric Product",
     categorySlug: "electric",
+    subCategory: "smartwatches",
+    subCategorySlug: "smartwatches",
     sku: "#KMI662255",
     price: 45900,
     originalPrice: 48000,
@@ -93,6 +145,8 @@ export const PRODUCTS = [
     name: "Adidas Ultraboost Light 24",
     category: "Shoes Product",
     categorySlug: "shoes",
+    subCategory: "sneakers",
+    subCategorySlug: "sneakers",
     sku: "#KMI662277",
     price: 12499,
     originalPrice: 13999,
@@ -118,6 +172,8 @@ export const PRODUCTS = [
     name: "Bose QuietComfort 45 Studio",
     category: "Electric Product",
     categorySlug: "electric",
+    subCategory: "headphones",
+    subCategorySlug: "headphones",
     sku: "#KMI662288",
     price: 19990,
     originalPrice: 24900,
@@ -143,6 +199,8 @@ export const PRODUCTS = [
     name: "Sony WH-1000XM5 Premium ANC",
     category: "Electric Product",
     categorySlug: "electric",
+    subCategory: "headphones",
+    subCategorySlug: "headphones",
     sku: "#KMI662299",
     price: 29990,
     originalPrice: 34990,
@@ -168,6 +226,8 @@ export const PRODUCTS = [
     name: "Puma Nitro Carbon Speed",
     category: "Shoes Product",
     categorySlug: "shoes",
+    subCategory: "sports",
+    subCategorySlug: "sports",
     sku: "#KMI662244",
     price: 8499,
     originalPrice: 11000,
@@ -191,8 +251,10 @@ export const PRODUCTS = [
   {
     id: 8,
     name: "Minimalist Leather Cardholder Wallet",
-    category: "Fashion & Style",
-    categorySlug: "fashion",
+    category: "Accessories",
+    categorySlug: "accessories",
+    subCategory: "wallets",
+    subCategorySlug: "wallets",
     sku: "#KMI662300",
     price: 1899,
     originalPrice: 2499,
@@ -211,6 +273,141 @@ export const PRODUCTS = [
     ],
     reviews: [
       { id: "r11", user: "Nitin Gadhavi", rating: 5, date: "11 Oct 2026", comment: "Fits in the front pocket without any bulk. Leather smells amazing!" }
+    ]
+  },
+  {
+    id: 9,
+    name: "MagSafe Tech Sling & Organizer Case",
+    category: "Accessories",
+    categorySlug: "accessories",
+    subCategory: "bags",
+    subCategorySlug: "bags",
+    sku: "#KMI662301",
+    price: 3499,
+    originalPrice: 4299,
+    stock: 24,
+    status: "active",
+    badge: "New Release",
+    img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80",
+    rating: 4.9,
+    reviewsCount: 64,
+    description: "Weatherproof ballistic nylon tech sling with dedicated cable management, MagSafe battery slot, and quick-release magnetic buckle.",
+    features: [
+      "Waterproof 840D Cordura ballistic exterior",
+      "Fidlock V-buckle magnetic quick release",
+      "Fleece-lined gadget compartment for phone & AirPods",
+      "YKK AquaGuard weather-sealed zippers"
+    ],
+    reviews: [
+      { id: "r12", user: "Rishi Verma", rating: 5, date: "26 Oct 2026", comment: "Absolute daily essential for all cables, chargers and EDC essentials." }
+    ]
+  },
+  {
+    id: 10,
+    name: "Titanium Alpine Loop Watch Band",
+    category: "Accessories",
+    categorySlug: "accessories",
+    subCategory: "straps",
+    subCategorySlug: "straps",
+    sku: "#KMI662302",
+    price: 2499,
+    originalPrice: 3199,
+    stock: 42,
+    status: "active",
+    badge: "Popular",
+    img: "https://images.unsplash.com/photo-1510017803434-a899398421b3?w=800&auto=format&fit=crop&q=80",
+    rating: 4.7,
+    reviewsCount: 52,
+    description: "Rugged two-textile woven layers without stitching. High-strength titanium G-hook slides effortlessly into the reinforced top loops.",
+    features: [
+      "High-grade corrosion-resistant titanium G-hook",
+      "Continuous double woven high-tenacity yarn",
+      "Compatible with all 44mm, 45mm, and 49mm smartwatches",
+      "Ultra-breathable sweat-wicking architecture"
+    ],
+    reviews: [
+      { id: "r13", user: "Karan S.", rating: 5, date: "25 Oct 2026", comment: "Super secure titanium G-hook. Feels 10x better than silicone bands." }
+    ]
+  },
+  {
+    id: 11,
+    name: "Heavyweight Boxy Graphic Tee",
+    category: "Fashion & Style",
+    categorySlug: "fashion",
+    subCategory: "tshirts",
+    subCategorySlug: "tshirts",
+    sku: "#KMI662303",
+    price: 1499,
+    originalPrice: 1999,
+    stock: 50,
+    status: "active",
+    badge: "Trending",
+    img: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800&auto=format&fit=crop&q=80",
+    rating: 4.8,
+    reviewsCount: 74,
+    description: "280 GSM combed cotton structured oversized silhouette with ribbed crewneck collar and silk-screened cyber typography.",
+    features: [
+      "100% Combed Heavyweight 280 GSM Cotton",
+      "Boxy drop-shoulder relaxed silhouette",
+      "Reinforced double-needle collar and seams",
+      "Pre-shrunk anti-fade textile wash"
+    ],
+    reviews: [
+      { id: "r14", user: "Tanmay B.", rating: 5, date: "26 Oct 2026", comment: "Fit is perfect! Thick fabric that holds shape all day." }
+    ]
+  },
+  {
+    id: 12,
+    name: "Cyberpunk Oversized Fleece Hoodie",
+    category: "Fashion & Style",
+    categorySlug: "fashion",
+    subCategory: "hoodies",
+    subCategorySlug: "hoodies",
+    sku: "#KMI662304",
+    price: 3299,
+    originalPrice: 4499,
+    stock: 28,
+    status: "active",
+    badge: "Winter Drop",
+    img: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=800&auto=format&fit=crop&q=80",
+    rating: 4.9,
+    reviewsCount: 112,
+    description: "420 GSM heavy fleece hoodie with concealed kangaroo pouch, industrial matte eyelets, and thermal-lined dual-panel hood.",
+    features: [
+      "Ultra-plush 420 GSM French Terry cotton fleece",
+      "Deep cross-over thermal hood structure",
+      "Hidden zippered stash pocket inside kangaroo pouch",
+      "Heavy ribbed cuffs and waist hem"
+    ],
+    reviews: [
+      { id: "r15", user: "Arya Sen", rating: 5, date: "24 Oct 2026", comment: "The weight and warmth on this hoodie is unmatched." }
+    ]
+  },
+  {
+    id: 13,
+    name: "Tactical Cargo Utility Pants",
+    category: "Fashion & Style",
+    categorySlug: "fashion",
+    subCategory: "pants",
+    subCategorySlug: "pants",
+    sku: "#KMI662305",
+    price: 2899,
+    originalPrice: 3899,
+    stock: 32,
+    status: "active",
+    badge: "Streetwear",
+    img: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=800&auto=format&fit=crop&q=80",
+    rating: 4.7,
+    reviewsCount: 65,
+    description: "Ripstop stretch cotton utility cargos engineered with 6 quick-access pockets, adjustable ankle toggle cords, and reinforced knees.",
+    features: [
+      "Military-spec 98% cotton 2% spandex ripstop",
+      "6 ergonomic modular tactical gear pockets",
+      "Bungee cinch ankle cords for tapered sneaker fit",
+      "Treated water-repellent exterior coating"
+    ],
+    reviews: [
+      { id: "r16", user: "Varun K.", rating: 5, date: "22 Oct 2026", comment: "Goes so well with chunky sneakers. Pocket layout is awesome." }
     ]
   }
 ];

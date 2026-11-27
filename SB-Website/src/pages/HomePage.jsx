@@ -4,28 +4,44 @@ import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import ProductCard from "../components/ProductCard";
 import { CATEGORIES } from "../data/storeData";
-import { ArrowRight, Sparkles, Zap, Shield, Flame, Gift, Star, CheckCircle2 } from "lucide-react";
+import { ArrowRight, Sparkles, CheckCircle2, Zap } from "lucide-react";
 
 export default function HomePage() {
-  const { products } = useStore();
+  const { products, wishlist } = useStore();
   const [selectedCat, setSelectedCat] = useState("all");
 
-  const featuredProducts = products.slice(0, 4);
+  const filteredCatalog = selectedCat === "all"
+    ? products
+    : products.filter((p) => {
+        const catSlug = p.categorySlug?.toLowerCase() || "";
+        const catName = p.category?.toLowerCase() || "";
+        const target = selectedCat.toLowerCase();
+        return (
+          catSlug === target ||
+          catSlug.includes(target) ||
+          target.includes(catSlug) ||
+          catName === target ||
+          catName.includes(target) ||
+          (target === "accessories" && (catSlug === "accessories" || catName.includes("accessories") || catName.includes("wallet") || catName.includes("bag"))) ||
+          (target === "fashion" && (catSlug === "fashion" || catName.includes("fashion") || catName.includes("style") || catName.includes("apparel") || catName.includes("clothing")))
+        );
+      });
+
+  const featuredProducts = filteredCatalog.slice(0, 4);
   const bestSellers = products.filter((p) => p.badge?.toLowerCase().includes("seller") || p.rating >= 4.8);
 
   return (
-    <div className="animate-fade-in" style={{ paddingBottom: "4rem" }}>
+    <div style={{ paddingBottom: "5rem" }}>
       {/* ════════ HERO SECTION ════════ */}
       <section
         style={{
           position: "relative",
-          minHeight: "82vh",
+          minHeight: "75vh",
           display: "flex",
           alignItems: "center",
-          padding: "3.5rem 1.5rem",
-          maxWidth: "1280px",
+          padding: "3rem 1.5rem",
+          maxWidth: "1320px",
           margin: "0 auto",
-          overflow: "hidden"
         }}
       >
         <div
@@ -35,62 +51,65 @@ export default function HomePage() {
             gap: "3rem",
             alignItems: "center",
             width: "100%",
-            zIndex: 2
           }}
         >
           {/* Left Hero Content */}
           <div>
             <div
               style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "0.4rem 1rem",
-                borderRadius: "var(--radius-full)",
-                background: "rgba(139, 92, 246, 0.15)",
-                border: "1px solid rgba(139, 92, 246, 0.35)",
-                color: "var(--accent-purple-light)",
-                fontSize: "0.85rem",
-                fontWeight: 700,
-                marginBottom: "1.5rem"
+                display: "inline-block",
+                padding: "4px 14px",
+                background: "linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)",
+                border: "1.5px solid #334155",
+                boxShadow: "0 2px 0 #334155, 0 3px 6px rgba(15,23,42,0.08)",
+                borderRadius: "6px",
+                color: "#1e293b",
+                fontSize: "0.82rem",
+                fontWeight: 800,
+                textTransform: "uppercase",
+                letterSpacing: "0.5px",
+                marginBottom: "1.25rem",
               }}
-              className="animate-pulse-glow"
             >
-              <Sparkles size={16} />
-              <span>Next-Gen Lifestyle &amp; Tech Collection 2026</span>
+              NEXT-GEN TECH &amp; GEAR COLLECTION 2026
             </div>
 
             <h1
               style={{
                 fontSize: "clamp(2.5rem, 5vw, 4.2rem)",
                 fontWeight: 900,
-                lineHeight: 1.1,
+                lineHeight: 1.05,
                 marginBottom: "1.25rem",
-                letterSpacing: "-1.5px"
+                color: "#0f172a",
+                textTransform: "uppercase",
+                letterSpacing: "-1.5px",
               }}
             >
-              Precision Audio, <br />
-              <span className="gradient-text">Elite Runner Shoes</span> &amp; Gadgets.
+              PRECISION AUDIO, <br />
+              <span style={{ background: "linear-gradient(180deg, #f1f5f9 0%, #e2e8f0 100%)", padding: "0 8px", border: "1.5px solid #334155", borderRadius: "6px" }}>
+                RUNNING SHOES
+              </span> &amp; GADGETS.
             </h1>
 
             <p
               style={{
                 fontSize: "clamp(1rem, 2vw, 1.15rem)",
-                color: "var(--text-secondary)",
-                marginBottom: "2.25rem",
+                color: "#262626",
+                marginBottom: "2rem",
                 maxWidth: "520px",
-                lineHeight: 1.6
+                lineHeight: 1.5,
+                fontWeight: 600,
               }}
             >
-              Curated flagship headphones, carbon propulsion footwear, and titanium smart wearables crafted for speed, aesthetics, and pure performance.
+              Curated flagship headphones, carbon propulsion footwear, and titanium smart wearables crafted for high performance and unapologetic aesthetic.
             </p>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: "1rem" }}>
-              <Link to="/shop" className="btn-primary" style={{ padding: "0.9rem 2rem", fontSize: "1.02rem" }}>
-                Explore Collection <ArrowRight size={18} />
+              <Link to="/shop" className="btn-primary" style={{ padding: "0.85rem 2rem", fontSize: "1rem" }}>
+                EXPLORE STORE <ArrowRight size={18} />
               </Link>
-              <Link to="/orders" className="btn-secondary" style={{ padding: "0.9rem 1.8rem" }}>
-                Track Live Order
+              <Link to="/orders" className="btn-secondary" style={{ padding: "0.85rem 1.8rem" }}>
+                TRACK ORDER
               </Link>
             </div>
 
@@ -99,43 +118,44 @@ export default function HomePage() {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "1.75rem",
-                marginTop: "3rem",
+                gap: "1.5rem",
+                marginTop: "2.5rem",
                 paddingTop: "1.5rem",
-                borderTop: "1px solid rgba(255, 255, 255, 0.08)"
+                borderTop: "2px dashed #000",
+                flexWrap: "wrap",
               }}
             >
               <div>
-                <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#fff" }}>4.9★</div>
-                <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>10,000+ Happy Customers</div>
+                <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#000" }}>4.9/5</div>
+                <div style={{ fontSize: "0.78rem", color: "#525252", fontWeight: 700 }}>10,000+ Customers</div>
               </div>
-              <div style={{ width: "1px", height: "35px", background: "rgba(255, 255, 255, 0.1)" }} />
+              <div style={{ width: "2px", height: "35px", background: "#000" }} />
               <div>
-                <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#34d399" }}>Instant</div>
-                <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>Same-day Dispatch</div>
+                <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#000" }}>INSTANT</div>
+                <div style={{ fontSize: "0.78rem", color: "#525252", fontWeight: 700 }}>Same-day Dispatch</div>
               </div>
-              <div style={{ width: "1px", height: "35px", background: "rgba(255, 255, 255, 0.1)" }} />
+              <div style={{ width: "2px", height: "35px", background: "#000" }} />
               <div>
-                <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--accent-purple-light)" }}>100%</div>
-                <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>Genuine Warranty</div>
+                <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#000" }}>100%</div>
+                <div style={{ fontSize: "0.78rem", color: "#525252", fontWeight: 700 }}>Genuine Warranty</div>
               </div>
             </div>
           </div>
 
-          {/* Right Hero Visual Showcase with Floating Cards */}
-          <div style={{ position: "relative", display: "grid", placeItems: "center" }}>
+          {/* Right Hero Visual Showcase */}
+          <div style={{ display: "flex", justifyContent: "center", width: "100%" }}>
             <div
+              className="animate-float"
               style={{
                 width: "100%",
                 maxWidth: "460px",
-                height: "500px",
-                borderRadius: "28px",
-                overflow: "hidden",
+                height: "480px",
+                border: "4px solid #000",
+                boxShadow: "8px 8px 0px #000",
+                background: "#ffffff",
                 position: "relative",
-                boxShadow: "0 25px 50px rgba(0, 0, 0, 0.7), 0 0 50px rgba(139, 92, 246, 0.3)",
-                border: "1px solid rgba(139, 92, 246, 0.3)"
+                overflow: "hidden",
               }}
-              className="animate-float"
             >
               <img
                 src="https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=1000&auto=format&fit=crop&q=80"
@@ -143,85 +163,67 @@ export default function HomePage() {
                 style={{
                   width: "100%",
                   height: "100%",
-                  objectFit: "cover"
+                  objectFit: "cover",
                 }}
               />
-              {/* Overlay Gradient */}
+              
+              {/* Neo-Brutalist Bottom Box */}
               <div
                 style={{
                   position: "absolute",
-                  inset: 0,
-                  background: "linear-gradient(180deg, transparent 40%, rgba(10, 13, 24, 0.95) 100%)",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-end",
-                  padding: "2rem"
+                  left: "12px",
+                  right: "12px",
+                  bottom: "12px",
+                  background: "#ffffff",
+                  border: "3px solid #000",
+                  boxShadow: "4px 4px 0px #000",
+                  padding: "1.1rem",
                 }}
               >
-                <span className="badge badge-purple" style={{ width: "fit-content", marginBottom: "0.5rem" }}>
-                  Featured Release
-                </span>
-                <h3 style={{ fontSize: "1.4rem", color: "#fff", marginBottom: "0.25rem" }}>Airpods Pro Max 2024</h3>
-                <p style={{ fontSize: "0.88rem", color: "#94a3b8", marginBottom: "1rem" }}>
-                  Spatial Audio with Dynamic Head Tracking &amp; Titanium Headband.
-                </p>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: "1.6rem", fontWeight: 900, color: "#fff" }}>₹9,999</span>
-                  <Link to="/product/1" className="btn-primary" style={{ padding: "0.55rem 1.1rem", fontSize: "0.85rem" }}>
-                    View Details
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
+                  <span
+                    style={{
+                      background: "var(--brutal-yellow)",
+                      border: "1.5px solid #000",
+                      padding: "2px 8px",
+                      fontSize: "0.72rem",
+                      fontWeight: 900,
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    FEATURED RELEASE
+                  </span>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 900, color: "#000" }}>
+                    CODE: CYBER25
+                  </span>
+                </div>
+
+                <h3 style={{ fontSize: "1.25rem", fontWeight: 900, color: "#000", marginBottom: "0.2rem", textTransform: "uppercase" }}>
+                  Airpods Pro Max 2024
+                </h3>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.6rem" }}>
+                  <span style={{ fontSize: "1.45rem", fontWeight: 900, color: "#000" }}>₹9,999</span>
+                  <Link
+                    to="/product/1"
+                    className="btn-primary"
+                    style={{
+                      padding: "0.45rem 1rem",
+                      fontSize: "0.82rem",
+                      boxShadow: "2px 2px 0px #000",
+                    }}
+                  >
+                    VIEW DETAILS
                   </Link>
                 </div>
-              </div>
-            </div>
-
-            {/* Floating micro glass badges */}
-            <div
-              className="glass-panel"
-              style={{
-                position: "absolute",
-                top: "20px",
-                left: "-20px",
-                padding: "0.85rem 1.15rem",
-                borderRadius: "16px",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                boxShadow: "var(--shadow-md)"
-              }}
-            >
-              <span style={{ fontSize: "1.4rem" }}>👟</span>
-              <div>
-                <div style={{ fontSize: "0.78rem", fontWeight: 800, color: "#fff" }}>Carbon Propulsion</div>
-                <div style={{ fontSize: "0.68rem", color: "#34d399" }}>+85% Energy Return</div>
-              </div>
-            </div>
-
-            <div
-              className="glass-panel"
-              style={{
-                position: "absolute",
-                bottom: "30px",
-                right: "-15px",
-                padding: "0.85rem 1.15rem",
-                borderRadius: "16px",
-                display: "flex",
-                alignItems: "center",
-                gap: "10px",
-                boxShadow: "var(--shadow-md)"
-              }}
-            >
-              <span style={{ fontSize: "1.4rem" }}>⚡</span>
-              <div>
-                <div style={{ fontSize: "0.78rem", fontWeight: 800, color: "#fff" }}>Active Promo</div>
-                <div style={{ fontSize: "0.68rem", color: "#a78bfa" }}>Save 25% with CYBER25</div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ════════ CATEGORY CHIPS STRIP ════════ */}
-      <section style={{ maxWidth: "1280px", margin: "1rem auto 3.5rem", padding: "0 1.5rem" }}>
+      {/* ════════ CATEGORY CHIPS STRIP (NEO-BRUTALIST WHITE) ════════ */}
+      <section style={{ maxWidth: "1320px", margin: "1rem auto 3.5rem", padding: "0 1.5rem" }}>
         <div
           style={{
             display: "flex",
@@ -229,33 +231,36 @@ export default function HomePage() {
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: "1rem",
-            marginBottom: "1.5rem"
+            marginBottom: "1.2rem",
           }}
         >
           <div>
-            <h2 style={{ fontSize: "1.8rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px" }}>
-              <span>Browse by Category</span>
+            <h2 style={{ fontSize: "1.8rem", color: "#000", fontWeight: 900, textTransform: "uppercase" }}>
+              BROWSE BY CATEGORY
             </h2>
-            <p style={{ fontSize: "0.88rem", color: "var(--text-muted)" }}>
+            <p style={{ fontSize: "0.88rem", color: "#525252", fontWeight: 700 }}>
               Filter products synchronized with SB inventory catalogue
             </p>
           </div>
           <Link
             to="/shop"
             style={{
-              color: "var(--accent-purple-light)",
+              color: "#000",
               fontSize: "0.9rem",
-              fontWeight: 700,
+              fontWeight: 900,
+              textTransform: "uppercase",
+              textDecoration: "underline",
               display: "flex",
               alignItems: "center",
-              gap: "4px"
+              gap: "4px",
             }}
           >
             See All Products ({products.length}) →
           </Link>
         </div>
 
-        <div style={{ display: "flex", gap: "0.85rem", overflowX: "auto", paddingBottom: "0.5rem" }}>
+        {/* Category Filter Buttons */}
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCat === cat.id;
             return (
@@ -264,21 +269,25 @@ export default function HomePage() {
                 type="button"
                 onClick={() => setSelectedCat(cat.id)}
                 style={{
-                  padding: "0.75rem 1.4rem",
-                  borderRadius: "14px",
-                  background: isSelected
-                    ? "linear-gradient(135deg, rgba(139, 92, 246, 0.3) 0%, rgba(37, 99, 235, 0.3) 100%)"
-                    : "rgba(255, 255, 255, 0.03)",
-                  border: isSelected ? "1px solid var(--accent-purple-light)" : "1px solid var(--border)",
-                  color: isSelected ? "#fff" : "var(--text-secondary)",
-                  fontWeight: 700,
-                  fontSize: "0.92rem",
+                  padding: "0.65rem 1.25rem",
+                  background: isSelected 
+                    ? "linear-gradient(180deg, #1e293b 0%, #0f172a 100%)" 
+                    : "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
+                  border: "1.5px solid #334155",
+                  boxShadow: isSelected 
+                    ? "0 1px 0 #0f172a, 0 2px 4px rgba(15,23,42,0.1)" 
+                    : "0 3px 0 #334155, 0 4px 8px rgba(15,23,42,0.06)",
+                  borderRadius: "8px",
+                  transform: isSelected ? "translateY(2px)" : "none",
+                  color: isSelected ? "#ffffff" : "#0f172a",
+                  fontWeight: 800,
+                  fontSize: "0.88rem",
+                  textTransform: "uppercase",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "8px",
-                  whiteSpace: "nowrap",
-                  transition: "all 0.25s ease",
-                  cursor: "pointer"
+                  cursor: "pointer",
+                  transition: "all 0.15s cubic-bezier(0.16, 1, 0.3, 1)",
                 }}
               >
                 <span>{cat.icon}</span>
@@ -290,17 +299,36 @@ export default function HomePage() {
       </section>
 
       {/* ════════ FEATURED PRODUCTS GRID ════════ */}
-      <section style={{ maxWidth: "1280px", margin: "0 auto 4.5rem", padding: "0 1.5rem" }}>
+      <section style={{ maxWidth: "1320px", margin: "0 auto 4.5rem", padding: "0 1.5rem" }}>
         <div style={{ marginBottom: "2rem" }}>
-          <span className="badge badge-purple" style={{ marginBottom: "0.5rem" }}>Handpicked For You</span>
-          <h2 style={{ fontSize: "2rem", color: "#fff" }}>Trending Flagships</h2>
+          <div
+            style={{
+              display: "inline-block",
+              background: "linear-gradient(180deg, #334155 0%, #1e293b 100%)",
+              color: "#fff",
+              border: "1.5px solid #0f172a",
+              boxShadow: "0 2px 0 #0f172a",
+              borderRadius: "6px",
+              padding: "3px 10px",
+              fontSize: "0.75rem",
+              fontWeight: 800,
+              textTransform: "uppercase",
+              letterSpacing: "0.5px",
+              marginBottom: "0.4rem",
+            }}
+          >
+            HANDPICKED FOR YOU
+          </div>
+          <h2 style={{ fontSize: "2rem", color: "#0f172a", fontWeight: 900, textTransform: "uppercase" }}>
+            TRENDING FLAGSHIPS
+          </h2>
         </div>
 
         <div
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-            gap: "1.75rem"
+            gap: "2rem",
           }}
         >
           {featuredProducts.map((product) => (
@@ -310,17 +338,15 @@ export default function HomePage() {
       </section>
 
       {/* ════════ PROMOTIONAL VIP BANNER (CYBER25 COUPON) ════════ */}
-      <section style={{ maxWidth: "1280px", margin: "0 auto 4.5rem", padding: "0 1.5rem" }}>
+      <section style={{ maxWidth: "1320px", margin: "0 auto 4.5rem", padding: "0 1.5rem" }}>
         <div
-          className="glass-panel"
           style={{
-            borderRadius: "24px",
+            background: "linear-gradient(145deg, #1e293b 0%, #0f172a 100%)",
+            border: "2px solid #0f172a",
+            boxShadow: "0 10px 0 #cbd5e1, 0 20px 35px rgba(15, 23, 42, 0.18)",
+            borderRadius: "16px",
             padding: "3rem 2.5rem",
-            position: "relative",
-            overflow: "hidden",
-            background: "linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(6, 182, 212, 0.15) 100%)",
-            border: "1px solid rgba(139, 92, 246, 0.35)",
-            boxShadow: "var(--shadow-glow)"
+            color: "#ffffff",
           }}
         >
           <div
@@ -328,54 +354,108 @@ export default function HomePage() {
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
               gap: "2rem",
-              alignItems: "center"
+              alignItems: "center",
             }}
           >
             <div>
-              <span className="badge badge-emerald" style={{ marginBottom: "0.75rem" }}>
-                Exclusive Promo
-              </span>
-              <h2 style={{ fontSize: "2.4rem", color: "#fff", lineHeight: 1.2, marginBottom: "0.75rem" }}>
-                Get 25% Off Your Entire Cart
+              <div
+                style={{
+                  display: "inline-block",
+                  background: "rgba(255, 255, 255, 0.12)",
+                  border: "1px solid rgba(255, 255, 255, 0.2)",
+                  color: "#f8fafc",
+                  padding: "4px 10px",
+                  borderRadius: "6px",
+                  fontSize: "0.75rem",
+                  fontWeight: 800,
+                  textTransform: "uppercase",
+                  letterSpacing: "1px",
+                  marginBottom: "0.8rem",
+                }}
+              >
+                EXCLUSIVE PROMO DROP
+              </div>
+              <h2
+                style={{
+                  fontSize: "clamp(2rem, 3.5vw, 2.8rem)",
+                  color: "#ffffff !important",
+                  fontWeight: 900,
+                  lineHeight: 1.1,
+                  marginBottom: "0.75rem",
+                  textTransform: "uppercase",
+                }}
+              >
+                GET 25% OFF YOUR ENTIRE CART
               </h2>
-              <p style={{ color: "#cbd5e1", fontSize: "1rem", marginBottom: "1.5rem", maxWidth: "480px" }}>
-                Apply code <strong>CYBER25</strong> at checkout on all orders above ₹1,999. Includes free insured courier delivery across India.
+              <p style={{ color: "#cbd5e1", fontSize: "1rem", marginBottom: "1.5rem", maxWidth: "480px", fontWeight: 600 }}>
+                Apply code <strong>CYBER25</strong> at checkout on all orders above ₹1,999. Includes insured express courier dispatch across India.
               </p>
               <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
                 <div
                   style={{
-                    padding: "0.6rem 1.2rem",
-                    borderRadius: "10px",
-                    background: "rgba(0, 0, 0, 0.4)",
-                    border: "1px dashed rgba(255, 255, 255, 0.3)",
+                    padding: "0.7rem 1.4rem",
+                    background: "#ffffff",
+                    border: "2px solid #0f172a",
+                    boxShadow: "0 3px 0 #0f172a, 0 4px 8px rgba(0,0,0,0.15)",
+                    borderRadius: "8px",
                     fontFamily: "monospace",
-                    fontSize: "1.1rem",
-                    fontWeight: 800,
+                    fontSize: "1.2rem",
+                    fontWeight: 900,
                     letterSpacing: "2px",
-                    color: "#a78bfa"
+                    color: "#0f172a",
                   }}
                 >
                   CYBER25
                 </div>
-                <Link to="/shop" className="btn-emerald">
-                  Shop Deal Now <ArrowRight size={16} />
+                <Link to="/shop" className="btn-primary" style={{ background: "linear-gradient(180deg, #334155 0%, #1e293b 100%)", border: "1.5px solid rgba(255,255,255,0.2)" }}>
+                  SHOP DEAL NOW <ArrowRight size={18} />
                 </Link>
               </div>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div className="glass-card" style={{ padding: "1.2rem", display: "flex", alignItems: "center", gap: "1rem" }}>
-                <CheckCircle2 size={24} color="#34d399" />
+              <div
+                style={{
+                  background: "rgba(255, 255, 255, 0.08)",
+                  border: "1px solid rgba(255, 255, 255, 0.15)",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                  borderRadius: "10px",
+                  padding: "1.2rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "1rem",
+                }}
+              >
+                <CheckCircle2 size={24} color="#38bdf8" />
                 <div>
-                  <h4 style={{ color: "#fff", fontSize: "0.95rem" }}>Instant Redemption at Checkout</h4>
-                  <p style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>One-click auto apply button on Cart &amp; Checkout pages</p>
+                  <h4 style={{ color: "#ffffff", fontSize: "0.95rem", fontWeight: 800, textTransform: "uppercase" }}>
+                    Instant Checkout Redemption
+                  </h4>
+                  <p style={{ fontSize: "0.82rem", color: "#94a3b8", fontWeight: 600 }}>
+                    One-click auto-apply button on Cart &amp; Checkout pages
+                  </p>
                 </div>
               </div>
-              <div className="glass-card" style={{ padding: "1.2rem", display: "flex", alignItems: "center", gap: "1rem" }}>
-                <CheckCircle2 size={24} color="#34d399" />
+              <div
+                style={{
+                  background: "rgba(255, 255, 255, 0.08)",
+                  border: "1px solid rgba(255, 255, 255, 0.15)",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                  borderRadius: "10px",
+                  padding: "1.2rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "1rem",
+                }}
+              >
+                <CheckCircle2 size={24} color="#38bdf8" />
                 <div>
-                  <h4 style={{ color: "#fff", fontSize: "0.95rem" }}>COD &amp; UPI Supported</h4>
-                  <p style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Pay via Razorpay, Google Pay, PhonePe, or Cash on Delivery</p>
+                  <h4 style={{ color: "#ffffff", fontSize: "0.95rem", fontWeight: 800, textTransform: "uppercase" }}>
+                    COD &amp; UPI Supported
+                  </h4>
+                  <p style={{ fontSize: "0.82rem", color: "#94a3b8", fontWeight: 600 }}>
+                    Pay via Razorpay, Google Pay, PhonePe, or Cash on Delivery
+                  </p>
                 </div>
               </div>
             </div>
@@ -384,14 +464,33 @@ export default function HomePage() {
       </section>
 
       {/* ════════ BEST SELLERS SECTION ════════ */}
-      <section style={{ maxWidth: "1280px", margin: "0 auto", padding: "0 1.5rem" }}>
+      <section style={{ maxWidth: "1320px", margin: "0 auto", padding: "0 1.5rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "2rem" }}>
           <div>
-            <span className="badge badge-emerald" style={{ marginBottom: "0.5rem" }}>Top Rated</span>
-            <h2 style={{ fontSize: "2rem", color: "#fff" }}>Customer Favorites</h2>
+            <div
+              style={{
+                display: "inline-block",
+                background: "linear-gradient(180deg, #334155 0%, #1e293b 100%)",
+                color: "#fff",
+                border: "1.5px solid #0f172a",
+                boxShadow: "0 2px 0 #0f172a",
+                borderRadius: "6px",
+                padding: "3px 10px",
+                fontSize: "0.75rem",
+                fontWeight: 800,
+                textTransform: "uppercase",
+                letterSpacing: "0.5px",
+                marginBottom: "0.4rem",
+              }}
+            >
+              TOP RATED
+            </div>
+            <h2 style={{ fontSize: "2rem", color: "#0f172a", fontWeight: 900, textTransform: "uppercase" }}>
+              BEST SELLERS
+            </h2>
           </div>
-          <Link to="/shop" style={{ color: "var(--accent-purple-light)", fontWeight: 700, fontSize: "0.9rem" }}>
-            View Full Catalogue →
+          <Link to="/wishlist" style={{ color: "#1e293b", fontWeight: 800, textTransform: "uppercase", textDecoration: "underline", fontSize: "0.9rem" }}>
+            View Saved Favorites ({wishlist.length}) →
           </Link>
         </div>
 
@@ -399,7 +498,7 @@ export default function HomePage() {
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-            gap: "1.75rem"
+            gap: "2rem",
           }}
         >
           {bestSellers.map((product) => (

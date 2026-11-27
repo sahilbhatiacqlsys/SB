@@ -15,6 +15,7 @@ import OrdersPage from "./pages/OrdersPage";
 import WishlistPage from "./pages/WishlistPage";
 import ProfilePage from "./pages/ProfilePage";
 import ContactQueriesPage from "./pages/ContactQueriesPage";
+import LoginPage from "./pages/LoginPage";
 
 // Toast component for animated popups
 function ToastContainer() {
@@ -28,22 +29,21 @@ function ToastContainer() {
         bottom: "30px",
         right: "30px",
         zIndex: 9999,
-        background: "rgba(15, 20, 36, 0.95)",
-        backdropFilter: "blur(14px)",
-        border: "1px solid rgba(139, 92, 246, 0.4)",
-        boxShadow: "0 12px 35px rgba(0, 0, 0, 0.6), 0 0 25px rgba(139, 92, 246, 0.3)",
-        borderRadius: "14px",
+        background: "#ffffff",
+        border: "3px solid #000000",
+        boxShadow: "6px 6px 0px #000000",
         padding: "0.9rem 1.4rem",
-        color: "#fff",
+        color: "#000",
         fontSize: "0.92rem",
-        fontWeight: 600,
+        fontWeight: 900,
+        textTransform: "uppercase",
         display: "flex",
         alignItems: "center",
         gap: "10px",
-        animation: "fadeInDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards"
+        animation: "fadeInDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards",
       }}
     >
-      <span style={{ fontSize: "1.15rem" }}>⚡</span>
+      <span style={{ fontSize: "1.2rem" }}>⚡</span>
       <span>{toast.message}</span>
     </div>
   );
@@ -76,6 +76,7 @@ export default function App() {
               <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/contact" element={<ContactQueriesPage />} />
+              <Route path="/login" element={<LoginPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
