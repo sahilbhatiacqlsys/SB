@@ -2,7 +2,8 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { Heart, ShoppingBag, Star } from "lucide-react";
+import { Heart, ShoppingBag, Star, Zap } from "lucide-react";
+import { fireMiniSparkles } from "../utils/confetti";
 
 export default function ProductCard({ product }) {
   const { wishlist, toggleWishlist, addToCart } = useStore();
@@ -14,23 +15,34 @@ export default function ProductCard({ product }) {
 
   return (
     <div
-      className="card-hover-lift"
+      className="glass-card animate-fade-in"
       style={{
         display: "flex",
         flexDirection: "column",
-        position: "relative",
         overflow: "hidden",
+        position: "relative",
+        transformStyle: "preserve-3d",
+        transition: "transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease, border-color 0.4s ease"
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = "perspective(1000px) translateY(-10px) rotateX(3deg) scale(1.02)";
+        e.currentTarget.style.boxShadow = "0 30px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(139, 92, 246, 0.4)";
+        e.currentTarget.style.borderColor = "rgba(139, 92, 246, 0.6)";
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = "perspective(1000px) translateY(0) rotateX(0deg) scale(1)";
+        e.currentTarget.style.boxShadow = "var(--shadow-md)";
+        e.currentTarget.style.borderColor = "var(--border)";
       }}
     >
-      {/* Product Image Area */}
+      {/* Product Image Area with Badges & Wishlist Trigger */}
       <div
         style={{
           position: "relative",
           width: "100%",
           paddingTop: "90%",
-          background: "linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%)",
-          borderBottom: "2px solid rgba(15, 23, 42, 0.75)",
-          overflow: "hidden",
+          background: "linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, rgba(0, 0, 0, 0.4) 100%)",
+          overflow: "hidden"
         }}
       >
         <Link to={`/product/${product.id}`} style={{ display: "block" }}>
@@ -45,18 +57,14 @@ export default function ProductCard({ product }) {
               width: "100%",
               height: "100%",
               objectFit: "cover",
-              transition: "transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+              transition: "transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)"
             }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = "scale(1.06)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "scale(1)";
-            }}
+            onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.08)")}
+            onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
           />
         </Link>
 
-        {/* 3D Elevated Badges */}
+        {/* Floating Badges */}
         <div
           style={{
             position: "absolute",
@@ -64,22 +72,20 @@ export default function ProductCard({ product }) {
             left: "12px",
             display: "flex",
             flexDirection: "column",
+            alignItems: "flex-start",
             gap: "6px",
-            zIndex: 3,
+            zIndex: 2,
+            maxWidth: "calc(100% - 70px)"
           }}
         >
           {product.badge && (
             <span
+              className="badge badge-purple"
               style={{
-                background: "linear-gradient(145deg, #fef08a, #fde047)",
-                color: "#0f172a",
-                border: "1.5px solid #0f172a",
-                boxShadow: "0 3px 0 #0f172a, 0 4px 8px rgba(0,0,0,0.1)",
-                borderRadius: "6px",
-                fontSize: "0.72rem",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                padding: "3px 8px",
+                width: "fit-content",
+                backdropFilter: "blur(8px)",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)",
+                whiteSpace: "nowrap"
               }}
             >
               {product.badge}
@@ -87,156 +93,149 @@ export default function ProductCard({ product }) {
           )}
           {discountPercent > 0 && (
             <span
+              className="badge badge-emerald"
               style={{
-                background: "linear-gradient(145deg, #34d399, #10b981)",
-                color: "#ffffff",
-                textShadow: "0 1px 2px rgba(0,0,0,0.25)",
-                border: "1.5px solid #0f172a",
-                boxShadow: "0 3px 0 #0f172a, 0 4px 8px rgba(0,0,0,0.1)",
-                borderRadius: "6px",
-                fontSize: "0.72rem",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                padding: "3px 8px",
+                width: "fit-content",
+                backdropFilter: "blur(8px)",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)",
+                whiteSpace: "nowrap"
               }}
             >
-              SAVE {discountPercent}%
+              -{discountPercent}% OFF
             </span>
           )}
         </div>
 
-        {/* Wishlist Button with 3D tactile feel */}
+        {/* Wishlist Button */}
         <button
           type="button"
-          onClick={() => toggleWishlist(product.id)}
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = (rect.left + rect.width / 2) / window.innerWidth;
+            const y = (rect.top + rect.height / 2) / window.innerHeight;
+            if (!isWishlisted) {
+              fireMiniSparkles(x, y);
+            }
+            toggleWishlist(product.id);
+          }}
           style={{
             position: "absolute",
             top: "12px",
             right: "12px",
-            width: "38px",
-            height: "38px",
-            background: isWishlisted 
-              ? "linear-gradient(145deg, #f43f5e, #e11d48)" 
-              : "linear-gradient(145deg, #ffffff, #f1f5f9)",
-            border: "1.5px solid #0f172a",
-            boxShadow: "0 3px 0 #0f172a, 0 4px 8px rgba(0,0,0,0.1)",
-            borderRadius: "8px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-            zIndex: 4,
-            transition: "all 0.15s cubic-bezier(0.2, 0, 0, 1)",
+            width: "36px",
+            height: "36px",
+            borderRadius: "50%",
+            background: "rgba(10, 13, 24, 0.75)",
+            backdropFilter: "blur(8px)",
+            border: "1px solid rgba(255, 255, 255, 0.1)",
+            display: "grid",
+            placeItems: "center",
+            color: isWishlisted ? "#f43f5e" : "#fff",
+            zIndex: 3,
+            transition: "all 0.2s ease"
           }}
-          onMouseDown={(e) => {
-            e.currentTarget.style.transform = "translateY(2px)";
-            e.currentTarget.style.boxShadow = "0 1px 0 #0f172a";
-          }}
-          onMouseUp={(e) => {
-            e.currentTarget.style.transform = "translateY(0px)";
-            e.currentTarget.style.boxShadow = "0 3px 0 #0f172a, 0 4px 8px rgba(0,0,0,0.1)";
-          }}
+          onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.15)")}
+          onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
           title={isWishlisted ? "Remove from Wishlist" : "Add to Wishlist"}
         >
-          <Heart size={18} color={isWishlisted ? "#ffffff" : "#0f172a"} fill={isWishlisted ? "#ffffff" : "none"} />
+          <Heart size={18} fill={isWishlisted ? "#f43f5e" : "none"} />
         </button>
       </div>
 
-      {/* Card Body */}
+      {/* Card Info Details */}
       <div
         style={{
-          padding: "1.2rem",
+          padding: "1.25rem",
           display: "flex",
           flexDirection: "column",
           flex: 1,
-          gap: "0.5rem",
+          justifyContent: "space-between"
         }}
       >
-        {/* Category & Rating */}
-        <div
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            fontSize: "0.78rem",
-            fontWeight: 800,
-            textTransform: "uppercase",
-          }}
-        >
-          <span style={{ color: "#000", background: "#fef08a", padding: "1px 6px", border: "1px solid #000" }}>
-            {product.category}
-          </span>
-          <div style={{ display: "flex", alignItems: "center", gap: "3px" }}>
-            <Star size={14} fill="#000" color="#000" />
-            <span style={{ fontWeight: 900 }}>{product.rating}</span>
-            <span style={{ color: "#666" }}>({product.reviewsCount})</span>
-          </div>
-        </div>
-
-        {/* Product Title */}
-        <Link to={`/product/${product.id}`}>
-          <h3
+        <div>
+          {/* Category & Rating */}
+          <div
             style={{
-              fontSize: "1.05rem",
-              fontWeight: 900,
-              color: "#000",
-              lineHeight: 1.3,
-              marginTop: "4px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              marginBottom: "0.45rem",
+              fontSize: "0.78rem"
             }}
           >
-            {product.name}
-          </h3>
-        </Link>
+            <span style={{ color: "var(--accent-purple-light)", fontWeight: 600 }}>
+              {product.category}
+            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24" }}>
+              <Star size={13} fill="#fbbf24" />
+              <span style={{ fontWeight: 700, color: "#fff" }}>{product.rating}</span>
+              <span style={{ color: "var(--text-muted)" }}>({product.reviewsCount})</span>
+            </div>
+          </div>
 
-        {/* Price & Cart CTA */}
-        <div
-          style={{
-            marginTop: "auto",
-            paddingTop: "0.85rem",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            borderTop: "2px dashed #000",
-          }}
-        >
-          <div>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
+          {/* Product Title */}
+          <Link
+            to={`/product/${product.id}`}
+            style={{
+              display: "block",
+              fontSize: "1.02rem",
+              fontWeight: 700,
+              color: "#fff",
+              marginBottom: "0.5rem",
+              lineHeight: 1.35,
+              transition: "color 0.2s ease"
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = "var(--accent-purple-light)")}
+            onMouseLeave={(e) => (e.currentTarget.style.color = "#fff")}
+          >
+            {product.name}
+          </Link>
+        </div>
+
+        {/* Pricing & Add to Cart button */}
+        <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "0.85rem" }}>
+            <span
+              style={{
+                fontSize: "1.35rem",
+                fontWeight: 900,
+                color: "#fff",
+                fontFamily: "var(--font-display)"
+              }}
+            >
+              ₹{product.price.toLocaleString("en-IN")}
+            </span>
+            {product.originalPrice && (
               <span
                 style={{
-                  fontSize: "1.3rem",
-                  fontWeight: 900,
-                  color: "#000",
+                  fontSize: "0.85rem",
+                  color: "var(--text-muted)",
+                  textDecoration: "line-through"
                 }}
               >
-                ₹{product.price.toLocaleString("en-IN")}
+                ₹{product.originalPrice.toLocaleString("en-IN")}
               </span>
-              {product.originalPrice && (
-                <span
-                  style={{
-                    fontSize: "0.82rem",
-                    color: "#737373",
-                    textDecoration: "line-through",
-                    fontWeight: 700,
-                  }}
-                >
-                  ₹{product.originalPrice.toLocaleString("en-IN")}
-                </span>
-              )}
-            </div>
+            )}
           </div>
 
           <button
             type="button"
-            onClick={() => addToCart(product)}
             className="btn-primary"
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = (rect.left + rect.width / 2) / window.innerWidth;
+              const y = (rect.top + rect.height / 2) / window.innerHeight;
+              fireMiniSparkles(x, y);
+              addToCart(product, 1);
+            }}
             style={{
-              padding: "0.45rem 0.85rem",
-              fontSize: "0.82rem",
-              boxShadow: "3px 3px 0px #000",
+              width: "100%",
+              padding: "0.65rem 1rem",
+              fontSize: "0.88rem",
+              borderRadius: "10px"
             }}
           >
-            <ShoppingBag size={14} color="#000" />
-            <span>BUY</span>
+            <ShoppingBag size={16} /> Add to Cart
           </button>
         </div>
       </div>

@@ -1,124 +1,141 @@
 // src/pages/ProfilePage.jsx
-import React, { useState, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { User, Mail, Phone, MapPin, Plus, Check, ShieldCheck, Edit3, Trash2, Camera, Save, X, LogIn } from "lucide-react";
+import { User, Phone, Mail, MapPin, Plus, Check, Edit3, X, LogIn, LogOut, Home, Briefcase, Tag, Camera, Bell, Shield, Sliders } from "lucide-react";
 
 export default function ProfilePage() {
   const { user, setUser, logout, showToast } = useStore();
-  const navigate = useNavigate();
 
-  const [name, setName] = useState(user?.name || "");
-  const [email, setEmail] = useState(user?.email || "");
-  const [phone, setPhone] = useState(user?.phone || "");
-  const [avatarPreview, setAvatarPreview] = useState(user?.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80");
-  const [isAvatarDirty, setIsAvatarDirty] = useState(false);
-
-  // Toggle Edit mode for Personal Information
-  const [isEditingInfo, setIsEditingInfo] = useState(false);
-
-  const fileInputRef = useRef(null);
-
-  const [showAddressModal, setShowAddressModal] = useState(false);
-  const [labelType, setLabelType] = useState("Home"); // 'Home', 'Office', 'Other'
-  const [customLabel, setCustomLabel] = useState("");
-  const [newAddr, setNewAddr] = useState({
-    title: "Home",
-    address: "",
-    city: "",
-    state: "",
-    pincode: "",
-    phone: user?.phone || ""
-  });
-
-  // If user is guest/null, render Guest View with 1-click Login
   if (!user) {
     return (
-      <div style={{ maxWidth: "600px", margin: "5rem auto 6rem", padding: "0 1.5rem" }}>
+      <div className="animate-fade-in" style={{ maxWidth: "600px", margin: "5rem auto", padding: "3rem 2rem", textAlign: "center" }}>
         <div
           style={{
-            background: "#ffffff",
-            border: "4px solid #000000",
-            boxShadow: "8px 8px 0px #000000",
-            padding: "3rem 2rem",
-            textAlign: "center",
+            width: "80px",
+            height: "80px",
+            borderRadius: "50%",
+            background: "rgba(139, 92, 246, 0.15)",
+            border: "1px solid rgba(139, 92, 246, 0.3)",
+            display: "grid",
+            placeItems: "center",
+            margin: "0 auto 1.5rem",
+            color: "#a78bfa"
           }}
         >
-          <div
-            style={{
-              width: "72px",
-              height: "72px",
-              background: "var(--brutal-yellow)",
-              border: "3px solid #000",
-              boxShadow: "4px 4px 0px #000",
-              display: "grid",
-              placeItems: "center",
-              margin: "0 auto 1.5rem",
-            }}
-          >
-            <User size={36} color="#000" />
-          </div>
-          <h2 style={{ fontSize: "1.8rem", color: "#000", fontWeight: 900, textTransform: "uppercase", marginBottom: "0.5rem" }}>
-            YOU ARE IN GUEST MODE
-          </h2>
-          <p style={{ color: "#404040", fontWeight: 700, marginBottom: "2rem", lineHeight: 1.5 }}>
-            Sign in with your mobile number to view your delivery addresses, past orders, and manage profile preferences.
-          </p>
-          <Link
-            to="/login?redirect=/profile"
-            className="btn-primary"
-            style={{ padding: "0.9rem 2rem", fontSize: "1rem" }}
-          >
-            <LogIn size={18} /> SIGN IN WITH PHONE NUMBER
-          </Link>
+          <User size={36} />
         </div>
+        <h2 style={{ color: "#fff", marginBottom: "0.75rem", fontSize: "1.8rem" }}>Login to View My Profile</h2>
+        <p style={{ color: "var(--text-muted)", marginBottom: "2rem", fontSize: "0.95rem" }}>
+          Login with your mobile number to view and manage your profile details, addresses, and order history.
+        </p>
+        <Link to="/login?redirect=/profile" className="btn-primary" style={{ padding: "0.8rem 2rem", fontSize: "1rem" }}>
+          <LogIn size={18} /> Login with Mobile
+        </Link>
       </div>
     );
   }
 
-  // Handle local image file upload directly from the avatar
-  const handleImageChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 5 * 1024 * 1024) {
-        alert("Image must be smaller than 5MB");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setAvatarPreview(reader.result);
-        setIsAvatarDirty(true);
-      };
-      reader.readAsDataURL(file);
+  // Profile Edit State
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState(user.name || "");
+  const [phone, setPhone] = useState(user.phone || "");
+  const [email, setEmail] = useState(user.email || "");
+  const [avatar, setAvatar] = useState(
+    user.avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80"
+  );
+
+  // Account Settings / Preferences State
+  const [emailUpdates, setEmailUpdates] = useState(
+    user.preferences?.emailUpdates !== undefined ? user.preferences.emailUpdates : true
+  );
+  const [orderUpdates, setOrderUpdates] = useState(
+    user.preferences?.orderUpdates !== undefined ? user.preferences.orderUpdates : true
+  );
+  const [promoSms, setPromoSms] = useState(
+    user.preferences?.promoSms !== undefined ? user.preferences.promoSms : false
+  );
+  const [whatsappUpdates, setWhatsappUpdates] = useState(
+    user.preferences?.whatsappUpdates !== undefined ? user.preferences.whatsappUpdates : true
+  );
+
+  const handleTogglePreference = (key, val) => {
+    let newPrefs = {
+      emailUpdates,
+      orderUpdates,
+      promoSms,
+      whatsappUpdates,
+      [key]: val
+    };
+    if (key === "emailUpdates") setEmailUpdates(val);
+    if (key === "orderUpdates") setOrderUpdates(val);
+    if (key === "promoSms") setPromoSms(val);
+    if (key === "whatsappUpdates") setWhatsappUpdates(val);
+
+    setUser({
+      ...user,
+      preferences: newPrefs
+    });
+    showToast("Setting preference updated! ✨");
+  };
+  const [showAddressModal, setShowAddressModal] = useState(false);
+  const [addressType, setAddressType] = useState("Home"); // "Home" | "Office" | "Others"
+  const [customOtherNote, setCustomOtherNote] = useState("");
+  const [newAddr, setNewAddr] = useState({
+    recipientName: user.name || "",
+    phone: user.phone || "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: ""
+  });
+
+  useEffect(() => {
+    if (user && !newAddr.recipientName) {
+      setNewAddr((prev) => ({
+        ...prev,
+        recipientName: user.name || "",
+        phone: user.phone || ""
+      }));
     }
-  };
+  }, [user]);
 
-  // Save Avatar Directly
-  const handleSaveAvatar = () => {
-    setUser({ ...user, avatar: avatarPreview });
-    setIsAvatarDirty(false);
-    showToast("Profile picture updated & saved! 📸");
-  };
+  // Lock background scroll when Address Modal is open
+  useEffect(() => {
+    if (showAddressModal) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [showAddressModal]);
 
-  const handleCancelAvatar = () => {
-    setAvatarPreview(user.avatar);
-    setIsAvatarDirty(false);
-  };
-
-  // Save Personal Information form
-  const handleSaveInfo = (e) => {
+  const handleSaveProfile = (e) => {
     e.preventDefault();
-    setUser({ ...user, name, email, phone });
-    setIsEditingInfo(false);
-    showToast("Personal Information saved successfully! ✨");
+    if (!name.trim()) {
+      alert("Name cannot be empty.");
+      return;
+    }
+    setUser({
+      ...user,
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      avatar,
+      isProfileComplete: true
+    });
+    setIsEditing(false);
+    showToast("Profile updated successfully! ✨");
   };
 
-  // Cancel Personal Information edit
-  const handleCancelInfo = () => {
-    setName(user.name);
-    setEmail(user.email);
-    setPhone(user.phone);
-    setIsEditingInfo(false);
+  const handleCancelEdit = () => {
+    setName(user.name || "");
+    setPhone(user.phone || "");
+    setEmail(user.email || "");
+    setAvatar(user.avatar || "");
+    setIsEditing(false);
   };
 
   const handleAddAddress = (e) => {
@@ -128,24 +145,38 @@ export default function ProfilePage() {
       return;
     }
 
-    const resolvedTitle = labelType === "Other"
-      ? (customLabel.trim() || "Other")
-      : labelType;
+    let finalTitle = addressType;
+    if (addressType === "Others" && customOtherNote.trim()) {
+      finalTitle = `Other (${customOtherNote.trim()})`;
+    } else if (addressType === "Others") {
+      finalTitle = "Other";
+    }
 
+    const currentAddrs = user.addresses || [];
     const updatedAddresses = [
-      ...(user.addresses || []),
+      ...currentAddrs,
       {
         id: `addr-${Date.now()}`,
-        isDefault: (user.addresses || []).length === 0,
-        ...newAddr,
-        title: resolvedTitle
+        isDefault: currentAddrs.length === 0,
+        title: finalTitle,
+        addressType,
+        customNote: customOtherNote.trim(),
+        ...newAddr
       }
     ];
+
     setUser({ ...user, addresses: updatedAddresses });
     setShowAddressModal(false);
-    setLabelType("Home");
-    setCustomLabel("");
-    setNewAddr({ title: "Home", address: "", city: "", state: "", pincode: "", phone: user.phone });
+    setAddressType("Home");
+    setCustomOtherNote("");
+    setNewAddr({
+      recipientName: user.name || "",
+      phone: user.phone || "",
+      address: "",
+      city: "",
+      state: "",
+      pincode: ""
+    });
     showToast("New delivery address added!");
   };
 
@@ -169,381 +200,321 @@ export default function ProfilePage() {
   };
 
   return (
-    <div style={{ maxWidth: "1200px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
-      {/* Header Profile Hero Card */}
-      <div
-        style={{
-          background: "#ffffff",
-          border: "4px solid #000000",
-          boxShadow: "8px 8px 0px #000000",
-          padding: "2rem",
-          marginBottom: "2.5rem",
-          display: "flex",
-          alignItems: "center",
-          gap: "2.5rem",
-          flexWrap: "wrap",
-        }}
-      >
-        {/* Profile Picture with Camera Upload Button */}
-        <div style={{ position: "relative", display: "inline-block" }}>
-          <img
-            src={avatarPreview}
-            alt={user.name}
-            style={{
-              width: "105px",
-              height: "105px",
-              border: "3px solid #000000",
-              boxShadow: "5px 5px 0px #000000",
-              objectFit: "cover",
-              display: "block",
-            }}
-          />
-
-          {/* Hidden File Input */}
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleImageChange}
-            accept="image/*"
-            style={{ display: "none" }}
-          />
-
-          {/* Upload Camera Trigger */}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            style={{
-              position: "absolute",
-              bottom: "-8px",
-              right: "-8px",
-              background: "var(--brutal-yellow)",
-              border: "2px solid #000000",
-              boxShadow: "3px 3px 0px #000000",
-              color: "#000000",
-              width: "36px",
-              height: "36px",
-              display: "grid",
-              placeItems: "center",
-              cursor: "pointer",
-            }}
-            title="Upload photo"
-          >
-            <Camera size={18} strokeWidth={2.5} />
-          </button>
+    <div className="animate-fade-in" style={{ maxWidth: "1140px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+      {/* Page Title & Breadcrumb */}
+      <div style={{ marginBottom: "2rem", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1 style={{ fontSize: "2.2rem", color: "#fff", marginBottom: "0.25rem" }}>My Profile</h1>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", margin: 0 }}>
+            Manage your personal profile details, photo, and saved shipping addresses.
+          </p>
         </div>
 
-        {/* User Info Details */}
-        <div style={{ flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "0.5rem", flexWrap: "wrap" }}>
-            <h1 style={{ fontSize: "2rem", color: "#000000", fontWeight: 900, textTransform: "uppercase" }}>
-              {user.name}
-            </h1>
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                background: "var(--brutal-green)",
-                color: "#000000",
-                border: "2px solid #000000",
-                boxShadow: "3px 3px 0px #000000",
-                padding: "4px 10px",
-                fontSize: "0.78rem",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
-            >
-              <ShieldCheck size={16} strokeWidth={3} color="#000" />
-              <span>VERIFIED CUSTOMER</span>
-            </span>
-          </div>
-
-          <div style={{ display: "flex", gap: "1.5rem", fontSize: "0.9rem", fontWeight: 800, flexWrap: "wrap", marginBottom: isAvatarDirty ? "0.8rem" : "0" }}>
-            <span style={{ display: "flex", alignItems: "center", gap: "6px", color: "#000" }}>
-              <Mail size={16} color="#000" /> {user.email}
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: "6px", color: "#000" }}>
-              <Phone size={16} color="#000" /> {user.phone}
-            </span>
-          </div>
-
-          {/* Conditional Picture Save Bar */}
-          {isAvatarDirty && (
-            <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "10px",
-                background: "var(--brutal-yellow)",
-                border: "2px solid #000000",
-                boxShadow: "3px 3px 0px #000000",
-                padding: "6px 12px",
-              }}
-            >
-              <span style={{ fontSize: "0.8rem", fontWeight: 900 }}>NEW PHOTO READY:</span>
-              <button
-                type="button"
-                onClick={handleSaveAvatar}
-                className="btn-emerald"
-                style={{
-                  padding: "0.35rem 0.85rem",
-                  fontSize: "0.78rem",
-                  boxShadow: "2px 2px 0px #000",
-                }}
-              >
-                <Save size={14} /> SAVE PHOTO
-              </button>
-              <button
-                type="button"
-                onClick={handleCancelAvatar}
-                style={{
-                  background: "#ffffff",
-                  border: "2px solid #000",
-                  padding: "0.35rem 0.75rem",
-                  fontSize: "0.78rem",
-                  fontWeight: 900,
-                  cursor: "pointer",
-                }}
-              >
-                CANCEL
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "2.5rem" }}>
-        {/* Personal Information Box with View / Edit Mode Toggle */}
-        <div
+        <button
+          type="button"
+          onClick={logout}
           style={{
-            background: "#ffffff",
-            border: "3px solid #000000",
-            boxShadow: "6px 6px 0px #000000",
-            padding: "2rem",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "8px",
+            padding: "0.55rem 1.1rem",
+            borderRadius: "10px",
+            background: "rgba(244, 63, 94, 0.15)",
+            border: "1px solid rgba(244, 63, 94, 0.35)",
+            color: "#fb7185",
+            fontSize: "0.85rem",
+            fontWeight: 700,
+            cursor: "pointer"
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
-            <h3
-              style={{
-                fontSize: "1.25rem",
-                color: "#000",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <Edit3 size={20} color="#000" />
-              <span>Personal Information</span>
+          <LogOut size={16} /> Logout
+        </button>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gap: "2.5rem",
+          alignItems: "flex-start"
+        }}
+      >
+        {/* LEFT CARD: My Profile Details (Photo, Name, Phone, Email with Edit Toggle) */}
+        <div className="glass-panel" style={{ borderRadius: "22px", padding: "2.25rem" }}>
+          {/* Header with Title and Edit / Save Buttons */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.75rem" }}>
+            <h3 style={{ fontSize: "1.25rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
+              <User size={19} color="#a78bfa" /> Profile Details
             </h3>
 
-            {/* Top Right Edit Button */}
-            {!isEditingInfo && (
+            {!isEditing ? (
               <button
                 type="button"
-                onClick={() => setIsEditingInfo(true)}
+                onClick={() => setIsEditing(true)}
                 style={{
-                  background: "var(--brutal-cyan)",
-                  border: "2px solid #000000",
-                  boxShadow: "3px 3px 0px #000000",
-                  color: "#000",
-                  padding: "0.45rem 0.95rem",
-                  fontSize: "0.82rem",
-                  fontWeight: 900,
-                  textTransform: "uppercase",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
+                  padding: "0.45rem 0.95rem",
+                  borderRadius: "8px",
+                  background: "rgba(139, 92, 246, 0.15)",
+                  border: "1px solid rgba(139, 92, 246, 0.35)",
+                  color: "#a78bfa",
+                  fontSize: "0.85rem",
+                  fontWeight: 700,
                   cursor: "pointer",
+                  transition: "all 0.2s ease"
                 }}
               >
-                <Edit3 size={15} /> EDIT
+                <Edit3 size={15} />
+                <span>Edit</span>
               </button>
-            )}
-          </div>
-
-          {/* VIEW MODE (When not editing) */}
-          {!isEditingInfo ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
-              <div style={{ borderBottom: "2px dashed #000", paddingBottom: "0.75rem" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 900, color: "#525252", textTransform: "uppercase", display: "block" }}>
-                  FULL NAME
-                </span>
-                <span style={{ fontSize: "1.1rem", fontWeight: 900, color: "#000000" }}>
-                  {user.name}
-                </span>
-              </div>
-
-              <div style={{ borderBottom: "2px dashed #000", paddingBottom: "0.75rem" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 900, color: "#525252", textTransform: "uppercase", display: "block" }}>
-                  EMAIL ADDRESS
-                </span>
-                <span style={{ fontSize: "1.1rem", fontWeight: 900, color: "#000000" }}>
-                  {user.email}
-                </span>
-              </div>
-
-              <div style={{ borderBottom: "2px dashed #000", paddingBottom: "0.75rem" }}>
-                <span style={{ fontSize: "0.78rem", fontWeight: 900, color: "#525252", textTransform: "uppercase", display: "block" }}>
-                  PHONE NUMBER
-                </span>
-                <span style={{ fontSize: "1.1rem", fontWeight: 900, color: "#000000" }}>
-                  {user.phone}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsEditingInfo(true)}
-                className="btn-primary"
-                style={{
-                  marginTop: "0.8rem",
-                  background: "var(--brutal-yellow)",
-                  width: "100%",
-                }}
-              >
-                <Edit3 size={16} /> EDIT PERSONAL INFORMATION
-              </button>
-            </div>
-          ) : (
-            /* EDIT MODE (Form with exact SAVE button) */
-            <form onSubmit={handleSaveInfo} style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 900,
-                    textTransform: "uppercase",
-                    color: "#000",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  required
-                  onChange={(e) => setName(e.target.value)}
-                  style={{ width: "100%" }}
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 900,
-                    textTransform: "uppercase",
-                    color: "#000",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  required
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={{ width: "100%" }}
-                />
-              </div>
-
-              <div>
-                <label
-                  style={{
-                    fontSize: "0.85rem",
-                    fontWeight: 900,
-                    textTransform: "uppercase",
-                    color: "#000",
-                    display: "block",
-                    marginBottom: "6px",
-                  }}
-                >
-                  Phone Number
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  required
-                  onChange={(e) => setPhone(e.target.value)}
-                  style={{ width: "100%" }}
-                />
-              </div>
-
-              <div style={{ display: "flex", gap: "10px", marginTop: "0.6rem" }}>
+            ) : (
+              <div style={{ display: "flex", gap: "8px" }}>
                 <button
-                  type="submit"
-                  className="btn-primary"
+                  type="button"
+                  onClick={handleCancelEdit}
                   style={{
-                    flex: 1,
-                    background: "var(--brutal-cyan)",
-                    gap: "8px",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    padding: "0.4rem 0.75rem",
+                    borderRadius: "8px",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: "1px solid var(--border)",
+                    color: "var(--text-muted)",
+                    fontSize: "0.82rem",
+                    cursor: "pointer"
                   }}
                 >
-                  <Save size={18} /> SAVE
+                  <X size={14} /> Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={handleCancelInfo}
-                  className="btn-secondary"
+                  onClick={handleSaveProfile}
+                  className="btn-emerald"
                   style={{
-                    flex: 1,
-                    gap: "8px",
+                    padding: "0.4rem 0.9rem",
+                    fontSize: "0.82rem",
+                    borderRadius: "8px",
+                    cursor: "pointer"
                   }}
                 >
-                  <X size={18} /> CANCEL
+                  <Check size={14} /> Save
                 </button>
               </div>
-            </form>
-          )}
+            )}
+          </div>
+
+          <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+            {/* 1. Photo Section */}
+            <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", paddingBottom: "1.25rem", borderBottom: "1px solid rgba(255, 255, 255, 0.08)" }}>
+              <div style={{ position: "relative" }}>
+                <img
+                  src={avatar}
+                  alt={name || "User Avatar"}
+                  style={{
+                    width: "82px",
+                    height: "82px",
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                    border: "3px solid #a78bfa",
+                    boxShadow: "0 0 20px rgba(139, 92, 246, 0.4)"
+                  }}
+                />
+              </div>
+
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#fff", marginBottom: "3px" }}>
+                  Profile Photo
+                </div>
+                {isEditing ? (
+                  <input
+                    type="text"
+                    value={avatar}
+                    onChange={(e) => setAvatar(e.target.value)}
+                    placeholder="Enter image URL..."
+                    style={{
+                      width: "100%",
+                      padding: "0.45rem 0.75rem",
+                      borderRadius: "8px",
+                      background: "rgba(255, 255, 255, 0.06)",
+                      border: "1px solid rgba(139, 92, 246, 0.4)",
+                      color: "#fff",
+                      fontSize: "0.8rem",
+                      outline: "none"
+                    }}
+                  />
+                ) : (
+                  <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                    Verified Avatar
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Full Name */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem", fontWeight: 600 }}>
+                Full Name
+              </label>
+              {isEditing ? (
+                <div style={{ position: "relative" }}>
+                  <User size={16} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter full name"
+                    style={{
+                      width: "100%",
+                      padding: "0.75rem 1rem 0.75rem 2.5rem",
+                      borderRadius: "10px",
+                      background: "rgba(255, 255, 255, 0.06)",
+                      border: "1.5px solid var(--accent-purple-light)",
+                      color: "#fff",
+                      fontSize: "0.95rem",
+                      outline: "none"
+                    }}
+                    autoFocus
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    padding: "0.75rem 1rem",
+                    borderRadius: "10px",
+                    background: "rgba(255, 255, 255, 0.03)",
+                    border: "1px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.95rem",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px"
+                  }}
+                >
+                  <User size={16} color="#a78bfa" />
+                  <span>{user.name || "Customer"}</span>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Phone Number */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem", fontWeight: 600 }}>
+                Mobile Number
+              </label>
+              {isEditing ? (
+                <div style={{ position: "relative" }}>
+                  <Phone size={16} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+                  <input
+                    type="text"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Enter mobile number"
+                    style={{
+                      width: "100%",
+                      padding: "0.75rem 1rem 0.75rem 2.5rem",
+                      borderRadius: "10px",
+                      background: "rgba(255, 255, 255, 0.06)",
+                      border: "1.5px solid var(--accent-purple-light)",
+                      color: "#fff",
+                      fontSize: "0.95rem",
+                      outline: "none"
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    padding: "0.75rem 1rem",
+                    borderRadius: "10px",
+                    background: "rgba(255, 255, 255, 0.03)",
+                    border: "1px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.95rem",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px"
+                  }}
+                >
+                  <Phone size={16} color="#34d399" />
+                  <span>{user.phone || "Not provided"}</span>
+                </div>
+              )}
+            </div>
+
+            {/* 4. Email Address */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem", fontWeight: 600 }}>
+                Email Address
+              </label>
+              {isEditing ? (
+                <div style={{ position: "relative" }}>
+                  <Mail size={16} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter email address"
+                    style={{
+                      width: "100%",
+                      padding: "0.75rem 1rem 0.75rem 2.5rem",
+                      borderRadius: "10px",
+                      background: "rgba(255, 255, 255, 0.06)",
+                      border: "1.5px solid var(--accent-purple-light)",
+                      color: "#fff",
+                      fontSize: "0.95rem",
+                      outline: "none"
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    padding: "0.75rem 1rem",
+                    borderRadius: "10px",
+                    background: "rgba(255, 255, 255, 0.03)",
+                    border: "1px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.95rem",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px"
+                  }}
+                >
+                  <Mail size={16} color="#38bdf8" />
+                  <span>{user.email || "No email added"}</span>
+                </div>
+              )}
+            </div>
+          </form>
         </div>
 
-        {/* Saved Delivery Addresses */}
-        <div
-          style={{
-            background: "#ffffff",
-            border: "3px solid #000000",
-            boxShadow: "6px 6px 0px #000000",
-            padding: "2rem",
-          }}
-        >
+        {/* RIGHT CARD: Saved Delivery Addresses */}
+        <div className="glass-panel" style={{ borderRadius: "22px", padding: "2.25rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
-            <h3
-              style={{
-                fontSize: "1.25rem",
-                color: "#000",
-                fontWeight: 900,
-                textTransform: "uppercase",
-                display: "flex",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <MapPin size={20} color="#000" />
-              <span>Saved Addresses</span>
+            <h3 style={{ fontSize: "1.25rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
+              <MapPin size={19} color="#34d399" /> Delivery Addresses
             </h3>
             <button
               type="button"
               onClick={() => setShowAddressModal(true)}
               style={{
-                background: "var(--brutal-yellow)",
-                border: "2px solid #000000",
-                boxShadow: "3px 3px 0px #000000",
-                color: "#000",
-                padding: "0.45rem 0.9rem",
-                fontSize: "0.82rem",
-                fontWeight: 900,
-                textTransform: "uppercase",
                 display: "inline-flex",
                 alignItems: "center",
-                gap: "4px",
+                gap: "5px",
+                padding: "0.45rem 0.95rem",
+                borderRadius: "8px",
+                background: "rgba(16, 185, 129, 0.15)",
+                border: "1px solid rgba(16, 185, 129, 0.35)",
+                fontSize: "0.85rem",
+                color: "#34d399",
                 cursor: "pointer",
+                fontWeight: 700
               }}
             >
               <Plus size={16} /> Add New
@@ -555,37 +526,31 @@ export default function ProfilePage() {
               <div
                 key={addr.id}
                 style={{
-                  padding: "1.1rem",
-                  background: addr.isDefault ? "var(--brutal-yellow)" : "#ffffff",
-                  border: "2px solid #000000",
-                  boxShadow: "4px 4px 0px #000000",
-                  position: "relative",
+                  padding: "1.25rem",
+                  borderRadius: "14px",
+                  background: addr.isDefault ? "rgba(139, 92, 246, 0.1)" : "rgba(255, 255, 255, 0.03)",
+                  border: addr.isDefault ? "1px solid var(--accent-purple-light)" : "1px solid var(--border)"
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <strong style={{ color: "#000", fontSize: "1rem", fontWeight: 900 }}>{addr.title}</strong>
-                    {addr.isDefault && (
-                      <span
-                        style={{
-                          background: "#000000",
-                          color: "#ffffff",
-                          padding: "2px 6px",
-                          fontSize: "0.7rem",
-                          fontWeight: 900,
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        DEFAULT
-                      </span>
-                    )}
+                    <span style={{ fontSize: "0.95rem" }}>
+                      {addr.title?.toLowerCase().includes("office") ? "🏢" : addr.title?.toLowerCase().includes("other") ? "🏷️" : "🏠"}
+                    </span>
+                    <strong style={{ color: "#fff", fontSize: "0.95rem" }}>{addr.title}</strong>
+                    {addr.isDefault && <span className="badge badge-purple">Default</span>}
                   </div>
-                  <div style={{ display: "flex", gap: "10px", fontSize: "0.8rem", fontWeight: 900 }}>
+                  {addr.recipientName && (
+                    <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#38bdf8" }}>
+                      👤 {addr.recipientName}
+                    </span>
+                  )}
+                  <div style={{ display: "flex", gap: "8px" }}>
                     {!addr.isDefault && (
                       <button
                         type="button"
                         onClick={() => handleSetDefaultAddress(addr.id)}
-                        style={{ color: "#000", textDecoration: "underline", cursor: "pointer" }}
+                        style={{ fontSize: "0.78rem", color: "#34d399", background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}
                       >
                         Set Default
                       </button>
@@ -593,22 +558,17 @@ export default function ProfilePage() {
                     <button
                       type="button"
                       onClick={() => handleDeleteAddress(addr.id)}
-                      style={{ color: "#b91c1c", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "2px" }}
+                      style={{ fontSize: "0.78rem", color: "#f87171", background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}
                     >
-                      <Trash2 size={14} /> Delete
+                      Delete
                     </button>
                   </div>
                 </div>
-
-                <p style={{ color: "#000", fontSize: "0.88rem", lineHeight: 1.4, fontWeight: 700 }}>
+                <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", lineHeight: 1.4, margin: "0.25rem 0" }}>
                   {addr.address}, {addr.city}, {addr.state} - {addr.pincode}
                 </p>
-
-                {/* Explicit Address Phone */}
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "8px", fontSize: "0.8rem", fontWeight: 900 }}>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", background: "#ffffff", border: "1px solid #000", padding: "1px 6px" }}>
-                    <Phone size={12} /> {addr.phone || user.phone}
-                  </span>
+                <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
+                  <span>📞 Contact: {addr.phone || user.phone}</span>
                 </div>
               </div>
             ))}
@@ -616,107 +576,469 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Modal for adding new address */}
+      {/* ACCOUNT SETTINGS & PREFERENCES SECTION */}
+      <div
+        className="glass-panel"
+        style={{
+          marginTop: "2.5rem",
+          borderRadius: "22px",
+          padding: "2rem 2.25rem",
+          border: "1px solid rgba(139, 92, 246, 0.25)"
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "1.5rem" }}>
+          <div
+            style={{
+              width: "38px",
+              height: "38px",
+              borderRadius: "10px",
+              background: "rgba(139, 92, 246, 0.15)",
+              display: "grid",
+              placeItems: "center",
+              color: "#a78bfa"
+            }}
+          >
+            <Sliders size={20} />
+          </div>
+          <div>
+            <h3 style={{ fontSize: "1.25rem", color: "#fff", margin: 0 }}>
+              Account Settings &amp; Notifications
+            </h3>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.82rem", margin: "2px 0 0" }}>
+              Control your order alerts, SMS notifications, and security preferences.
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.25rem" }}>
+          {/* Setting 1: Order WhatsApp Updates */}
+          <div
+            className="glass-card"
+            style={{
+              padding: "1.2rem",
+              borderRadius: "14px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}
+          >
+            <div style={{ paddingRight: "1rem" }}>
+              <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "6px" }}>
+                <span>📱</span> WhatsApp Order Updates
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginTop: "3px" }}>
+                Receive instant dispatch and delivery tracking links on WhatsApp
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleTogglePreference("whatsappUpdates", !whatsappUpdates)}
+              style={{
+                width: "48px",
+                height: "26px",
+                borderRadius: "13px",
+                background: whatsappUpdates ? "linear-gradient(135deg, #10b981 0%, #059669 100%)" : "rgba(255, 255, 255, 0.15)",
+                border: "none",
+                padding: "3px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: whatsappUpdates ? "flex-end" : "flex-start",
+                cursor: "pointer",
+                transition: "background 0.25s ease",
+                flexShrink: 0
+              }}
+              title="Toggle WhatsApp updates"
+            >
+              <span
+                style={{
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#fff",
+                  boxShadow: "0 2px 5px rgba(0,0,0,0.4)"
+                }}
+              />
+            </button>
+          </div>
+
+          {/* Setting 2: SMS Alerts */}
+          <div
+            className="glass-card"
+            style={{
+              padding: "1.2rem",
+              borderRadius: "14px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}
+          >
+            <div style={{ paddingRight: "1rem" }}>
+              <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "6px" }}>
+                <Bell size={16} color="#a78bfa" /> Order &amp; Delivery SMS
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginTop: "3px" }}>
+                Standard SMS notifications for OTPs and courier dispatches
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleTogglePreference("orderUpdates", !orderUpdates)}
+              style={{
+                width: "48px",
+                height: "26px",
+                borderRadius: "13px",
+                background: orderUpdates ? "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)" : "rgba(255, 255, 255, 0.15)",
+                border: "none",
+                padding: "3px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: orderUpdates ? "flex-end" : "flex-start",
+                cursor: "pointer",
+                transition: "background 0.25s ease",
+                flexShrink: 0
+              }}
+              title="Toggle SMS notifications"
+            >
+              <span
+                style={{
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#fff",
+                  boxShadow: "0 2px 5px rgba(0,0,0,0.4)"
+                }}
+              />
+            </button>
+          </div>
+
+          {/* Setting 3: Promotional Offers & Coupons */}
+          <div
+            className="glass-card"
+            style={{
+              padding: "1.2rem",
+              borderRadius: "14px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}
+          >
+            <div style={{ paddingRight: "1rem" }}>
+              <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "6px" }}>
+                <span>⚡</span> Exclusive Deals &amp; Drops
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginTop: "3px" }}>
+                Early-bird access notifications for flash sales and new coupons
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleTogglePreference("promoSms", !promoSms)}
+              style={{
+                width: "48px",
+                height: "26px",
+                borderRadius: "13px",
+                background: promoSms ? "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)" : "rgba(255, 255, 255, 0.15)",
+                border: "none",
+                padding: "3px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: promoSms ? "flex-end" : "flex-start",
+                cursor: "pointer",
+                transition: "background 0.25s ease",
+                flexShrink: 0
+              }}
+              title="Toggle promo alerts"
+            >
+              <span
+                style={{
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#fff",
+                  boxShadow: "0 2px 5px rgba(0,0,0,0.4)"
+                }}
+              />
+            </button>
+          </div>
+
+          {/* Setting 4: Email Notifications */}
+          <div
+            className="glass-card"
+            style={{
+              padding: "1.2rem",
+              borderRadius: "14px",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center"
+            }}
+          >
+            <div style={{ paddingRight: "1rem" }}>
+              <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "6px" }}>
+                <Mail size={16} color="#38bdf8" /> Email Invoices &amp; Alerts
+              </div>
+              <div style={{ color: "var(--text-muted)", fontSize: "0.78rem", marginTop: "3px" }}>
+                Send GST tax invoice PDFs and order receipts to {user.email || "your email"}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleTogglePreference("emailUpdates", !emailUpdates)}
+              style={{
+                width: "48px",
+                height: "26px",
+                borderRadius: "13px",
+                background: emailUpdates ? "linear-gradient(135deg, #0284c7 0%, #0369a1 100%)" : "rgba(255, 255, 255, 0.15)",
+                border: "none",
+                padding: "3px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: emailUpdates ? "flex-end" : "flex-start",
+                cursor: "pointer",
+                transition: "background 0.25s ease",
+                flexShrink: 0
+              }}
+              title="Toggle Email invoices & alerts"
+            >
+              <span
+                style={{
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#fff",
+                  boxShadow: "0 2px 5px rgba(0,0,0,0.4)"
+                }}
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Add Address Modal with Home / Office / Others Tabs */}
       {showAddressModal && (
         <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowAddressModal(false);
+          }}
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.6)",
+            background: "rgba(10, 14, 26, 0.45)",
+            backdropFilter: "blur(4px)",
+            WebkitBackdropFilter: "blur(4px)",
             display: "grid",
             placeItems: "center",
+            zIndex: 1000,
             padding: "1.5rem",
-            zIndex: 9999,
+            animation: "fadeIn 0.2s ease"
           }}
         >
           <div
+            className="glass-panel"
             style={{
-              background: "#ffffff",
-              border: "4px solid #000000",
-              boxShadow: "8px 8px 0px #000000",
-              maxWidth: "500px",
               width: "100%",
-              padding: "2rem",
+              maxWidth: "520px",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              borderRadius: "22px",
+              padding: "1.75rem",
+              background: "rgba(15, 20, 36, 0.94)",
+              backdropFilter: "blur(20px)",
+              WebkitBackdropFilter: "blur(20px)",
+              border: "1px solid rgba(139, 92, 246, 0.35)",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.5), 0 0 30px rgba(139, 92, 246, 0.2)"
             }}
           >
-            <h3 style={{ fontSize: "1.3rem", fontWeight: 900, textTransform: "uppercase", marginBottom: "1.2rem", color: "#000" }}>
-              Add New Delivery Address
-            </h3>
-            <form onSubmit={handleAddAddress} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <div>
-                <label style={{ fontSize: "0.8rem", fontWeight: 900, textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
-                  Address Label
-                </label>
-                <select
-                  value={labelType}
-                  onChange={(e) => setLabelType(e.target.value)}
-                  style={{ width: "100%", marginBottom: labelType === "Other" ? "8px" : "0px" }}
-                >
-                  <option value="Home">Home</option>
-                  <option value="Office">Office</option>
-                  <option value="Other">Other</option>
-                </select>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
+              <h3 style={{ fontSize: "1.3rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
+                <span>📍</span> Add Delivery Address
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowAddressModal(false)}
+                style={{
+                  background: "rgba(255, 255, 255, 0.1)",
+                  border: "none",
+                  borderRadius: "50%",
+                  width: "28px",
+                  height: "28px",
+                  display: "grid",
+                  placeItems: "center",
+                  color: "#fff",
+                  cursor: "pointer"
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
 
-                {labelType === "Other" && (
-                  <input
-                    type="text"
-                    placeholder="ENTER CUSTOM LABEL (OPTIONAL, E.G. WAREHOUSE, HOSTEL)"
-                    value={customLabel}
-                    onChange={(e) => setCustomLabel(e.target.value)}
-                    style={{ width: "100%", marginTop: "6px" }}
-                  />
-                )}
+            <form onSubmit={handleAddAddress} style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
+              {/* Address Type Tabs: Home, Office, Others */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.85rem", color: "var(--text-secondary)", marginBottom: "0.6rem", fontWeight: 600 }}>
+                  Select Address Type
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px" }}>
+                  {[
+                    { id: "Home", label: "Home", icon: <Home size={15} /> },
+                    { id: "Office", label: "Office", icon: <Briefcase size={15} /> },
+                    { id: "Others", label: "Others", icon: <Tag size={15} /> }
+                  ].map((tab) => {
+                    const isSelected = addressType === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setAddressType(tab.id)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: "6px",
+                          padding: "0.65rem 0.5rem",
+                          borderRadius: "10px",
+                          background: isSelected ? "linear-gradient(135deg, #8b5cf6, #6366f1)" : "rgba(255, 255, 255, 0.05)",
+                          border: isSelected ? "1px solid #a78bfa" : "1px solid var(--border)",
+                          color: isSelected ? "#fff" : "var(--text-secondary)",
+                          fontSize: "0.85rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          transition: "all 0.18s ease"
+                        }}
+                      >
+                        {tab.icon}
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
+              {/* Conditional Optional Input when "Others" is selected */}
+              {addressType === "Others" && (
+                <div className="animate-fade-in">
+                  <label style={{ display: "block", fontSize: "0.82rem", color: "#a78bfa", marginBottom: "0.4rem", fontWeight: 600 }}>
+                    Specify Other Location <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>(Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Friend's Flat, Studio, Warehouse..."
+                    value={customOtherNote}
+                    onChange={(e) => setCustomOtherNote(e.target.value)}
+                    style={{
+                      width: "100%",
+                      padding: "0.75rem 1rem",
+                      borderRadius: "10px",
+                      background: "rgba(255, 255, 255, 0.06)",
+                      border: "1.5px solid rgba(139, 92, 246, 0.4)",
+                      color: "#fff",
+                      fontSize: "0.9rem",
+                      outline: "none"
+                    }}
+                    autoFocus
+                  />
+                </div>
+              )}
+
+              {/* Contact Recipient Details (Pre-filled from logged-in account, editable) */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>
+                    Full Name <span style={{ color: "#38bdf8", fontSize: "0.75rem" }}>(Can change)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Recipient's Name"
+                    value={newAddr.recipientName}
+                    onChange={(e) => setNewAddr({ ...newAddr, recipientName: e.target.value })}
+                    required
+                    style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>
+                    Delivery Phone <span style={{ color: "#38bdf8", fontSize: "0.75rem" }}>(Can change)</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Mobile number"
+                    value={newAddr.phone}
+                    onChange={(e) => setNewAddr({ ...newAddr, phone: e.target.value })}
+                    required
+                    style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
+                  />
+                </div>
+              </div>
+
+              {/* Street Address */}
               <div>
-                <label style={{ fontSize: "0.8rem", fontWeight: 900, textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
-                  Street Address
+                <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>
+                  Flat / House No., Building, Street
                 </label>
                 <input
                   type="text"
-                  required
+                  placeholder="Enter house no, street name"
                   value={newAddr.address}
                   onChange={(e) => setNewAddr({ ...newAddr, address: e.target.value })}
-                  style={{ width: "100%" }}
+                  required
+                  style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+              {/* City and Pincode */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
                 <div>
-                  <label style={{ fontSize: "0.8rem", fontWeight: 900, textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
-                    City
-                  </label>
+                  <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>City</label>
                   <input
                     type="text"
-                    required
+                    placeholder="City"
                     value={newAddr.city}
                     onChange={(e) => setNewAddr({ ...newAddr, city: e.target.value })}
-                    style={{ width: "100%" }}
+                    required
+                    style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
                   />
                 </div>
                 <div>
-                  <label style={{ fontSize: "0.8rem", fontWeight: 900, textTransform: "uppercase", display: "block", marginBottom: "4px" }}>
-                    Pincode
-                  </label>
+                  <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>Pincode</label>
                   <input
                     type="text"
-                    required
+                    placeholder="Pincode"
                     value={newAddr.pincode}
-                    onChange={(e) => setNewAddr({ ...newAddr, pincode: e.target.value })}
-                    style={{ width: "100%" }}
+                    onChange={(e) => setNewAddr({ ...newAddr, pincode: e.target.value.replace(/\D/g, "") })}
+                    maxLength="6"
+                    required
+                    style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
                   />
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: "1rem", marginTop: "0.8rem" }}>
-                <button type="submit" className="btn-primary" style={{ flex: 1 }}>
+              {/* State */}
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>State</label>
+                <input
+                  type="text"
+                  placeholder="State (e.g. Delhi, Maharashtra)"
+                  value={newAddr.state}
+                  onChange={(e) => setNewAddr({ ...newAddr, state: e.target.value })}
+                  style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
+                />
+              </div>
+
+              {/* Modal Buttons */}
+              <div style={{ display: "flex", gap: "10px", marginTop: "0.75rem" }}>
+                <button type="submit" className="btn-primary" style={{ flex: 1, padding: "0.85rem", justifyContent: "center" }}>
                   Save Address
                 </button>
                 <button
                   type="button"
-                  className="btn-secondary"
                   onClick={() => setShowAddressModal(false)}
-                  style={{ flex: 1 }}
+                  style={{
+                    padding: "0.85rem 1.5rem",
+                    borderRadius: "10px",
+                    background: "rgba(255,255,255,0.05)",
+                    color: "#fff",
+                    border: "1px solid var(--border)",
+                    cursor: "pointer"
+                  }}
                 >
                   Cancel
                 </button>

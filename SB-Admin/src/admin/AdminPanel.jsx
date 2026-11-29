@@ -30,6 +30,7 @@ const MAIN_MENU = [
   { id: "content", path: "/content", label: "CMS", icon: "📝" },
   { id: "notifications-send", path: "/notifications-send", label: "Send Notifications", icon: "📢" },
   { id: "queries", path: "/queries", label: "Queries", icon: "💬" },
+  { id: "activity-log", path: "/activity-log", label: "Activity Log", icon: "📋" },
 ];
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -244,11 +245,56 @@ const STATS = [
 ];
 
 const CATEGORIES = [
-  { id: 1, name: "Electric Product", slug: "electric-product", icon: "⚡", count: 420, description: "Headphones, smart devices and gadgets", status: "active" },
-  { id: 2, name: "Shoes Product", slug: "shoes-product", icon: "👟", count: 310, description: "Sneakers, athletic shoes, and casual footwear", status: "active" },
-  { id: 3, name: "Apparel & Clothing", slug: "apparel-clothing", icon: "👕", count: 285, description: "T-shirts, hoodies, jackets and sportswear", status: "active" },
-  { id: 4, name: "Accessories", slug: "accessories", icon: "🎒", count: 145, description: "Bags, wallets, watches and cases", status: "active" },
-  { id: 5, name: "Home & Living", slug: "home-living", icon: "🛋️", count: 88, description: "Modern furniture, decor and lighting", status: "inactive" },
+  {
+    id: 1,
+    name: "Electric Product",
+    slug: "electric-product",
+    icon: "⚡",
+    count: 420,
+    description: "Headphones, smart devices and gadgets",
+    status: "active",
+    subCategories: ["Headphones & Earbuds", "Smartwatches & Wearables", "Wireless Chargers & Power", "Speakers & Soundbars"]
+  },
+  {
+    id: 2,
+    name: "Shoes Product",
+    slug: "shoes-product",
+    icon: "👟",
+    count: 310,
+    description: "Sneakers, athletic shoes, and casual footwear",
+    status: "active",
+    subCategories: ["Running & Athletic", "Lifestyle Sneakers", "Casual & Slip-ons"]
+  },
+  {
+    id: 3,
+    name: "Apparel & Clothing",
+    slug: "apparel-clothing",
+    icon: "👕",
+    count: 285,
+    description: "T-shirts, hoodies, jackets and sportswear",
+    status: "active",
+    subCategories: ["Hoodies & Jackets", "T-Shirts & Polos", "Trackpants & Joggers"]
+  },
+  {
+    id: 4,
+    name: "Accessories",
+    slug: "accessories",
+    icon: "🎒",
+    count: 145,
+    description: "Bags, wallets, watches and cases",
+    status: "active",
+    subCategories: ["Cases & Protectors", "Backpacks & Pouches", "Cardholders & Wallets"]
+  },
+  {
+    id: 5,
+    name: "Home & Living",
+    slug: "home-living",
+    icon: "🛋️",
+    count: 88,
+    description: "Modern furniture, decor and lighting",
+    status: "inactive",
+    subCategories: ["Desk Lights", "Aroma Diffusers"]
+  },
 ];
 
 const CATEGORY_STATS = [
@@ -426,21 +472,21 @@ const ORDER_STATUS_LIST = [
 ];
 
 const ALL_ORDERS = [
-  { id: "#ORD-9924", customer: "Kabir Malhotra", phone: "+91 98711 55443", email: "kabir.m@example.com", items: "MacBook Air M3 (x1)", amount: "₹1,14,900", paymentType: "Paid", status: "new", shippingMethod: "", trackingNumber: "", date: "2026-10-27", time: "Just now, 03:25 PM", rating: null, ratingComment: "" },
-  { id: "#ORD-9923", customer: "Priyanka Roy", phone: "+91 98310 99887", email: "priyanka.roy@example.com", items: "Sony WH-1000XM5 (x1)", amount: "₹29,990", paymentType: "COD", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 03:15 PM", rating: null, ratingComment: "" },
-  { id: "#ORD-9922", customer: "Rohan Kapoor", phone: "+91 98101 22334", email: "rohan.k@example.com", items: "Apple iPad Air M2 (x1)", amount: "₹59,900", paymentType: "Paid", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 02:40 PM", rating: null, ratingComment: "" },
-  { id: "#ORD-9921", customer: "Sophia Taylor", phone: "+91 98765 43210", email: "sophia@example.com", items: "Airpods Pro Max (x1)", amount: "₹45,540", paymentType: "Paid", status: "delivered", shippingMethod: "Express Delivery (BlueDart)", trackingNumber: "BD-98214-IN", date: "2026-10-27", time: "Today, 11:20 AM", rating: 5, ratingComment: "Exceptional audio clarity and lightning fast delivery!" },
-  { id: "#ORD-9920", customer: "Marcus Vance", phone: "+91 98234 56789", email: "marcus@example.com", items: "Nike Air Zoom (x2)", amount: "₹26,800", paymentType: "COD", status: "out of delivery", shippingMethod: "Delhivery Surface", trackingNumber: "DL-44821-X", date: "2026-10-27", time: "Today, 09:45 AM", rating: null, ratingComment: "" },
-  { id: "#ORD-9919", customer: "Elena Rostova", phone: "+91 97112 34567", email: "elena@example.com", items: "Leather Backpack (x1)", amount: "₹15,400", paymentType: "Paid", status: "packed", shippingMethod: "", trackingNumber: "", date: "2026-10-26", time: "Yesterday, 04:15 PM", rating: null, ratingComment: "" },
-  { id: "#ORD-9918", customer: "David Kim", phone: "+91 96554 12345", email: "david@example.com", items: "Smart Watch Ultra", amount: "₹67,900", paymentType: "COD", status: "cancel", shippingMethod: "Standard Air", trackingNumber: "SA-88310-C", date: "2026-10-25", time: "Oct 25, 2026", rating: null, ratingComment: "" },
-  { id: "#ORD-9917", customer: "Ananya Sharma", phone: "+91 98450 98765", email: "ananya@example.com", items: "Running Shoes (x1)", amount: "₹12,490", paymentType: "COD", status: "delivered", shippingMethod: "BlueDart Express", trackingNumber: "BD-55923-IN", date: "2026-10-24", time: "Oct 24, 2026", rating: 5, ratingComment: "Perfect fit and very comfortable during long runs." },
-  { id: "#ORD-9916", customer: "Liam Johnson", phone: "+91 99887 65432", email: "liam@example.com", items: "Wireless Charger (x2)", amount: "₹8,900", paymentType: "Paid", status: "shipped", shippingMethod: "FedEx Standard", trackingNumber: "FX-30219-B", date: "2026-10-20", time: "Oct 20, 2026", rating: null, ratingComment: "" },
-  { id: "#ORD-9915", customer: "Pooja Patel", phone: "+91 98199 88776", email: "pooja@example.com", items: "Noise-Cancel Earbuds", amount: "₹14,200", paymentType: "COD", status: "delivered", shippingMethod: "Delhivery Air", trackingNumber: "DL-66120-A", date: "2026-10-15", time: "Oct 15, 2026", rating: 5, ratingComment: "Active noise cancellation works brilliantly!" },
-  { id: "#ORD-9914", customer: "Carlos Mendez", phone: "+91 97654 32109", email: "carlos@example.com", items: "Classic Denim Jacket", amount: "₹9,500", paymentType: "COD", status: "order placed", shippingMethod: "Ecom Express", trackingNumber: "EC-22910-K", date: "2026-10-02", time: "Oct 02, 2026", rating: null, ratingComment: "" },
-  { id: "#ORD-9913", customer: "Zoe Chen", phone: "+91 98333 44556", email: "zoe@example.com", items: "Leather Wallet (x2)", amount: "₹6,400", paymentType: "Paid", status: "return", shippingMethod: "Reverse Pickup (BlueDart)", trackingNumber: "RP-10029-R", date: "2026-09-18", time: "Sep 18, 2026", rating: 3, ratingComment: "Slight shade variance from website image." },
-  { id: "#ORD-9912", customer: "Aarav Mehta", phone: "+91 98200 11223", email: "aarav@example.com", items: "Electric Kettle Pro", amount: "₹7,800", paymentType: "COD", status: "delivered", shippingMethod: "DTDC Standard", trackingNumber: "DT-77401-M", date: "2026-08-11", time: "Aug 11, 2026", rating: 5, ratingComment: "Heats water in under 60 seconds, great build." },
-  { id: "#ORD-9911", customer: "Emma Wilson", phone: "+91 99400 55667", email: "emma@example.com", items: "Running Sneakers Pro", amount: "₹18,900", paymentType: "Paid", status: "refund", shippingMethod: "Refund Processed via Bank", trackingNumber: "RF-99412-Z", date: "2026-05-19", time: "May 19, 2026", rating: 2, ratingComment: "Size was smaller than expected, refunded quickly." },
-  { id: "#ORD-9910", customer: "Rahul Verma", phone: "+91 98111 22334", email: "rahul@example.com", items: "4K Home Projector", amount: "₹89,000", paymentType: "Paid", status: "delivered", shippingMethod: "Express Delivery (BlueDart)", trackingNumber: "BD-11029-IN", date: "2025-11-04", time: "Nov 04, 2025", rating: 5, ratingComment: "Cinema grade visuals in my living room. Worth every rupee!" },
+  { id: "#ORD-9924", customer: "Kabir Malhotra", phone: "+91 98711 55443", email: "kabir.m@example.com", items: "MacBook Air M3 (x1)", amount: "₹1,14,900", paymentType: "Paid", paymentMethod: "UPI (PhonePe)", status: "new", shippingMethod: "", trackingNumber: "", date: "2026-10-27", time: "Just now, 03:25 PM", rating: null, ratingComment: "" },
+  { id: "#ORD-9923", customer: "Priyanka Roy", phone: "+91 98310 99887", email: "priyanka.roy@example.com", items: "Sony WH-1000XM5 (x1)", amount: "₹29,990", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 03:15 PM", rating: null, ratingComment: "" },
+  { id: "#ORD-9922", customer: "Rohan Kapoor", phone: "+91 98101 22334", email: "rohan.k@example.com", items: "Apple iPad Air M2 (x1)", amount: "₹59,900", paymentType: "Paid", paymentMethod: "Credit Card (HDFC)", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 02:40 PM", rating: null, ratingComment: "" },
+  { id: "#ORD-9921", customer: "Sophia Taylor", phone: "+91 98765 43210", email: "sophia@example.com", items: "Airpods Pro Max (x1)", amount: "₹45,540", paymentType: "Paid", paymentMethod: "UPI (Google Pay)", status: "delivered", shippingMethod: "Express Delivery (BlueDart)", trackingNumber: "BD-98214-IN", date: "2026-10-27", time: "Today, 11:20 AM", rating: 5, ratingComment: "Exceptional audio clarity and lightning fast delivery!" },
+  { id: "#ORD-9920", customer: "Marcus Vance", phone: "+91 98234 56789", email: "marcus@example.com", items: "Nike Air Zoom (x2)", amount: "₹26,800", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "out of delivery", shippingMethod: "Delhivery Surface", trackingNumber: "DL-44821-X", date: "2026-10-27", time: "Today, 09:45 AM", rating: null, ratingComment: "" },
+  { id: "#ORD-9919", customer: "Elena Rostova", phone: "+91 97112 34567", email: "elena@example.com", items: "Leather Backpack (x1)", amount: "₹15,400", paymentType: "Paid", paymentMethod: "Debit Card (ICICI)", status: "packed", shippingMethod: "", trackingNumber: "", date: "2026-10-26", time: "Yesterday, 04:15 PM", rating: null, ratingComment: "" },
+  { id: "#ORD-9918", customer: "David Kim", phone: "+91 96554 12345", email: "david@example.com", items: "Smart Watch Ultra", amount: "₹67,900", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "cancel", shippingMethod: "Standard Air", trackingNumber: "SA-88310-C", date: "2026-10-25", time: "Oct 25, 2026", rating: null, ratingComment: "" },
+  { id: "#ORD-9917", customer: "Ananya Sharma", phone: "+91 98450 98765", email: "ananya@example.com", items: "Running Shoes (x1)", amount: "₹12,490", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "delivered", shippingMethod: "BlueDart Express", trackingNumber: "BD-55923-IN", date: "2026-10-24", time: "Oct 24, 2026", rating: 5, ratingComment: "Perfect fit and very comfortable during long runs." },
+  { id: "#ORD-9916", customer: "Liam Johnson", phone: "+91 99887 65432", email: "liam@example.com", items: "Wireless Charger (x2)", amount: "₹8,900", paymentType: "Paid", paymentMethod: "UPI (Paytm)", status: "shipped", shippingMethod: "FedEx Standard", trackingNumber: "FX-30219-B", date: "2026-10-20", time: "Oct 20, 2026", rating: null, ratingComment: "" },
+  { id: "#ORD-9915", customer: "Pooja Patel", phone: "+91 98199 88776", email: "pooja@example.com", items: "Noise-Cancel Earbuds", amount: "₹14,200", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "delivered", shippingMethod: "Delhivery Air", trackingNumber: "DL-66120-A", date: "2026-10-15", time: "Oct 15, 2026", rating: 5, ratingComment: "Active noise cancellation works brilliantly!" },
+  { id: "#ORD-9914", customer: "Carlos Mendez", phone: "+91 97654 32109", email: "carlos@example.com", items: "Classic Denim Jacket", amount: "₹9,500", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "order placed", shippingMethod: "Ecom Express", trackingNumber: "EC-22910-K", date: "2026-10-02", time: "Oct 02, 2026", rating: null, ratingComment: "" },
+  { id: "#ORD-9913", customer: "Zoe Chen", phone: "+91 98333 44556", email: "zoe@example.com", items: "Leather Wallet (x2)", amount: "₹6,400", paymentType: "Paid", paymentMethod: "Net Banking (SBI)", status: "return", shippingMethod: "Reverse Pickup (BlueDart)", trackingNumber: "RP-10029-R", date: "2026-09-18", time: "Sep 18, 2026", rating: 3, ratingComment: "Slight shade variance from website image." },
+  { id: "#ORD-9912", customer: "Aarav Mehta", phone: "+91 98200 11223", email: "aarav@example.com", items: "Electric Kettle Pro", amount: "₹7,800", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "delivered", shippingMethod: "DTDC Standard", trackingNumber: "DT-77401-M", date: "2026-08-11", time: "Aug 11, 2026", rating: 5, ratingComment: "Heats water in under 60 seconds, great build." },
+  { id: "#ORD-9911", customer: "Emma Wilson", phone: "+91 99400 55667", email: "emma@example.com", items: "Running Sneakers Pro", amount: "₹18,900", paymentType: "Paid", paymentMethod: "Credit Card (Axis)", status: "refund", shippingMethod: "Refund Processed via Bank", trackingNumber: "RF-99412-Z", date: "2026-05-19", time: "May 19, 2026", rating: 2, ratingComment: "Size was smaller than expected, refunded quickly." },
+  { id: "#ORD-9910", customer: "Rahul Verma", phone: "+91 98111 22334", email: "rahul@example.com", items: "4K Home Projector", amount: "₹89,000", paymentType: "Paid", paymentMethod: "UPI (BHIM)", status: "delivered", shippingMethod: "Express Delivery (BlueDart)", trackingNumber: "BD-11029-IN", date: "2025-11-04", time: "Nov 04, 2025", rating: 5, ratingComment: "Cinema grade visuals in my living room. Worth every rupee!" },
 ];
 
 const ORDERS_STATS_BY_PERIOD = {
@@ -739,6 +785,12 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
             </span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Payment Mode:</span>
+              <span style={{ color: "#38bdf8", fontWeight: 700, fontSize: "0.88rem" }}>
+                {order.paymentMethod || (order.paymentType === "COD" ? "Cash on Delivery" : "Online Prepaid")}
+              </span>
+            </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Ordered Items:</span>
               <span style={{ color: "#fff", fontWeight: 600, fontSize: "0.9rem" }}>{order.items}</span>
@@ -2628,6 +2680,8 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
   const [slug, setSlug] = useState(existingCategory ? existingCategory.slug : "");
   const [description, setDescription] = useState(existingCategory ? (existingCategory.description || "") : "");
   const [status, setStatus] = useState(existingCategory ? existingCategory.status : "");
+  const [subCategories, setSubCategories] = useState(existingCategory?.subCategories ? [...existingCategory.subCategories] : []);
+  const [newSubCategoryInput, setNewSubCategoryInput] = useState("");
   const [formError, setFormError] = useState("");
   const [errors, setErrors] = useState({});
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -2638,10 +2692,24 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
       setSlug(existingCategory.slug || "");
       setDescription(existingCategory.description || "");
       setStatus(existingCategory.status);
+      setSubCategories(existingCategory.subCategories ? [...existingCategory.subCategories] : []);
       setFormError("");
       setErrors({});
     }
   }, [categoryId, existingCategory]);
+
+  const handleAddSubCategory = (e) => {
+    e.preventDefault();
+    if (!newSubCategoryInput.trim()) return;
+    const trimmed = newSubCategoryInput.trim();
+    if (subCategories.includes(trimmed)) return;
+    setSubCategories([...subCategories, trimmed]);
+    setNewSubCategoryInput("");
+  };
+
+  const handleRemoveSubCategory = (subCat) => {
+    setSubCategories(subCategories.filter(s => s !== subCat));
+  };
 
   const handleNameChange = (val) => {
     setName(val);
@@ -2710,6 +2778,7 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
       slug: cleanSlug,
       description: description.trim(),
       status: status,
+      subCategories: subCategories,
       count: existingCategory ? existingCategory.count : 0,
     };
 
@@ -2939,6 +3008,95 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
           </div>
         </div>
 
+        {/* Sub-Categories Manager */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+              Sub-Categories ({subCategories.length})
+            </label>
+            <span style={{ fontSize: "0.76rem", color: "var(--purple-light)" }}>Manage department sub-types</span>
+          </div>
+
+          <div style={{ display: "flex", gap: "8px" }}>
+            <input
+              type="text"
+              placeholder="e.g. Wireless Chargers, Lifestyle Sneakers, Hoodies..."
+              value={newSubCategoryInput}
+              onChange={e => setNewSubCategoryInput(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddSubCategory(e);
+                }
+              }}
+              style={{
+                flex: 1,
+                background: "var(--bg-input, #1e2230)",
+                color: "#fff",
+                border: "1px solid var(--border)",
+                borderRadius: "8px",
+                padding: "0.65rem 0.9rem",
+                fontSize: "0.88rem",
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleAddSubCategory}
+              style={{ padding: "0.65rem 1.2rem", fontSize: "0.86rem", display: "flex", alignItems: "center", gap: "5px" }}
+            >
+              <span>+</span> Add Sub-Category
+            </button>
+          </div>
+
+          {/* Subcategories tags list */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "6px" }}>
+            {subCategories.length === 0 ? (
+              <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontStyle: "italic" }}>
+                No sub-categories added yet. Type a name and click "Add Sub-Category" or press Enter.
+              </span>
+            ) : (
+              subCategories.map((sc, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    background: "rgba(139, 92, 246, 0.15)",
+                    border: "1px solid rgba(139, 92, 246, 0.35)",
+                    color: "var(--purple-light)",
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    padding: "4px 10px",
+                    borderRadius: "20px",
+                  }}
+                >
+                  <span>{sc}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSubCategory(sc)}
+                    title="Remove sub-category"
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "#f87171",
+                      cursor: "pointer",
+                      fontSize: "0.95rem",
+                      lineHeight: 1,
+                      padding: 0,
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))
+            )}
+          </div>
+        </div>
+
         {/* Form Actions */}
         <div
           style={{
@@ -3080,6 +3238,112 @@ export default function AdminPanel() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifTab, setNotifTab] = useState("all"); // 'all' | 'unread'
   const notifDropdownRef = useRef(null);
+
+  // Admin Activity Log State
+  const [activityLogs, setActivityLogs] = useState(() => {
+    const saved = localStorage.getItem("sb_admin_activity_logs");
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    return [
+      {
+        id: "ACT-108",
+        action: "Category Updated",
+        category: "Categories",
+        details: "Added 4 sub-categories to 'Electric Product'",
+        admin: "John Doe (Super Admin)",
+        time: "Just now",
+        timestamp: new Date().toISOString(),
+        icon: "📑",
+        color: "#a78bfa"
+      },
+      {
+        id: "ACT-107",
+        action: "Order Status Changed",
+        category: "Orders",
+        details: "Updated order #ORD-9924 status to 'Packed'",
+        admin: "John Doe (Super Admin)",
+        time: "12 mins ago",
+        timestamp: new Date(Date.now() - 12 * 60000).toISOString(),
+        icon: "📦",
+        color: "#38bdf8"
+      },
+      {
+        id: "ACT-106",
+        action: "Sub-Categories Configured",
+        category: "Categories",
+        details: "Synchronized Shoes & Apparel sub-categories with online store",
+        admin: "John Doe (Super Admin)",
+        time: "25 mins ago",
+        timestamp: new Date(Date.now() - 25 * 60000).toISOString(),
+        icon: "🗂️",
+        color: "#34d399"
+      },
+      {
+        id: "ACT-105",
+        action: "Admin Logged In",
+        category: "Authentication",
+        details: "Successful dashboard login from IP 192.168.1.104",
+        admin: "John Doe (Super Admin)",
+        time: "1 hour ago",
+        timestamp: new Date(Date.now() - 60 * 60000).toISOString(),
+        icon: "🔐",
+        color: "#fbbf24"
+      },
+      {
+        id: "ACT-104",
+        action: "Product Stock Modified",
+        category: "Products",
+        details: "Increased stock of 'Airpods Pro Max 2024' from 80 to 120 units",
+        admin: "John Doe (Super Admin)",
+        time: "2 hours ago",
+        timestamp: new Date(Date.now() - 120 * 60000).toISOString(),
+        icon: "🛍️",
+        color: "#f43f5e"
+      },
+      {
+        id: "ACT-103",
+        action: "Broadcast Notification Sent",
+        category: "Notifications",
+        details: "Dispatched promotional alert 'Cyber Weekend 25% Off' to all customers",
+        admin: "John Doe (Super Admin)",
+        time: "Yesterday, 04:30 PM",
+        timestamp: new Date(Date.now() - 24 * 3600000).toISOString(),
+        icon: "📢",
+        color: "#e879f9"
+      }
+    ];
+  });
+
+  const [activitySearch, setActivitySearch] = useState("");
+  const [activityCategoryFilter, setActivityCategoryFilter] = useState("all");
+
+  const logAdminAction = (action, category, details, icon = "⚡", color = "#a78bfa") => {
+    const newEntry = {
+      id: `ACT-${Date.now().toString().slice(-4)}`,
+      action,
+      category,
+      details,
+      admin: profileUser.name + " (" + profileUser.role + ")",
+      time: "Just now",
+      timestamp: new Date().toISOString(),
+      icon,
+      color
+    };
+    setActivityLogs(prev => {
+      const updated = [newEntry, ...prev];
+      try {
+        localStorage.setItem("sb_admin_activity_logs", JSON.stringify(updated.slice(0, 100)));
+      } catch (e) {
+        console.error(e);
+      }
+      return updated;
+    });
+  };
 
   // Profile State (Editable Name & Profile Picture only, Email read-only)
   const [profileUser, setProfileUser] = useState({
@@ -3236,6 +3500,11 @@ export default function AdminPanel() {
     setOrdersList(prev =>
       prev.map(o => {
         if (o.id !== orderId) return o;
+        if (field === "status") {
+          logAdminAction("Order Status Changed", "Orders", `Changed order ${orderId} status to '${value}'`, "📦", "#38bdf8");
+        } else {
+          logAdminAction("Order Updated", "Orders", `Updated ${field} for order ${orderId}`, "✏️", "#a78bfa");
+        }
         if (field === "status" && (value === "new" || value === "packed")) {
           // In new and packed status, Shipping Method and Tracking Number must be cleared
           return {
@@ -3294,7 +3563,7 @@ export default function AdminPanel() {
       const matchEmail = o.email.toLowerCase().includes(q);
       const matchItems = o.items.toLowerCase().includes(q);
       const matchAmount = o.amount.toLowerCase().includes(q) || (qDigits && orderAmountDigits.includes(qDigits)) || displayAmountWithPayment.includes(q) || cleanDisplayAmount.includes(qClean);
-      const matchPayment = (o.paymentType || "").toLowerCase().includes(q) || (q.includes("paid") && (o.paymentType || "Paid").toLowerCase() === "paid") || (q.includes("cod") && (o.paymentType || "").toLowerCase() === "cod");
+      const matchPayment = (o.paymentType || "").toLowerCase().includes(q) || (o.paymentMethod || "").toLowerCase().includes(q) || (q.includes("paid") && (o.paymentType || "Paid").toLowerCase() === "paid") || (q.includes("cod") && (o.paymentType || "").toLowerCase() === "cod");
       const matchStatus = (o.status || "").toLowerCase().includes(q);
       const matchShipping = (o.shippingMethod || "").toLowerCase().includes(q);
       const matchTracking = (o.trackingNumber || "").toLowerCase().includes(q);
@@ -3381,8 +3650,10 @@ export default function AdminPanel() {
   const handleSaveProduct = (productPayload, isEditing) => {
     if (isEditing) {
       setProductsList(prev => prev.map(p => (p.id === productPayload.id ? productPayload : p)));
+      logAdminAction("Product Updated", "Products", `Modified details & pricing for '${productPayload.name}' (${productPayload.price})`, "🛍️", "#f43f5e");
     } else {
       setProductsList(prev => [productPayload, ...prev]);
+      logAdminAction("Product Created", "Products", `Added new catalog item '${productPayload.name}' in ${productPayload.category}`, "✨", "#34d399");
     }
   };
 
@@ -3428,8 +3699,10 @@ export default function AdminPanel() {
   const handleSaveCategory = (categoryPayload, isEditing) => {
     if (isEditing) {
       setCategoriesList(prev => prev.map(c => (c.id === categoryPayload.id ? categoryPayload : c)));
+      logAdminAction("Category Updated", "Categories", `Updated details for '${categoryPayload.name}' (Sub-cats: ${categoryPayload.subCategories?.length || 0})`, "✏️", "#38bdf8");
     } else {
       setCategoriesList(prev => [categoryPayload, ...prev]);
+      logAdminAction("Category Created", "Categories", `Created new category '${categoryPayload.name}' with ${categoryPayload.subCategories?.length || 0} sub-categories`, "📑", "#34d399");
     }
   };
 
@@ -3526,28 +3799,52 @@ export default function AdminPanel() {
           {/* Main section */}
           <div className="menu-section">
             <div className="menu-label">Main</div>
-            {MAIN_MENU.map(item => (
-              <NavLink
-                key={item.id}
-                to={item.path}
-                title={item.label}
-                className={({ isActive }) =>
-                  `menu-item ${isActive ||
-                    (item.id === "orders" && location.pathname.startsWith("/orders")) ||
-                    (item.id === "customers" && location.pathname.startsWith("/customers")) ||
-                    (item.id === "products" && location.pathname.startsWith("/products")) ||
-                    (item.id === "categories" && location.pathname.startsWith("/categories"))
-                    ? "active"
-                    : ""
-                  }`
-                }
-              >
-                <span className="menu-icon">{item.icon}</span>
-                <span className="menu-text">{item.label}</span>
-                {item.badge && <span className="menu-badge">{item.badge}</span>}
-                {item.arrow && <span className="menu-arrow">▼</span>}
-              </NavLink>
-            ))}
+            {MAIN_MENU.map(item => {
+              // Dynamic live counts for sidebar badges
+              let badgeCount = item.badge;
+              let badgeColor = undefined;
+              if (item.id === "orders") {
+                badgeCount = (ordersList || ALL_ORDERS).filter(o => o.status === "new" || o.status === "order placed").length || 3;
+              } else if (item.id === "queries") {
+                badgeCount = INITIAL_QUERIES.filter(q => q.status === "new" || q.status === "in_progress").length || 2;
+                badgeColor = "#38bdf8";
+              } else if (item.id === "notifications-send") {
+                badgeCount = unreadNotifCount > 0 ? unreadNotifCount : 1;
+                badgeColor = "#e879f9";
+              }
+
+              return (
+                <NavLink
+                  key={item.id}
+                  to={item.path}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `menu-item ${isActive ||
+                      (item.id === "orders" && location.pathname.startsWith("/orders")) ||
+                      (item.id === "customers" && location.pathname.startsWith("/customers")) ||
+                      (item.id === "products" && location.pathname.startsWith("/products")) ||
+                      (item.id === "categories" && location.pathname.startsWith("/categories")) ||
+                      (item.id === "queries" && location.pathname.startsWith("/queries")) ||
+                      (item.id === "notifications-send" && location.pathname.startsWith("/notifications-send"))
+                      ? "active"
+                      : ""
+                    }`
+                  }
+                >
+                  <span className="menu-icon">{item.icon}</span>
+                  <span className="menu-text">{item.label}</span>
+                  {badgeCount ? (
+                    <span
+                      className="menu-badge"
+                      style={badgeColor ? { background: badgeColor, color: "#fff", fontWeight: 700 } : {}}
+                    >
+                      {badgeCount}
+                    </span>
+                  ) : null}
+                  {item.arrow && <span className="menu-arrow">▼</span>}
+                </NavLink>
+              );
+            })}
           </div>
         </nav>
 
@@ -4503,6 +4800,7 @@ export default function AdminPanel() {
                       <thead>
                         <tr>
                           <th style={{ textAlign: "center" }}>Category Name</th>
+                          <th style={{ textAlign: "center" }}>Sub-Categories</th>
                           <th style={{ textAlign: "center" }}>Slug</th>
                           <th style={{ textAlign: "center" }}>Description</th>
                           <th style={{ textAlign: "center" }}>Total Products</th>
@@ -4513,7 +4811,7 @@ export default function AdminPanel() {
                       <tbody>
                         {filteredCategories.length === 0 ? (
                           <tr>
-                            <td colSpan={6} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
+                            <td colSpan={7} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
                               <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📑</div>
                               <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>
                                 No categories found
@@ -4533,12 +4831,39 @@ export default function AdminPanel() {
                                   {c.name}
                                 </div>
                               </td>
+                              <td style={{ textAlign: "center", maxWidth: "240px" }}>
+                                {c.subCategories && c.subCategories.length > 0 ? (
+                                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", justifyContent: "center" }}>
+                                    {c.subCategories.map((sub, sIdx) => (
+                                      <span
+                                        key={sIdx}
+                                        style={{
+                                          background: "rgba(139, 92, 246, 0.12)",
+                                          border: "1px solid rgba(139, 92, 246, 0.25)",
+                                          color: "var(--purple-light)",
+                                          fontSize: "0.74rem",
+                                          padding: "2px 7px",
+                                          borderRadius: "10px",
+                                          fontWeight: 600,
+                                          whiteSpace: "nowrap"
+                                        }}
+                                      >
+                                        {sub}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", fontStyle: "italic" }}>
+                                    None
+                                  </span>
+                                )}
+                              </td>
                               <td style={{ textAlign: "center" }}>
                                 <code style={{ background: "rgba(255, 255, 255, 0.05)", padding: "2px 8px", borderRadius: "4px", fontSize: "0.8rem", color: "var(--purple-light)" }}>
                                   /{c.slug}
                                 </code>
                               </td>
-                              <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem", maxWidth: "260px" }}>
+                              <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem", maxWidth: "240px" }}>
                                 {c.description || "—"}
                               </td>
                               <td style={{ textAlign: "center" }}>
@@ -4849,24 +5174,29 @@ export default function AdminPanel() {
                                 </td>
                                 <td style={{ textAlign: "center", color: "var(--text-secondary)" }}>{o.items}</td>
                                 <td style={{ textAlign: "center" }}>
-                                  <span style={{ fontWeight: 700, color: "#fff" }}>
-                                    {o.amount}{" "}
-                                    <span
-                                      style={{
-                                        fontWeight: 600,
-                                        fontSize: "0.78rem",
-                                        color: o.paymentType === "COD" ? "#f59e0b" : "#34d399",
-                                        background: o.paymentType === "COD" ? "rgba(245, 158, 11, 0.12)" : "rgba(52, 211, 153, 0.12)",
-                                        padding: "1px 6px",
-                                        borderRadius: "6px",
-                                        border: `1px solid ${o.paymentType === "COD" ? "rgba(245, 158, 11, 0.3)" : "rgba(52, 211, 153, 0.3)"}`,
-                                        marginLeft: "4px",
-                                        display: "inline-block",
-                                      }}
-                                    >
-                                      ({o.paymentType || "Paid"})
+                                  <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+                                    <div>
+                                      <span style={{ fontWeight: 700, color: "#fff" }}>{o.amount}</span>{" "}
+                                      <span
+                                        style={{
+                                          fontWeight: 600,
+                                          fontSize: "0.76rem",
+                                          color: o.paymentType === "COD" ? "#f59e0b" : "#34d399",
+                                          background: o.paymentType === "COD" ? "rgba(245, 158, 11, 0.12)" : "rgba(52, 211, 153, 0.12)",
+                                          padding: "1px 6px",
+                                          borderRadius: "6px",
+                                          border: `1px solid ${o.paymentType === "COD" ? "rgba(245, 158, 11, 0.3)" : "rgba(52, 211, 153, 0.3)"}`,
+                                          marginLeft: "2px",
+                                          display: "inline-block",
+                                        }}
+                                      >
+                                        ({o.paymentType || "Paid"})
+                                      </span>
+                                    </div>
+                                    <span style={{ fontSize: "0.74rem", color: "#38bdf8", fontWeight: 600 }}>
+                                      {o.paymentMethod || (o.paymentType === "COD" ? "Cash on Delivery" : "Online Prepaid")}
                                     </span>
-                                  </span>
+                                  </div>
                                 </td>
                                 <td style={{ textAlign: "center" }}>
                                   <span style={{
@@ -6187,6 +6517,211 @@ export default function AdminPanel() {
             {/* ════════ QUERIES ROUTE (After Notifications Send) ════════ */}
             <Route path="/queries" element={<QueriesPage />} />
             <Route path="/queries/:queryId" element={<QueryReplySubpage />} />
+
+            {/* ════════ ACTIVITY LOG ROUTE ════════ */}
+            <Route
+              path="/activity-log"
+              element={
+                <>
+                  {/* Page header */}
+                  <div className="page-header">
+                    <div className="page-header-left">
+                      <h1 className="page-title">Admin Activity Log</h1>
+                      <p className="page-subtitle">Track real-time actions, audit trails, and timestamps of admin operations</p>
+                    </div>
+                    <div className="page-actions" style={{ display: "flex", gap: "10px" }}>
+                      <button
+                        className="btn btn-outline"
+                        onClick={() => {
+                          if (window.confirm("Clear all recorded admin activity logs?")) {
+                            setActivityLogs([]);
+                            localStorage.removeItem("sb_admin_activity_logs");
+                          }
+                        }}
+                      >
+                        🗑️ Clear Logs
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Metric Cards */}
+                  <div className="stats-row">
+                    <div className="stat-card" style={{ borderLeft: "3px solid #a78bfa" }}>
+                      <div className="stat-header">
+                        <span className="stat-label">TOTAL LOGGED ACTIONS</span>
+                      </div>
+                      <div className="stat-value">{activityLogs.length}</div>
+                      <div className="stat-period">Recorded audit trail events</div>
+                    </div>
+                    <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
+                      <div className="stat-header">
+                        <span className="stat-label">ACTIVE ADMIN</span>
+                      </div>
+                      <div className="stat-value" style={{ color: "#34d399", fontSize: "1.4rem" }}>{profileUser.name}</div>
+                      <div className="stat-period">{profileUser.role}</div>
+                    </div>
+                    <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
+                      <div className="stat-header">
+                        <span className="stat-label">SYSTEM STATUS</span>
+                      </div>
+                      <div className="stat-value" style={{ color: "#38bdf8" }}>Active</div>
+                      <div className="stat-period">Real-time audit logging enabled</div>
+                    </div>
+                  </div>
+
+                  {/* Toolbar */}
+                  <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
+                    <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
+                      <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
+                        <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
+                        <input
+                          type="text"
+                          placeholder="Search activity by action, details, admin or category..."
+                          value={activitySearch}
+                          onChange={(e) => setActivitySearch(e.target.value)}
+                        />
+                        {activitySearch && (
+                          <button
+                            type="button"
+                            onClick={() => setActivitySearch("")}
+                            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                        Category:
+                      </label>
+                      <select
+                        value={activityCategoryFilter}
+                        onChange={(e) => setActivityCategoryFilter(e.target.value)}
+                        style={{
+                          background: "var(--bg-card)",
+                          color: activityCategoryFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
+                          border: "1px solid var(--border)",
+                          borderRadius: "var(--radius-md)",
+                          padding: "0.45rem 0.85rem",
+                          fontSize: "0.84rem",
+                          cursor: "pointer",
+                          outline: "none",
+                          fontWeight: activityCategoryFilter !== "all" ? 600 : 500,
+                        }}
+                      >
+                        <option value="all">All Modules</option>
+                        <option value="Categories">Categories</option>
+                        <option value="Orders">Orders</option>
+                        <option value="Products">Products</option>
+                        <option value="Authentication">Authentication</option>
+                        <option value="Notifications">Notifications</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Activity Table */}
+                  <div className="data-table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th style={{ textAlign: "center" }}>Log ID</th>
+                          <th style={{ textAlign: "center" }}>Action &amp; Module</th>
+                          <th style={{ textAlign: "center" }}>Action Details</th>
+                          <th style={{ textAlign: "center" }}>Performed By</th>
+                          <th style={{ textAlign: "center" }}>Timing &amp; Date</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(() => {
+                          const filteredLogs = activityLogs.filter(log => {
+                            if (activityCategoryFilter !== "all" && log.category !== activityCategoryFilter) return false;
+                            if (activitySearch.trim()) {
+                              const q = activitySearch.toLowerCase();
+                              return (
+                                log.action.toLowerCase().includes(q) ||
+                                log.details.toLowerCase().includes(q) ||
+                                log.category.toLowerCase().includes(q) ||
+                                log.admin.toLowerCase().includes(q) ||
+                                log.id.toLowerCase().includes(q)
+                              );
+                            }
+                            return true;
+                          });
+
+                          if (filteredLogs.length === 0) {
+                            return (
+                              <tr>
+                                <td colSpan={5} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
+                                  <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📋</div>
+                                  <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>
+                                    No activity logs found
+                                  </div>
+                                  <div style={{ fontSize: "0.82rem" }}>
+                                    {activitySearch || activityCategoryFilter !== "all"
+                                      ? "Try adjusting search or category filter."
+                                      : "Admin actions will automatically log here."}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          }
+
+                          return filteredLogs.map((log) => (
+                            <tr key={log.id}>
+                              <td style={{ textAlign: "center" }}>
+                                <span style={{ fontWeight: 700, color: "var(--purple-light)", fontSize: "0.85rem" }}>
+                                  {log.id}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: "center" }}>
+                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                    <span style={{ fontSize: "1.15rem" }}>{log.icon || "⚡"}</span>
+                                    <strong style={{ color: "#fff", fontSize: "0.9rem" }}>{log.action}</strong>
+                                  </div>
+                                  <span style={{
+                                    fontSize: "0.72rem",
+                                    color: log.color || "#a78bfa",
+                                    background: `${log.color || "#a78bfa"}1a`,
+                                    border: `1px solid ${log.color || "#a78bfa"}40`,
+                                    padding: "1px 8px",
+                                    borderRadius: "6px",
+                                    fontWeight: 600,
+                                    display: "inline-block"
+                                  }}>
+                                    {log.category}
+                                  </span>
+                                </div>
+                              </td>
+                              <td style={{ textAlign: "center", maxWidth: "340px", color: "var(--text-secondary)", fontSize: "0.88rem" }}>
+                                {log.details}
+                              </td>
+                              <td style={{ textAlign: "center" }}>
+                                <span style={{ color: "#fff", fontWeight: 600, fontSize: "0.85rem" }}>
+                                  {log.admin}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: "center" }}>
+                                <div>
+                                  <div style={{ color: "#38bdf8", fontWeight: 600, fontSize: "0.84rem" }}>
+                                    🕒 {log.time}
+                                  </div>
+                                  <div style={{ color: "var(--text-muted)", fontSize: "0.74rem" }}>
+                                    {log.timestamp ? new Date(log.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          ));
+                        })()}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              }
+            />
 
             {/* ════════ PRODUCT VIEW DETAILS SUBPAGE ════════ */}
             <Route

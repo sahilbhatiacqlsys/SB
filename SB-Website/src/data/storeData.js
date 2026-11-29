@@ -6,8 +6,7 @@ export const CATEGORIES = [
     id: "all",
     name: "All Products",
     icon: "✨",
-    slug: "all",
-    subCategories: []
+    slug: "all"
   },
   {
     id: "electric",
@@ -15,9 +14,10 @@ export const CATEGORIES = [
     icon: "⚡",
     slug: "electric-product",
     subCategories: [
-      { id: "headphones", name: "Headphones & Audio", slug: "headphones" },
-      { id: "smartwatches", name: "Smartwatches", slug: "smartwatches" },
-      { id: "chargers", name: "Chargers & Power", slug: "chargers" },
+      { id: "headphones", name: "Headphones & Earbuds", slug: "headphones" },
+      { id: "smartwatches", name: "Smartwatches & Wearables", slug: "smartwatches" },
+      { id: "chargers", name: "Wireless Chargers & Power", slug: "chargers" },
+      { id: "audio", name: "Speakers & Soundbars", slug: "audio" }
     ]
   },
   {
@@ -26,9 +26,9 @@ export const CATEGORIES = [
     icon: "👟",
     slug: "shoes-product",
     subCategories: [
-      { id: "running", name: "Running Shoes", slug: "running" },
+      { id: "running", name: "Running & Athletic", slug: "running" },
       { id: "sneakers", name: "Lifestyle Sneakers", slug: "sneakers" },
-      { id: "sports", name: "Sports Footwear", slug: "sports" },
+      { id: "casual-shoes", name: "Casual & Slip-ons", slug: "casual-shoes" }
     ]
   },
   {
@@ -37,9 +37,9 @@ export const CATEGORIES = [
     icon: "👔",
     slug: "fashion-product",
     subCategories: [
-      { id: "tshirts", name: "T-Shirts & Tops", slug: "tshirts" },
       { id: "hoodies", name: "Hoodies & Jackets", slug: "hoodies" },
-      { id: "pants", name: "Pants & Cargos", slug: "pants" },
+      { id: "tshirts", name: "T-Shirts & Polos", slug: "tshirts" },
+      { id: "trackpants", name: "Trackpants & Joggers", slug: "trackpants" }
     ]
   },
   {
@@ -48,9 +48,9 @@ export const CATEGORIES = [
     icon: "🎧",
     slug: "accessories",
     subCategories: [
-      { id: "wallets", name: "Wallets & Clips", slug: "wallets" },
-      { id: "bags", name: "Tech Bags & Cases", slug: "bags" },
-      { id: "straps", name: "Watch Straps & Loops", slug: "straps" },
+      { id: "cases", name: "Cases & Protectors", slug: "cases" },
+      { id: "bags", name: "Backpacks & Pouches", slug: "bags" },
+      { id: "cables", name: "Fast Charge Cables", slug: "cables" }
     ]
   },
 ];
@@ -61,8 +61,6 @@ export const PRODUCTS = [
     name: "Airpods Pro Max 2024",
     category: "Electric Product",
     categorySlug: "electric",
-    subCategory: "headphones",
-    subCategorySlug: "headphones",
     sku: "#KMI662211",
     price: 9999,
     originalPrice: 12999,
@@ -89,8 +87,6 @@ export const PRODUCTS = [
     name: "Nike Cyber Carbon Runner",
     category: "Shoes Product",
     categorySlug: "shoes",
-    subCategory: "running",
-    subCategorySlug: "running",
     sku: "#KMI662222",
     price: 10600,
     originalPrice: 14500,
@@ -117,8 +113,6 @@ export const PRODUCTS = [
     name: "Apple Watch Ultra 2 Titanium",
     category: "Electric Product",
     categorySlug: "electric",
-    subCategory: "smartwatches",
-    subCategorySlug: "smartwatches",
     sku: "#KMI662255",
     price: 45900,
     originalPrice: 48000,
@@ -145,8 +139,6 @@ export const PRODUCTS = [
     name: "Adidas Ultraboost Light 24",
     category: "Shoes Product",
     categorySlug: "shoes",
-    subCategory: "sneakers",
-    subCategorySlug: "sneakers",
     sku: "#KMI662277",
     price: 12499,
     originalPrice: 13999,
@@ -172,8 +164,6 @@ export const PRODUCTS = [
     name: "Bose QuietComfort 45 Studio",
     category: "Electric Product",
     categorySlug: "electric",
-    subCategory: "headphones",
-    subCategorySlug: "headphones",
     sku: "#KMI662288",
     price: 19990,
     originalPrice: 24900,
@@ -199,8 +189,6 @@ export const PRODUCTS = [
     name: "Sony WH-1000XM5 Premium ANC",
     category: "Electric Product",
     categorySlug: "electric",
-    subCategory: "headphones",
-    subCategorySlug: "headphones",
     sku: "#KMI662299",
     price: 29990,
     originalPrice: 34990,
@@ -226,8 +214,6 @@ export const PRODUCTS = [
     name: "Puma Nitro Carbon Speed",
     category: "Shoes Product",
     categorySlug: "shoes",
-    subCategory: "sports",
-    subCategorySlug: "sports",
     sku: "#KMI662244",
     price: 8499,
     originalPrice: 11000,
@@ -251,10 +237,8 @@ export const PRODUCTS = [
   {
     id: 8,
     name: "Minimalist Leather Cardholder Wallet",
-    category: "Accessories",
-    categorySlug: "accessories",
-    subCategory: "wallets",
-    subCategorySlug: "wallets",
+    category: "Fashion & Style",
+    categorySlug: "fashion",
     sku: "#KMI662300",
     price: 1899,
     originalPrice: 2499,
@@ -277,138 +261,219 @@ export const PRODUCTS = [
   },
   {
     id: 9,
-    name: "MagSafe Tech Sling & Organizer Case",
-    category: "Accessories",
-    categorySlug: "accessories",
-    subCategory: "bags",
-    subCategorySlug: "bags",
-    sku: "#KMI662301",
-    price: 3499,
-    originalPrice: 4299,
-    stock: 24,
+    name: "JBL Flip 6 Waterproof Bluetooth Speaker",
+    category: "Electric Product",
+    categorySlug: "electric",
+    subCategory: "audio",
+    sku: "#KMI662311",
+    price: 8999,
+    originalPrice: 11999,
+    stock: 45,
     status: "active",
-    badge: "New Release",
-    img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80",
-    rating: 4.9,
-    reviewsCount: 64,
-    description: "Weatherproof ballistic nylon tech sling with dedicated cable management, MagSafe battery slot, and quick-release magnetic buckle.",
-    features: [
-      "Waterproof 840D Cordura ballistic exterior",
-      "Fidlock V-buckle magnetic quick release",
-      "Fleece-lined gadget compartment for phone & AirPods",
-      "YKK AquaGuard weather-sealed zippers"
-    ],
-    reviews: [
-      { id: "r12", user: "Rishi Verma", rating: 5, date: "26 Oct 2026", comment: "Absolute daily essential for all cables, chargers and EDC essentials." }
-    ]
+    badge: "Hot Deal",
+    img: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=800&auto=format&fit=crop&q=80",
+    rating: 4.8,
+    reviewsCount: 194,
+    description: "Bold audio for every adventure. 2-way speaker system engineered for loud, crystal-clear, powerful bass with 12 hours of playtime and IP67 waterproof design.",
+    features: ["IP67 Waterproof & Dustproof", "12 Hours Battery Playtime", "PartyBoost multi-speaker pairing", "USB-C fast charging"]
   },
   {
     id: 10,
-    name: "Titanium Alpine Loop Watch Band",
-    category: "Accessories",
-    categorySlug: "accessories",
-    subCategory: "straps",
-    subCategorySlug: "straps",
-    sku: "#KMI662302",
-    price: 2499,
-    originalPrice: 3199,
-    stock: 42,
+    name: "Air Jordan 1 Retro High Cyber",
+    category: "Shoes Product",
+    categorySlug: "shoes",
+    subCategory: "sneakers",
+    sku: "#KMI662322",
+    price: 16999,
+    originalPrice: 19999,
+    stock: 14,
     status: "active",
-    badge: "Popular",
-    img: "https://images.unsplash.com/photo-1510017803434-a899398421b3?w=800&auto=format&fit=crop&q=80",
-    rating: 4.7,
-    reviewsCount: 52,
-    description: "Rugged two-textile woven layers without stitching. High-strength titanium G-hook slides effortlessly into the reinforced top loops.",
-    features: [
-      "High-grade corrosion-resistant titanium G-hook",
-      "Continuous double woven high-tenacity yarn",
-      "Compatible with all 44mm, 45mm, and 49mm smartwatches",
-      "Ultra-breathable sweat-wicking architecture"
-    ],
-    reviews: [
-      { id: "r13", user: "Karan S.", rating: 5, date: "25 Oct 2026", comment: "Super secure titanium G-hook. Feels 10x better than silicone bands." }
-    ]
+    badge: "Iconic",
+    img: "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800&auto=format&fit=crop&q=80",
+    rating: 4.9,
+    reviewsCount: 340,
+    description: "Timeless court silhouette upgraded with premium full-grain leather, encapsulated Air-Sole cushioning, and durable rubber cupsole with pivot circle.",
+    features: ["Genuine leather construction", "Encapsulated Air-Sole unit in heel", "High-top padded ankle support", "Solid rubber outsole for traction"]
   },
   {
     id: 11,
-    name: "Heavyweight Boxy Graphic Tee",
-    category: "Fashion & Style",
-    categorySlug: "fashion",
-    subCategory: "tshirts",
-    subCategorySlug: "tshirts",
-    sku: "#KMI662303",
-    price: 1499,
-    originalPrice: 1999,
-    stock: 50,
-    status: "active",
-    badge: "Trending",
-    img: "https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=800&auto=format&fit=crop&q=80",
-    rating: 4.8,
-    reviewsCount: 74,
-    description: "280 GSM combed cotton structured oversized silhouette with ribbed crewneck collar and silk-screened cyber typography.",
-    features: [
-      "100% Combed Heavyweight 280 GSM Cotton",
-      "Boxy drop-shoulder relaxed silhouette",
-      "Reinforced double-needle collar and seams",
-      "Pre-shrunk anti-fade textile wash"
-    ],
-    reviews: [
-      { id: "r14", user: "Tanmay B.", rating: 5, date: "26 Oct 2026", comment: "Fit is perfect! Thick fabric that holds shape all day." }
-    ]
-  },
-  {
-    id: 12,
-    name: "Cyberpunk Oversized Fleece Hoodie",
+    name: "Oversized Cyber Heavyweight Hoodie",
     category: "Fashion & Style",
     categorySlug: "fashion",
     subCategory: "hoodies",
-    subCategorySlug: "hoodies",
-    sku: "#KMI662304",
-    price: 3299,
-    originalPrice: 4499,
-    stock: 28,
+    sku: "#KMI662333",
+    price: 3499,
+    originalPrice: 4999,
+    stock: 50,
     status: "active",
-    badge: "Winter Drop",
+    badge: "Streetwear",
     img: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=800&auto=format&fit=crop&q=80",
-    rating: 4.9,
+    rating: 4.7,
     reviewsCount: 112,
-    description: "420 GSM heavy fleece hoodie with concealed kangaroo pouch, industrial matte eyelets, and thermal-lined dual-panel hood.",
-    features: [
-      "Ultra-plush 420 GSM French Terry cotton fleece",
-      "Deep cross-over thermal hood structure",
-      "Hidden zippered stash pocket inside kangaroo pouch",
-      "Heavy ribbed cuffs and waist hem"
-    ],
-    reviews: [
-      { id: "r15", user: "Arya Sen", rating: 5, date: "24 Oct 2026", comment: "The weight and warmth on this hoodie is unmatched." }
-    ]
+    description: "450 GSM luxury brushed cotton fleece engineered with double-lined hood, dropped shoulders, and pre-shrunk anti-pilling fabric finish.",
+    features: ["450 GSM Heavyweight Terry Cotton", "Kangaroo front hand warmer pocket", "Seamless ribbed cuffs and hem", "Relaxed boxy silhouette fit"]
+  },
+  {
+    id: 12,
+    name: "Nomad Titanium MagSafe Wireless Charger",
+    category: "Electric Product",
+    categorySlug: "electric",
+    subCategory: "chargers",
+    sku: "#KMI662344",
+    price: 4999,
+    originalPrice: 6499,
+    stock: 30,
+    status: "active",
+    badge: "Fast Charge",
+    img: "https://images.unsplash.com/photo-1622445262464-84b1456045b6?w=800&auto=format&fit=crop&q=80",
+    rating: 4.8,
+    reviewsCount: 82,
+    description: "Precision CNC-machined matte aluminum base with premium glass charging surface. Fast 15W wireless charging compatible with MagSafe iPhones and Qi earbuds.",
+    features: ["15W Qi2/MagSafe Fast Charging", "Weighted solid zinc base (stays put)", "Braided 2m nylon USB-C power cord", "Smart thermal heat dissipation"]
   },
   {
     id: 13,
-    name: "Tactical Cargo Utility Pants",
+    name: "Aer City Tech Pro Backpack 24L",
+    category: "Accessories",
+    categorySlug: "accessories",
+    subCategory: "bags",
+    sku: "#KMI662355",
+    price: 7999,
+    originalPrice: 9999,
+    stock: 20,
+    status: "active",
+    badge: "Tech Essential",
+    img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80",
+    rating: 4.9,
+    reviewsCount: 140,
+    description: "Everyday carry backpack engineered with 1680D Cordura ballistic nylon, dedicated 16-inch padded laptop sleeve, waterproof YKK zippers, and luggage pass-through.",
+    features: ["1680D Cordura® Ballistic Nylon", "Suspended 16-inch laptop pocket", "Ergonomic breathable back panel", "Quick-access magnetic top pocket"]
+  },
+  {
+    id: 14,
+    name: "Asics Gel-Kayano 30 Stability Runner",
+    category: "Shoes Product",
+    categorySlug: "shoes",
+    subCategory: "running",
+    sku: "#KMI662366",
+    price: 13999,
+    originalPrice: 15999,
+    stock: 16,
+    status: "active",
+    badge: "Marathon Pro",
+    img: "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800&auto=format&fit=crop&q=80",
+    rating: 4.8,
+    reviewsCount: 124,
+    description: "Revolutionary 4D GUIDANCE SYSTEM provides adaptive stability for overpronation runners with ultra-plush PureGEL cushioning and FF BLAST PLUS ECO foam.",
+    features: ["4D Guidance Adaptive Stability System", "PureGEL rearfoot cushioning technology", "FF BLAST PLUS ECO lightweight bounce", "Engineered stretch knit upper"]
+  },
+  {
+    id: 15,
+    name: "Bose SoundLink Revolve+ II 360°",
+    category: "Electric Product",
+    categorySlug: "electric",
+    subCategory: "audio",
+    sku: "#KMI662377",
+    price: 24500,
+    originalPrice: 28900,
+    stock: 15,
+    status: "active",
+    badge: "360° Sound",
+    img: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=800&auto=format&fit=crop&q=80",
+    rating: 4.9,
+    reviewsCount: 215,
+    description: "Deep, jaw-dropping 360-degree acoustic performance in every direction with flexible fabric handle, built-in microphone for speakerphone calls, and 17 hours playtime.",
+    features: ["Seamless aluminum body IP55 water resistant", "17 hours rechargeable battery life", "Voice prompt Bluetooth pairing", "Bose SimpleSync speaker pairing"]
+  },
+  {
+    id: 16,
+    name: "Cyberpunk Tactical Cargo Trackpants",
     category: "Fashion & Style",
     categorySlug: "fashion",
-    subCategory: "pants",
-    subCategorySlug: "pants",
-    sku: "#KMI662305",
+    subCategory: "trackpants",
+    sku: "#KMI662388",
     price: 2899,
-    originalPrice: 3899,
-    stock: 32,
+    originalPrice: 3999,
+    stock: 40,
     status: "active",
-    badge: "Streetwear",
-    img: "https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=800&auto=format&fit=crop&q=80",
+    badge: "Trending",
+    img: "https://images.unsplash.com/photo-1517445312882-bc9910d016b7?w=800&auto=format&fit=crop&q=80",
+    rating: 4.6,
+    reviewsCount: 78,
+    description: "Water-resistant matte ripstop fabric with 6 tactical snap utility pockets, adjustable ankle bungee toggles, and reinforced mobility gusset.",
+    features: ["DWR coated ripstop fabric", "6 modular storage cargo pockets", "Elastic drawstring waist with quick-clip", "Tapered ankle bungee cuffs"]
+  },
+  {
+    id: 17,
+    name: "Spigen Ultra Hybrid Carbon Armor Case",
+    category: "Accessories",
+    categorySlug: "accessories",
+    subCategory: "cases",
+    sku: "#KMI662399",
+    price: 1499,
+    originalPrice: 1999,
+    stock: 80,
+    status: "active",
+    badge: "Best Seller",
+    img: "https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?w=800&auto=format&fit=crop&q=80",
     rating: 4.7,
+    reviewsCount: 310,
+    description: "Mil-grade certified drop protection with Air Cushion Technology in all corners, crystal clear anti-yellowing resin back, and tactile metallic buttons.",
+    features: ["Military-grade Air Cushion drop defense", "Anti-yellowing UV resistant clear back", "Raised camera lens & screen bezels", "Full MagSafe magnetic alignment"]
+  },
+  {
+    id: 18,
+    name: "Garmin Fenix 7X Pro Solar Titanium",
+    category: "Electric Product",
+    categorySlug: "electric",
+    subCategory: "smartwatches",
+    sku: "#KMI662410",
+    price: 74990,
+    originalPrice: 82990,
+    stock: 8,
+    status: "active",
+    badge: "Ultra Flagship",
+    img: "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=800&auto=format&fit=crop&q=80",
+    rating: 5.0,
     reviewsCount: 65,
-    description: "Ripstop stretch cotton utility cargos engineered with 6 quick-access pockets, adjustable ankle toggle cords, and reinforced knees.",
-    features: [
-      "Military-spec 98% cotton 2% spandex ripstop",
-      "6 ergonomic modular tactical gear pockets",
-      "Bungee cinch ankle cords for tapered sneaker fit",
-      "Treated water-repellent exterior coating"
-    ],
-    reviews: [
-      { id: "r16", user: "Varun K.", rating: 5, date: "22 Oct 2026", comment: "Goes so well with chunky sneakers. Pocket layout is awesome." }
-    ]
+    description: "Solar charging Power Glass display offering up to 37 days of battery life in smartwatch mode. Built-in LED flashlight, multi-band GPS with SatIQ technology, and TopoActive maps.",
+    features: ["Power Sapphire Solar Charging Lens", "Built-in multi-mode LED flashlight", "Up to 37 days continuous battery life", "Comprehensive heart health & HRV status"]
+  },
+  {
+    id: 19,
+    name: "New Balance 9060 Cyber Gray Sneaker",
+    category: "Shoes Product",
+    categorySlug: "shoes",
+    subCategory: "sneakers",
+    sku: "#KMI662421",
+    price: 14499,
+    originalPrice: 16999,
+    stock: 22,
+    status: "active",
+    badge: "Editor's Pick",
+    img: "https://images.unsplash.com/photo-1539185441755-769473a23570?w=800&auto=format&fit=crop&q=80",
+    rating: 4.8,
+    reviewsCount: 92,
+    description: "Futuristic sculpted silhouette fusing 99X heritage design with Y2K tech aesthetics. ABZORB and SBS cushioning provide cloud-like support.",
+    features: ["Dual-density ABZORB and SBS cushioning", "Sculpted exaggerated wavy midsole", "Breathable mesh upper with pigskin suede", "Diamond pattern traction outsole"]
+  },
+  {
+    id: 20,
+    name: "Anker Prime 240W 4-Port GaN Desktop Charger",
+    category: "Electric Product",
+    categorySlug: "electric",
+    subCategory: "chargers",
+    sku: "#KMI662432",
+    price: 9999,
+    originalPrice: 12999,
+    stock: 25,
+    status: "active",
+    badge: "GaN Fast Power",
+    img: "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop&q=80",
+    rating: 4.9,
+    reviewsCount: 156,
+    description: "Ultra-compact 240W GaN power station. Charge 2 laptops and 2 phones at max speed simultaneously with dynamic ActiveShield 2.0 temperature protection.",
+    features: ["Massive 240W total output (140W max single port)", "GaNPrime intelligent power allocation", "ActiveShield 2.0 3M temp checks/day", "Detachable power cord with desktop stand"]
   }
 ];
 
@@ -482,5 +547,71 @@ export const INITIAL_USER_ORDERS = [
       pincode: "201301",
       phone: "+91 98765 43210"
     }
+  }
+];
+
+export const INITIAL_USER_QUERIES = [
+  {
+    id: "QRY-108",
+    name: "Sahil Bhatia",
+    email: "sahil@example.com",
+    phone: "+91 98765 43210",
+    subject: "Fast delivery ETA query for Airpods Pro Max order #SB-ORD-9821",
+    status: "Replied by Admin",
+    date: "28 Nov 2026",
+    messages: [
+      {
+        sender: "user",
+        text: "Hi support team, I placed order #SB-ORD-9821 yesterday for Airpods Pro Max. Could you please confirm if express dispatch has been initiated and when I can expect delivery in Noida?",
+        time: "10:30 AM"
+      },
+      {
+        sender: "admin",
+        text: "Hello Sahil! Thank you for reaching out. Your order has been packed and handed over to BlueDart Express with tracking number BD92841029IN. Expected delivery is tomorrow before 5:00 PM.",
+        time: "11:15 AM"
+      }
+    ]
+  },
+  {
+    id: "QRY-105",
+    name: "Sahil Bhatia",
+    email: "sahil@example.com",
+    phone: "+91 98765 43210",
+    subject: "Size replacement query regarding Nike Cyber Carbon Runner shoes",
+    status: "Resolved",
+    date: "24 Nov 2026",
+    messages: [
+      {
+        sender: "user",
+        text: "I received UK 9 for Nike Cyber Carbon Runner, but I would like to exchange it for UK 10 for better running comfort. Is replacement pickup available at my address?",
+        time: "03:15 PM"
+      },
+      {
+        sender: "admin",
+        text: "Certainly! We have initiated reverse pickup for UK 9. Once collected, UK 10 will be dispatched automatically at no extra charge. Replacement ticket marked as resolved.",
+        time: "04:00 PM"
+      }
+    ]
+  },
+  {
+    id: "QRY-102",
+    name: "Sahil Bhatia",
+    email: "sahil@example.com",
+    phone: "+91 98765 43210",
+    subject: "Payment invoice download clarification for tax filing",
+    status: "Replied by Admin",
+    date: "20 Nov 2026",
+    messages: [
+      {
+        sender: "user",
+        text: "Could you send the GST tax invoice copy for my previous headphone purchase? I need it for business expense filing.",
+        time: "02:10 PM"
+      },
+      {
+        sender: "admin",
+        text: "We have sent the signed GST tax invoice PDF directly to your registered email sahil@example.com. You can also view it anytime inside your Orders section.",
+        time: "02:45 PM"
+      }
+    ]
   }
 ];

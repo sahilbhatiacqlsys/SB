@@ -1,84 +1,54 @@
 // src/context/StoreContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { PRODUCTS as DEFAULT_PRODUCTS, ACTIVE_COUPONS, INITIAL_USER_ORDERS } from "../data/storeData";
+import { PRODUCTS as DEFAULT_PRODUCTS, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
 
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  // Products state
+  // Products state (always refresh with latest catalog updates or saved overrides)
   const [products] = useState(() => {
     const saved = localStorage.getItem("sb_products");
-    if (!saved) return DEFAULT_PRODUCTS;
-    try {
-      const parsed = JSON.parse(saved);
-      // Ensure if saved products lacks any accessories or fashion items from DEFAULT_PRODUCTS, sync or supplement them
-      const missingProducts = DEFAULT_PRODUCTS.filter(dp => !parsed.some(p => p.id === dp.id));
-      if (missingProducts.length > 0) {
-        const merged = [...parsed, ...missingProducts];
-        localStorage.setItem("sb_products", JSON.stringify(merged));
-        return merged;
-      }
-      return parsed;
-    } catch {
-      return DEFAULT_PRODUCTS;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.length >= DEFAULT_PRODUCTS.length) return parsed;
+      } catch (e) {}
     }
+    return DEFAULT_PRODUCTS;
   });
 
-  // Cart state: [ { product, quantity, selectedVariant } ]
+  // Cart state: [ { product, quantity, selectedVariant } ] - preloaded with demo items
   const [cart, setCart] = useState(() => {
     const saved = localStorage.getItem("sb_cart");
-    return saved ? JSON.parse(saved) : [];
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    // Default demo cart items
+    return [
+      { product: DEFAULT_PRODUCTS[0], quantity: 1, selectedVariant: "Space Gray" }, // Airpods Pro Max
+      { product: DEFAULT_PRODUCTS[1], quantity: 1, selectedVariant: "UK 9" }        // Nike Cyber Carbon Runner
+    ];
   });
 
-  // Wishlist state: array of product IDs (starts empty for new users)
+  // Wishlist state: array of product IDs - preloaded with demo items
   const [wishlist, setWishlist] = useState(() => {
     const saved = localStorage.getItem("sb_wishlist");
-    return saved ? JSON.parse(saved) : [];
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    return [1, 2, 3]; // Airpods, Nike Runner, Apple Watch
   });
 
   // Applied Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
 
-  // Registered registered phone users database in localStorage
-  const [registeredUsers, setRegisteredUsers] = useState(() => {
-    const saved = localStorage.getItem("ls_registered_users");
-    return saved
-      ? JSON.parse(saved)
-      : {
-        "9876543210": {
-          name: "Sahil Bhatia",
-          phone: "+91 98765 43210",
-          email: "sahil@cqlsys.com",
-          avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-          addresses: [
-            {
-              id: "addr-1",
-              title: "Home",
-              isDefault: true,
-              address: "Flat 402, Skyline Residency, Sector 62",
-              city: "Noida",
-              state: "Uttar Pradesh",
-              pincode: "201301",
-              phone: "+91 98765 43210",
-              email: "sahil@cqlsys.com"
-            },
-            {
-              id: "addr-2",
-              title: "Office",
-              isDefault: false,
-              address: "CQLSYS Technologies, IT Park Tower C",
-              city: "Mohali",
-              state: "Punjab",
-              pincode: "160071",
-              phone: "+91 98112 33445",
-              email: "sahil.work@cqlsys.com"
-            }
-          ]
-        }
-      };
-  });
-
-  // User Profile State: starts as null if not logged in (Guest mode), or holds logged in user
+  // User Profile State: null if logged out, or user object
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem("sb_user");
     return saved ? JSON.parse(saved) : null;
@@ -90,24 +60,16 @@ export function StoreProvider({ children }) {
     return saved ? JSON.parse(saved) : INITIAL_USER_ORDERS;
   });
 
-  // User Queries / Support tickets submitted
+  // User Queries state - preloaded with realistic support demo tickets with admin replies
   const [queries, setQueries] = useState(() => {
     const saved = localStorage.getItem("sb_queries");
-    return saved
-      ? JSON.parse(saved)
-      : [
-        {
-          id: "QRY-108",
-          subject: "Express Delivery Inquiry for Order #SB-ORD-9821",
-          category: "Shipping",
-          status: "Resolved",
-          date: "28 Oct 2026",
-          messages: [
-            { sender: "user", text: "Can I receive this order before Friday evening?", time: "10:30 AM" },
-            { sender: "admin", text: "Hello! Your parcel is on priority dispatch with BlueDart and will reach on or before Oct 31.", time: "11:15 AM" }
-          ]
-        }
-      ];
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    return INITIAL_USER_QUERIES;
   });
 
   // Toast notifications state
@@ -118,6 +80,40 @@ export function StoreProvider({ children }) {
     setTimeout(() => {
       setToast(null);
     }, 3500);
+  };
+
+  // Login with phone number only (creates user or loads existing)
+  const loginWithPhone = (phoneNumber, name = "", email = "", avatar = "") => {
+    const cleanPhone = phoneNumber.trim();
+    const newUser = {
+      name: name.trim() || `User ${cleanPhone.slice(-4)}`,
+      phone: cleanPhone,
+      email: email.trim() || "",
+      avatar: avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
+      isProfileComplete: Boolean(name.trim() && email.trim()),
+      addresses: [
+        {
+          id: `addr-${Date.now()}`,
+          title: "Home",
+          isDefault: true,
+          address: "House / Flat No, Street Area",
+          city: "New Delhi",
+          state: "Delhi",
+          pincode: "110001",
+          phone: cleanPhone
+        }
+      ]
+    };
+    setUser(newUser);
+    localStorage.setItem("sb_user", JSON.stringify(newUser));
+    showToast(`Welcome, ${newUser.name}! ✨`);
+    return newUser;
+  };
+
+  const logout = () => {
+    setUser(null);
+    localStorage.removeItem("sb_user");
+    showToast("Logged out successfully");
   };
 
   // Sync to local storage
@@ -145,66 +141,6 @@ export function StoreProvider({ children }) {
     }
   }, [user]);
 
-  useEffect(() => {
-    localStorage.setItem("ls_registered_users", JSON.stringify(registeredUsers));
-  }, [registeredUsers]);
-
-  // Auth Operations: Login / Register with Phone Number & OTP (without password)
-  const cleanPhone = (phoneStr) => {
-    return phoneStr.replace(/\D/g, "").slice(-10);
-  };
-
-  const checkPhoneRegistered = (rawPhone) => {
-    const key = cleanPhone(rawPhone);
-    return Boolean(registeredUsers[key]);
-  };
-
-  const loginWithPhone = (rawPhone, otp = "1234") => {
-    const key = cleanPhone(rawPhone);
-    const existing = registeredUsers[key];
-    if (existing) {
-      setUser(existing);
-      showToast(`Welcome back, ${existing.name}! 🚀`);
-      return { success: true, isNew: false, user: existing };
-    }
-    return { success: false, isNew: true, message: "Phone number not registered" };
-  };
-
-  const registerWithPhone = ({ rawPhone, countryCode = "+91", name, email }) => {
-    const key = cleanPhone(rawPhone);
-    const formattedPhone = `${countryCode} ${key.slice(0, 5)} ${key.slice(5)}`;
-    const newUser = {
-      name: name || `Customer ${key.slice(-4)}`,
-      phone: formattedPhone,
-      countryCode,
-      email: email || `user_${key.slice(-4)}@lsstore.in`,
-      avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-      addresses: [
-        {
-          id: `addr-${Date.now()}`,
-          title: "Home",
-          isDefault: true,
-          address: "Enter street address in profile or checkout",
-          city: "New Delhi",
-          state: "Delhi",
-          pincode: "110001",
-          phone: formattedPhone,
-          email: email || `user_${key.slice(-4)}@lsstore.in`
-        }
-      ]
-    };
-
-    setRegisteredUsers((prev) => ({ ...prev, [key]: newUser }));
-    setUser(newUser);
-    showToast(`Registration complete! Welcome to LS Store.`);
-    return { success: true, user: newUser };
-  };
-
-  const logout = () => {
-    setUser(null);
-    showToast("Logged out successfully. You are browsing as Guest.");
-  };
-
   // Cart operations
   const addToCart = (product, quantity = 1, options = {}) => {
     setCart((prevCart) => {
@@ -216,7 +152,7 @@ export function StoreProvider({ children }) {
       }
       return [...prevCart, { product, quantity, ...options }];
     });
-    showToast(`Added "${product.name}" to your cart! 🛍️`);
+    showToast(`Added "${product.name}" to your cart! ✨`);
   };
 
   const removeFromCart = (productId) => {
@@ -246,10 +182,10 @@ export function StoreProvider({ children }) {
   const toggleWishlist = (productId) => {
     setWishlist((prev) => {
       if (prev.includes(productId)) {
-        showToast("Removed from wishlist");
+        showToast("Removed from favorites");
         return prev.filter((id) => id !== productId);
       } else {
-        showToast("Added to wishlist ❤️");
+        showToast("Added to favorites ❤️");
         return [...prev, productId];
       }
     });
@@ -271,7 +207,8 @@ export function StoreProvider({ children }) {
     }
   }
 
-  const shippingCost = cartSubtotal > 1500 || isFreeShipping || cartSubtotal === 0 ? 0 : 150;
+  // Specific express delivery charge
+  const shippingCost = isFreeShipping || cartSubtotal === 0 ? 0 : 99;
   const cartTotal = Math.max(0, cartSubtotal - discountAmount + shippingCost);
 
   // Apply Coupon
@@ -296,7 +233,7 @@ export function StoreProvider({ children }) {
   // Place Order
   const placeOrder = ({ paymentMode, address }) => {
     const newOrder = {
-      id: `LS-ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: `SB-ORD-${Math.floor(1000 + Math.random() * 9000)}`,
       date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       status: "Confirmed",
       statusStep: 2,
@@ -328,55 +265,134 @@ export function StoreProvider({ children }) {
     return newOrder;
   };
 
-  // Submit Query
-  const submitQuery = ({ subject, category, message, email, phone }) => {
+  // Submit Query / Support Issue
+  const submitQuery = ({ name, email, phone, message }) => {
+    const newQueryId = `QRY-${Math.floor(110 + Math.random() * 890)}`;
+    const cleanDigits = (phone || "").replace(/\D/g, "");
+    const formattedPhone = cleanDigits.length === 10 ? `+91 ${cleanDigits}` : phone || "";
+
     const newQuery = {
-      id: `QRY-${Math.floor(200 + Math.random() * 800)}`,
-      subject,
-      category,
-      email: email || user?.email || "",
-      phone: phone || user?.phone || "",
+      id: newQueryId,
+      name: name || (user ? user.name : "Guest User"),
+      email: email || (user ? user.email : ""),
+      phone: formattedPhone,
+      subject: message.length > 55 ? `${message.slice(0, 52)}...` : message,
       status: "In Progress",
       date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       messages: [{ sender: "user", text: message, time: "Just now" }]
     };
 
+    // Auto simulated Admin response after 4 seconds to show realistic conversation & status update
+    setTimeout(() => {
+      setQueries((current) =>
+        current.map((q) => {
+          if (q.id === newQueryId) {
+            return {
+              ...q,
+              status: "Replied by Admin",
+              messages: [
+                ...q.messages,
+                {
+                  sender: "admin",
+                  text: `Hello ${q.name || "Customer"}, our support team has received your inquiry: "${q.subject}". An executive has been assigned and is looking into this.`,
+                  time: "Just now"
+                }
+              ]
+            };
+          }
+          return q;
+        })
+      );
+      showToast("SB Support Team replied to your ticket! 💬");
+    }, 4000);
+
     setQueries([newQuery, ...queries]);
+    showToast("Your message has been sent to our support team!");
     return newQuery;
   };
 
-  const value = {
-    products,
-    cart,
-    addToCart,
-    removeFromCart,
-    updateQuantity,
-    clearCart,
-    wishlist,
-    toggleWishlist,
-    cartSubtotal,
-    discountAmount,
-    shippingCost,
-    cartTotal,
-    appliedCoupon,
-    applyCouponCode,
-    removeCoupon,
-    user,
-    setUser,
-    registeredUsers,
-    checkPhoneRegistered,
-    loginWithPhone,
-    registerWithPhone,
-    logout,
-    orders,
-    placeOrder,
-    queries,
-    submitQuery,
-    toast,
-    showToast
+  // Reply to an existing query by the user
+  const replyToQuery = (queryId, replyText) => {
+    if (!replyText.trim()) return;
+
+    setQueries((current) =>
+      current.map((q) => {
+        if (q.id === queryId) {
+          const updatedMessages = [
+            ...q.messages,
+            { sender: "user", text: replyText.trim(), time: "Just now" }
+          ];
+          return {
+            ...q,
+            status: "In Progress", // Switches back to In Progress until admin replies again
+            messages: updatedMessages
+          };
+        }
+        return q;
+      })
+    );
+
+    showToast("Reply sent! Support team notified.");
+
+    // Simulate follow-up Admin response after 4.5 seconds
+    setTimeout(() => {
+      setQueries((current) =>
+        current.map((q) => {
+          if (q.id === queryId) {
+            return {
+              ...q,
+              status: "Replied by Admin",
+              messages: [
+                ...q.messages,
+                {
+                  sender: "admin",
+                  text: `Thank you for the update. Our support executive has noted this and is expediting resolution.`,
+                  time: "Just now"
+                }
+              ]
+            };
+          }
+          return q;
+        })
+      );
+      showToast("SB Support Team replied to your update! 💬");
+    }, 4500);
   };
 
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider
+      value={{
+        products,
+        cart,
+        wishlist,
+        user,
+        setUser,
+        loginWithPhone,
+        logout,
+        orders,
+        queries,
+        appliedCoupon,
+        cartSubtotal,
+        discountAmount,
+        shippingCost,
+        cartTotal,
+        toast,
+        showToast,
+        addToCart,
+        removeFromCart,
+        updateQuantity,
+        clearCart,
+        toggleWishlist,
+        applyCouponCode,
+        removeCoupon,
+        placeOrder,
+        submitQuery,
+        replyToQuery
+      }}
+    >
+      {children}
+    </StoreContext.Provider>
+  );
 }
 
 export function useStore() {
