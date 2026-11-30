@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
 
 const formatDisplayDate = (isoStr) => {
   if (!isoStr) return "";
@@ -167,11 +168,73 @@ export const INITIAL_DISCOUNTS = [
     status: "scheduled",
     redemptions: [],
   },
+  {
+    id: "DISC-106",
+    code: "FESTIVE15",
+    title: "15% OFF Sitewide Festive Discount",
+    type: "percentage",
+    value: "15%",
+    minPurchase: "₹999",
+    usageCount: 88,
+    usageLimit: 500,
+    startDate: "15 Oct, 2026",
+    endDate: "30 Nov, 2026",
+    status: "active",
+    redemptions: [
+      {
+        orderId: "ORD-9821",
+        date: "28 Oct, 2026",
+        customerName: "Sahil Bhatia",
+        customerEmail: "sahil@example.com",
+        customerPhone: "+91 98765 43210",
+        productName: "Airpods Pro Max 2024",
+        productImg: "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=400&auto=format&fit=crop&q=80",
+        productPrice: "₹9,999",
+        discountSaved: "₹1,500",
+        finalAmount: "₹8,499",
+      }
+    ],
+  },
+  {
+    id: "DISC-107",
+    code: "FLAT500",
+    title: "Flat ₹500 OFF on Orders above ₹2,999",
+    type: "fixed",
+    value: "₹500",
+    minPurchase: "₹2,999",
+    usageCount: 64,
+    usageLimit: 300,
+    startDate: "01 Oct, 2026",
+    endDate: "31 Dec, 2026",
+    status: "active",
+    redemptions: [
+      {
+        orderId: "ORD-9740",
+        date: "14 Oct, 2026",
+        customerName: "Sahil Bhatia",
+        customerEmail: "sahil@example.com",
+        customerPhone: "+91 98765 43210",
+        productName: "Nike Cyber Carbon Runner",
+        productImg: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&auto=format&fit=crop&q=80",
+        productPrice: "₹10,600",
+        discountSaved: "₹500",
+        finalAmount: "₹10,100",
+      }
+    ],
+  },
 ];
 
 export default function DiscountsPage() {
   const navigate = useNavigate();
   const [discounts, setDiscounts] = useState(INITIAL_DISCOUNTS);
+
+  useEffect(() => {
+    apiFetch("/coupons")
+      .then((data) => {
+        if (Array.isArray(data)) setDiscounts(data);
+      })
+      .catch(() => { });
+  }, []);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -258,7 +321,7 @@ export default function DiscountsPage() {
     }
   };
 
-  const handleCreateDiscount = (e) => {
+  const handleCreateDiscount = async (e) => {
     e.preventDefault();
     setFormError("");
     setDateError("");
@@ -300,8 +363,8 @@ export default function DiscountsPage() {
       formData.type === "percentage"
         ? `${formData.value.replace(/[^0-9.]/g, "")}%`
         : formData.type === "fixed"
-        ? `₹${formData.value.replace(/[^0-9.]/g, "")}`
-        : "Free Ship";
+          ? `₹${formData.value.replace(/[^0-9.]/g, "")}`
+          : "Free Ship";
 
     const formattedMinPurchase = formData.minPurchase.trim()
       ? formData.minPurchase.startsWith("₹")
@@ -327,21 +390,39 @@ export default function DiscountsPage() {
       return dStr;
     };
 
-    const newDiscount = {
-      id: `DISC-${100 + discounts.length + 1}`,
-      code: formData.code.trim().toUpperCase(),
-      title: formData.title.trim(),
-      type: formData.type,
-      value: formattedValue,
-      minPurchase: formattedMinPurchase,
-      usageCount: 0,
-      usageLimit: parseInt(formData.usageLimit, 10) || 500,
-      startDate: formatDisplayDate(formData.startDate, "Today"),
-      endDate: formatDisplayDate(formData.endDate, "Ongoing"),
-      status: formData.status,
-    };
-
-    setDiscounts([newDiscount, ...discounts]);
+    try {
+      const created = await apiFetch("/coupons", {
+        method: "POST",
+        body: JSON.stringify({
+          code: formData.code.trim().toUpperCase(),
+          title: formData.title.trim(),
+          type: formData.type,
+          value: formattedValue,
+          minPurchase: formattedMinPurchase,
+          usageLimit: parseInt(formData.usageLimit, 10) || 500,
+          startDate: formatDisplayDate(formData.startDate, "Today"),
+          endDate: formatDisplayDate(formData.endDate, "Ongoing"),
+          status: formData.status,
+        }),
+      });
+      setDiscounts([created, ...discounts]);
+    } catch {
+      const newDiscount = {
+        id: `DISC-${100 + discounts.length + 1}`,
+        code: formData.code.trim().toUpperCase(),
+        title: formData.title.trim(),
+        type: formData.type,
+        value: formattedValue,
+        minPurchase: formattedMinPurchase,
+        usageCount: 0,
+        usageLimit: parseInt(formData.usageLimit, 10) || 500,
+        startDate: formatDisplayDate(formData.startDate, "Today"),
+        endDate: formatDisplayDate(formData.endDate, "Ongoing"),
+        status: formData.status,
+        redemptions: [],
+      };
+      setDiscounts([newDiscount, ...discounts]);
+    }
     setShowAddModal(false);
   };
 
@@ -351,8 +432,11 @@ export default function DiscountsPage() {
     setItemToDelete(discount);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (itemToDelete) {
+      try {
+        await apiFetch(`/coupons/${encodeURIComponent(itemToDelete.id)}`, { method: "DELETE" });
+      } catch { }
       setDiscounts(discounts.filter((d) => d.id !== itemToDelete.id));
       setItemToDelete(null);
     }
@@ -362,13 +446,21 @@ export default function DiscountsPage() {
     setItemToDelete(null);
   };
 
-  const handleToggleStatus = (id) => {
+  const handleToggleStatus = async (id) => {
+    const target = discounts.find((d) => d.id === id);
+    const nextStatus = target && target.status === "active" ? "expired" : "active";
+    try {
+      await apiFetch(`/coupons/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+    } catch { }
     setDiscounts(
       discounts.map((d) => {
         if (d.id !== id) return d;
         return {
           ...d,
-          status: d.status === "active" ? "expired" : "active",
+          status: nextStatus,
         };
       })
     );
@@ -390,7 +482,7 @@ export default function DiscountsPage() {
       </div>
 
       {/* 3 Metric Cards: Matching other pages with container icon */}
-      <div className="stats-row" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+      <div className="stats-row stats-row-3">
         {/* Total Coupons */}
         <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
           <div className="stat-header">
@@ -704,9 +796,8 @@ export default function DiscountsPage() {
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <span
-                        className={`status-badge status-${
-                          d.status === "active" ? "active" : d.status === "scheduled" ? "inactive" : "outstock"
-                        }`}
+                        className={`status-badge status-${d.status === "active" ? "active" : d.status === "scheduled" ? "inactive" : "outstock"
+                          }`}
                         style={{ margin: "0 auto" }}
                       >
                         <span className="status-dot" />
@@ -903,10 +994,10 @@ export default function DiscountsPage() {
                         !formData.type
                           ? "Select discount type first"
                           : formData.type === "percentage"
-                          ? "e.g. 25"
-                          : formData.type === "fixed"
-                          ? "e.g. 500"
-                          : "Free Ship"
+                            ? "e.g. 25"
+                            : formData.type === "fixed"
+                              ? "e.g. 500"
+                              : "Free Ship"
                       }
                       value={formData.type === "shipping" ? "Free Ship" : formData.value}
                       onChange={(e) => {
@@ -1053,10 +1144,10 @@ export default function DiscountsPage() {
                           {formData.type === "percentage"
                             ? `${formData.value || "0"}% OFF`
                             : formData.type === "fixed"
-                            ? `₹${formData.value || "0"} OFF`
-                            : formData.type === "shipping"
-                            ? "Free Shipping"
-                            : "Unset"}
+                              ? `₹${formData.value || "0"} OFF`
+                              : formData.type === "shipping"
+                                ? "Free Shipping"
+                                : "Unset"}
                         </div>
                       </div>
                     </div>
@@ -1099,8 +1190,9 @@ export default function DiscountsPage() {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.75)",
+            backgroundColor: "rgba(10, 14, 26, 0.65)",
             backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -1210,8 +1302,9 @@ export default function DiscountsPage() {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.75)",
+            backgroundColor: "rgba(10, 14, 26, 0.65)",
             backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

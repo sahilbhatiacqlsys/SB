@@ -1,4 +1,5 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
+import { apiFetch } from "../api/client";
 
 // The 3 required pages: Terms and Conditions, Privacy Policy, About Us
 const INITIAL_PAGES = [
@@ -278,6 +279,14 @@ function renderMultiFormatText(raw) {
 export default function ContentCMSPage() {
   const [pages, setPages] = useState(INITIAL_PAGES);
 
+  useEffect(() => {
+    apiFetch("/cms")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) setPages(data);
+      })
+      .catch(() => { });
+  }, []);
+
   // Modal State
   const [showModal, setShowModal] = useState(false);
   const [itemToEdit, setItemToEdit] = useState(null);
@@ -334,14 +343,21 @@ export default function ContentCMSPage() {
     }, 0);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) return;
 
-    setPages(
-      pages.map((p) =>
-        p.id === itemToEdit.id
-          ? {
+    try {
+      const updatedPage = await apiFetch(`/cms/${encodeURIComponent(itemToEdit.id)}`, {
+        method: "PUT",
+        body: JSON.stringify(formData),
+      });
+      setPages(pages.map((p) => (p.id === itemToEdit.id ? updatedPage : p)));
+    } catch {
+      setPages(
+        pages.map((p) =>
+          p.id === itemToEdit.id
+            ? {
               ...p,
               title: formData.title,
               slug: formData.slug,
@@ -350,9 +366,10 @@ export default function ContentCMSPage() {
               status: formData.status,
               updatedAt: "Just now",
             }
-          : p
-      )
-    );
+            : p
+        )
+      );
+    }
 
     setShowModal(false);
   };
@@ -373,7 +390,7 @@ export default function ContentCMSPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: "1.5rem",
           marginBottom: "2rem",
         }}
@@ -473,15 +490,27 @@ export default function ContentCMSPage() {
         <div className="page-modal-overlay" onClick={() => setShowModal(false)}>
           <div className="page-modal-card page-modal-large" onClick={(e) => e.stopPropagation()}>
             <form onSubmit={handleSave}>
-              <div className="page-modal-header">
-                <div className="page-modal-title">
-                  <span>{itemToEdit.icon}</span> Edit {itemToEdit.title}
-                  <span style={{ fontSize: "0.82rem", color: "var(--purple-light)", fontWeight: 500, marginLeft: "0.5rem" }}>
-                    — /{itemToEdit.slug}
+              <div className="page-modal-header" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+                <div className="page-modal-title" style={{ flexWrap: "wrap", gap: "0.4rem 0.6rem", minWidth: 0, flex: "1 1 auto" }}>
+                  <span style={{ fontSize: "1.2rem" }}>{itemToEdit.icon}</span>
+                  <span style={{ fontWeight: 700 }}>Edit {itemToEdit.title}</span>
+                  <span
+                    style={{
+                      fontSize: "0.75rem",
+                      color: "var(--purple-light)",
+                      background: "rgba(139, 92, 246, 0.12)",
+                      border: "1px solid rgba(139, 92, 246, 0.25)",
+                      padding: "2px 8px",
+                      borderRadius: "6px",
+                      fontWeight: 600,
+                      wordBreak: "break-all"
+                    }}
+                  >
+                    /{itemToEdit.slug}
                   </span>
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                  <button type="submit" className="btn btn-primary" style={{ padding: "0.45rem 1rem", fontSize: "0.84rem" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginLeft: "auto", flexShrink: 0 }}>
+                  <button type="submit" className="btn btn-primary" style={{ padding: "0.45rem 0.85rem", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
                     💾 Save Changes
                   </button>
                   <button
@@ -493,7 +522,7 @@ export default function ContentCMSPage() {
                       color: "var(--text-muted)",
                       fontSize: "1.3rem",
                       cursor: "pointer",
-                      padding: "0 0.3rem",
+                      padding: "0 0.25rem",
                       lineHeight: 1,
                     }}
                     title="Close"

@@ -94,7 +94,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+    <div className="animate-fade-in page-wrap">
       <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.5rem" }}>Shopping Bag</h1>
       <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", marginBottom: "2.5rem" }}>
         Review items, apply promo vouchers, and proceed to secured checkout.
@@ -103,7 +103,7 @@ export default function CartPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: "2.5rem",
           alignItems: "flex-start"
         }}
@@ -113,7 +113,7 @@ export default function CartPage() {
           {cart.map((item) => (
             <div
               key={item.product.id}
-              className="glass-panel"
+              className="glass-panel cart-item-card"
               style={{
                 borderRadius: "18px",
                 padding: "1.25rem",
@@ -138,7 +138,7 @@ export default function CartPage() {
               </Link>
 
               {/* Item Info */}
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: "140px" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--accent-purple-light)", fontWeight: 700 }}>
                   {item.product.category}
                 </span>
@@ -164,56 +164,67 @@ export default function CartPage() {
                 </div>
               </div>
 
-              {/* Quantity Changer */}
+              {/* Item Controls Group (Quantity + Delete) */}
               <div
+                className="cart-item-actions"
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  border: "1px solid var(--border)",
-                  borderRadius: "10px",
-                  padding: "2px"
+                  gap: "0.85rem",
+                  flexShrink: 0
                 }}
               >
+                {/* Quantity Changer */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    padding: "2px"
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => updateQuantity(item.product.id, -1)}
+                    style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span style={{ width: "30px", textAlign: "center", fontWeight: 700, fontSize: "0.9rem", color: "#fff" }}>
+                    {item.quantity}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => updateQuantity(item.product.id, 1)}
+                    style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+
+                {/* Delete Item */}
                 <button
                   type="button"
-                  onClick={() => updateQuantity(item.product.id, -1)}
-                  style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
+                  onClick={() => removeFromCart(item.product.id)}
+                  style={{
+                    width: "38px",
+                    height: "38px",
+                    borderRadius: "10px",
+                    background: "rgba(244, 63, 94, 0.12)",
+                    border: "1px solid rgba(244, 63, 94, 0.3)",
+                    color: "#f43f5e",
+                    display: "grid",
+                    placeItems: "center",
+                    cursor: "pointer",
+                    transition: "transform 0.2s"
+                  }}
+                  title="Remove item"
                 >
-                  <Minus size={14} />
-                </button>
-                <span style={{ width: "30px", textAlign: "center", fontWeight: 700, fontSize: "0.9rem", color: "#fff" }}>
-                  {item.quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => updateQuantity(item.product.id, 1)}
-                  style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
-                >
-                  <Plus size={14} />
+                  <Trash2 size={16} />
                 </button>
               </div>
-
-              {/* Delete Item */}
-              <button
-                type="button"
-                onClick={() => removeFromCart(item.product.id)}
-                style={{
-                  width: "38px",
-                  height: "38px",
-                  borderRadius: "10px",
-                  background: "rgba(244, 63, 94, 0.12)",
-                  border: "1px solid rgba(244, 63, 94, 0.3)",
-                  color: "#f43f5e",
-                  display: "grid",
-                  placeItems: "center",
-                  cursor: "pointer",
-                  transition: "transform 0.2s"
-                }}
-                title="Remove item"
-              >
-                <Trash2 size={16} />
-              </button>
             </div>
           ))}
 
@@ -276,7 +287,7 @@ export default function CartPage() {
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleApplyCoupon} style={{ display: "flex", gap: "8px", marginBottom: "0.75rem" }}>
+              <form onSubmit={handleApplyCoupon} style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "0.75rem" }}>
                 <input
                   type="text"
                   placeholder="Enter code (e.g. CYBER25)"
@@ -286,7 +297,8 @@ export default function CartPage() {
                     if (couponError) setCouponError("");
                   }}
                   style={{
-                    flex: 1,
+                    flex: "1 1 150px",
+                    minWidth: 0,
                     padding: "0.65rem 0.85rem",
                     borderRadius: "10px",
                     background: "rgba(255, 255, 255, 0.05)",

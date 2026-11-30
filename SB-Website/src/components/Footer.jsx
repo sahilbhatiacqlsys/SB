@@ -27,7 +27,7 @@ export default function Footer() {
             maxWidth: "1280px",
             margin: "0 auto",
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
             gap: "1.75rem"
           }}
         >
@@ -188,8 +188,8 @@ export default function Footer() {
           margin: "0 auto",
           padding: "3.5rem 1.5rem 3rem",
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-          gap: "3rem",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+          gap: "2.5rem",
           alignItems: "flex-start"
         }}
       >

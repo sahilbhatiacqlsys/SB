@@ -191,7 +191,7 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
       )}
 
       {/* 3 Metric Stat Cards */}
-      <div className="stats-row" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+      <div className="stats-row stats-row-3">
         <div className="stat-card" style={{ borderLeft: "3px solid var(--purple)" }}>
           <div className="stat-header">
             <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -320,12 +320,12 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
         <table className="data-table">
           <thead>
             <tr>
-              <th style={{ textAlign: "center" }}>Notification Details</th>
-              <th style={{ textAlign: "center" }}>Category</th>
-              <th style={{ textAlign: "center" }}>Target Audience</th>
-              <th style={{ textAlign: "center" }}>Sent Time</th>
-              <th style={{ textAlign: "center" }}>Audience Reach</th>
-              <th style={{ textAlign: "center" }}>Actions</th>
+              <th style={{ textAlign: "center", minWidth: "220px" }}>Notification Details</th>
+              <th style={{ textAlign: "center", minWidth: "130px", whiteSpace: "nowrap" }}>Category</th>
+              <th style={{ textAlign: "center", minWidth: "130px", whiteSpace: "nowrap" }}>Target Audience</th>
+              <th style={{ textAlign: "center", minWidth: "140px", whiteSpace: "nowrap" }}>Sent Time</th>
+              <th style={{ textAlign: "center", minWidth: "120px", whiteSpace: "nowrap" }}>Audience Reach</th>
+              <th style={{ textAlign: "center", minWidth: "110px", whiteSpace: "nowrap" }}>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -355,13 +355,16 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
                     </div>
                   </td>
 
-                  <td style={{ textAlign: "center" }}>
+                  <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                     <span
                       style={{
-                        padding: "3px 9px",
+                        display: "inline-block",
+                        whiteSpace: "nowrap",
+                        padding: "4px 10px",
                         borderRadius: "12px",
                         fontSize: "0.75rem",
                         fontWeight: 700,
+                        letterSpacing: "0.3px",
                         background: b.type === "offer" ? "rgba(192, 132, 252, 0.15)" : b.type === "alert" ? "rgba(248, 113, 113, 0.15)" : "rgba(56, 189, 248, 0.15)",
                         color: b.type === "offer" ? "#c084fc" : b.type === "alert" ? "#f87171" : "#38bdf8",
                         border: `1px solid ${b.type === "offer" ? "#c084fc40" : b.type === "alert" ? "#f8717140" : "#38bdf840"}`,
@@ -510,8 +513,9 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.75)",
+            backgroundColor: "rgba(10, 14, 26, 0.65)",
             backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

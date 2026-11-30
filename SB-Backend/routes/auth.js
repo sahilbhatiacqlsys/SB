@@ -1,0 +1,215 @@
+const express = require("express");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const pool = require("../db/pool");
+const { getTodayFormatted, logActivity } = require("../utils/helpers");
+
+const router = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || "sb_bhatias_super_secret_jwt_key_2026";
+
+// Admin Login (accepts email or 'admin' username)
+router.post("/admin/login", async (req, res) => {
+  try {
+    const { email, username, password } = req.body;
+    const identifier = (email || username || "").trim().toLowerCase();
+    if (!identifier || !password) {
+      return res.status(400).json({ error: "Email/username and password are required" });
+    }
+
+    const [rows] = await pool.query(
+      `SELECT * FROM admins WHERE LOWER(email) = ? OR (? = 'admin' AND email = 'admin@sb.com') LIMIT 1`,
+      [identifier, identifier]
+    );
+
+    if (rows.length === 0) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    const admin = rows[0];
+    const valid = await bcrypt.compare(password, admin.password_hash);
+    if (!valid) {
+      return res.status(401).json({ error: "Invalid credentials" });
+    }
+
+    const token = jwt.sign({ id: admin.id, email: admin.email, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
+    await logActivity("Admin Login", `Admin (${admin.name})`, admin.email, "Signed in to SB Admin", "auth");
+
+    res.json({
+      token,
+      admin: {
+        id: admin.id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role,
+        avatar: admin.avatar,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update Admin Profile / Password
+router.put("/admin/profile", async (req, res) => {
+  try {
+    const { email, name, newEmail, avatar, currentPassword, newPassword } = req.body;
+    const [rows] = await pool.query(`SELECT * FROM admins WHERE email = ? LIMIT 1`, [email || "admin@sb.com"]);
+    if (rows.length === 0) return res.status(404).json({ error: "Admin not found" });
+    const admin = rows[0];
+
+    if (newPassword) {
+      if (!currentPassword) return res.status(400).json({ error: "Current password required" });
+      const ok = await bcrypt.compare(currentPassword, admin.password_hash);
+      if (!ok) return res.status(400).json({ error: "Current password is incorrect" });
+      const hash = await bcrypt.hash(newPassword, 10);
+      await pool.query(`UPDATE admins SET password_hash = ? WHERE id = ?`, [hash, admin.id]);
+      await logActivity("Password Changed", `Admin (${admin.name})`, admin.email, "Updated admin password", "auth");
+      return res.json({ success: true, message: "Password updated successfully" });
+    }
+
+    await pool.query(
+      `UPDATE admins SET name = ?, email = ?, avatar = ? WHERE id = ?`,
+      [name || admin.name, newEmail || admin.email, avatar || admin.avatar, admin.id]
+    );
+    await logActivity("Profile Updated", `Admin (${name || admin.name})`, newEmail || admin.email, "Updated admin profile", "auth");
+    res.json({
+      success: true,
+      admin: { id: admin.id, name: name || admin.name, email: newEmail || admin.email, role: admin.role, avatar: avatar || admin.avatar },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Customer OTP Login / Auto-Register
+router.post("/customer/login", async (req, res) => {
+  try {
+    const { phone, name, email } = req.body;
+    const cleanDigits = (phone || "").replace(/\D/g, "").slice(-10);
+    if (cleanDigits.length < 10) {
+      return res.status(400).json({ error: "Valid 10-digit phone number required" });
+    }
+    const formattedPhone = `+91 ${cleanDigits.slice(0, 5)} ${cleanDigits.slice(5)}`;
+    const altPhone = `+91 ${cleanDigits}`;
+
+    const [rows] = await pool.query(
+      `SELECT * FROM customers WHERE REPLACE(REPLACE(phone, ' ', ''), '+91', '') LIKE ? LIMIT 1`,
+      [`%${cleanDigits}`]
+    );
+
+    let customer;
+    if (rows.length > 0) {
+      customer = rows[0];
+      if (name || email) {
+        await pool.query(
+          `UPDATE customers SET name = COALESCE(NULLIF(?, ''), name), email = COALESCE(NULLIF(?, ''), email) WHERE id = ?`,
+          [name || "", email || "", customer.id]
+        );
+        const [refreshed] = await pool.query(`SELECT * FROM customers WHERE id = ?`, [customer.id]);
+        customer = refreshed[0];
+      }
+    } else {
+      const custId = `#CUST-${Math.floor(1100 + Math.random() * 8800)}`;
+      const { dateLabel } = getTodayFormatted();
+      const displayName = (name || "").trim() || `User ${cleanDigits.slice(-4)}`;
+      const custEmail = (email || "").trim() || `user.${cleanDigits}@sbstore.in`;
+      await pool.query(
+        `INSERT INTO customers (id, name, email, phone, city, location, joined_date, orders_count, total_spent, status, avatar, notes)
+         VALUES (?, ?, ?, ?, 'New Delhi', 'New Delhi, DL', ?, 0, 0, 'active', ?, 'Registered via Website OTP Login')`,
+        [
+          custId,
+          displayName,
+          custEmail,
+          formattedPhone || altPhone,
+          dateLabel,
+          "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
+        ]
+      );
+      await pool.query(
+        `INSERT INTO customer_addresses (customer_id, label, name, address, city, state, pincode, phone, is_default)
+         VALUES (?, 'Home', ?, 'House / Flat No, Street Area', 'New Delhi', 'Delhi', '110001', ?, 1)`,
+        [custId, displayName, formattedPhone]
+      );
+      const [created] = await pool.query(`SELECT * FROM customers WHERE id = ?`, [custId]);
+      customer = created[0];
+      await logActivity("New Customer Registered", displayName, custId, `Signed in via OTP (${formattedPhone})`, "customers");
+    }
+
+    const [addresses] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id ASC`, [customer.id]);
+
+    res.json({
+      user: {
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+        avatar: customer.avatar,
+        addresses: addresses.map((a) => ({
+          id: a.id,
+          label: a.label,
+          name: a.name,
+          address: a.address,
+          city: a.city,
+          state: a.state,
+          pincode: a.pincode,
+          phone: a.phone,
+          isDefault: Boolean(a.is_default),
+        })),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update customer profile & addresses
+router.put("/customer/:id", async (req, res) => {
+  try {
+    const custId = decodeURIComponent(req.params.id);
+    const { name, email, phone, addresses } = req.body;
+    await pool.query(
+      `UPDATE customers SET name = COALESCE(?, name), email = COALESCE(?, email), phone = COALESCE(?, phone) WHERE id = ?`,
+      [name, email, phone, custId]
+    );
+
+    if (Array.isArray(addresses)) {
+      await pool.query(`DELETE FROM customer_addresses WHERE customer_id = ?`, [custId]);
+      for (const a of addresses) {
+        await pool.query(
+          `INSERT INTO customer_addresses (customer_id, label, name, address, city, state, pincode, phone, is_default)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [custId, a.label || "Home", a.name || name || "Customer", a.address, a.city, a.state, a.pincode, a.phone || phone || "", a.isDefault ? 1 : 0]
+        );
+      }
+    }
+
+    const [rows] = await pool.query(`SELECT * FROM customers WHERE id = ?`, [custId]);
+    const [addrRows] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id ASC`, [custId]);
+    if (rows.length === 0) return res.status(404).json({ error: "Customer not found" });
+
+    res.json({
+      user: {
+        id: rows[0].id,
+        name: rows[0].name,
+        email: rows[0].email,
+        phone: rows[0].phone,
+        avatar: rows[0].avatar,
+        addresses: addrRows.map((a) => ({
+          id: a.id,
+          label: a.label,
+          name: a.name,
+          address: a.address,
+          city: a.city,
+          state: a.state,
+          pincode: a.pincode,
+          phone: a.phone,
+          isDefault: Boolean(a.is_default),
+        })),
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+module.exports = router;

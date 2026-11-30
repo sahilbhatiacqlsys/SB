@@ -1,11 +1,24 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
+
+const getRelativeDate = (daysAgo) => {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return {
+    rawDate: `${yyyy}-${mm}-${dd}`,
+    date: `${dd} ${months[date.getMonth()]}, ${yyyy}`,
+  };
+};
 
 const INITIAL_TRANSACTIONS = [
   {
     id: "TXN-9025",
-    date: "29 Oct, 2026",
-    rawDate: "2026-10-29",
+    ...getRelativeDate(0),
     type: "Sale",
     title: "Order #1006 - Wireless Gaming Headset",
     amount: "+₹8,450",
@@ -16,20 +29,18 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9024",
-    date: "28 Oct, 2026",
-    rawDate: "2026-10-28",
+    ...getRelativeDate(1),
     type: "Sale",
     title: "Order #1005 - Ultra Slim Keyboard",
     amount: "+₹4,200",
     fee: "-₹84",
     net: "₹4,116",
     status: "completed",
-    channel: "Razorpay Gateway",
+    channel: "Cash on Delivery (COD)",
   },
   {
     id: "TXN-9023",
-    date: "28 Oct, 2026",
-    rawDate: "2026-10-28",
+    ...getRelativeDate(2),
     type: "Expense",
     title: "Server Infrastructure Cloud Invoice",
     amount: "-₹12,200",
@@ -40,8 +51,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9022",
-    date: "27 Oct, 2026",
-    rawDate: "2026-10-27",
+    ...getRelativeDate(3),
     type: "Payout",
     title: "Stripe Automated Bank Settlement",
     amount: "+₹1,45,200",
@@ -52,8 +62,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9021",
-    date: "27 Oct, 2026",
-    rawDate: "2026-10-27",
+    ...getRelativeDate(4),
     type: "Sale",
     title: "Order #1002 - Airpods Pro Max",
     amount: "+₹10,600",
@@ -64,8 +73,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9020",
-    date: "26 Oct, 2026",
-    rawDate: "2026-10-26",
+    ...getRelativeDate(5),
     type: "Refund",
     title: "Order #998 - Partial return",
     amount: "-₹2,499",
@@ -76,20 +84,18 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9019",
-    date: "26 Oct, 2026",
-    rawDate: "2026-10-26",
+    ...getRelativeDate(6),
     type: "Sale",
     title: "Order #1001 - Nike New Model Shoes",
     amount: "+₹10,600",
     fee: "-₹212",
     net: "₹10,388",
     status: "completed",
-    channel: "Razorpay Gateway",
+    channel: "Cash on Delivery (COD)",
   },
   {
     id: "TXN-9018",
-    date: "25 Oct, 2026",
-    rawDate: "2026-10-25",
+    ...getRelativeDate(8),
     type: "Expense",
     title: "BlueDart Logistics Shipping Invoice",
     amount: "-₹14,800",
@@ -100,8 +106,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9017",
-    date: "24 Oct, 2026",
-    rawDate: "2026-10-24",
+    ...getRelativeDate(10),
     type: "Sale",
     title: "Order #995 - Apple Watch Ultra 2",
     amount: "+₹48,000",
@@ -112,8 +117,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9016",
-    date: "20 Oct, 2026",
-    rawDate: "2026-10-20",
+    ...getRelativeDate(15),
     type: "Sale",
     title: "Order #990 - MacBook Air M3",
     amount: "+₹1,14,900",
@@ -124,20 +128,18 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9015",
-    date: "15 Oct, 2026",
-    rawDate: "2026-10-15",
+    ...getRelativeDate(20),
     type: "Sale",
     title: "Order #985 - Sony WH-1000XM5",
     amount: "+₹29,990",
     fee: "-₹599",
     net: "₹29,391",
     status: "completed",
-    channel: "Credit Card",
+    channel: "Cash on Delivery (COD)",
   },
   {
     id: "TXN-9014",
-    date: "05 Oct, 2026",
-    rawDate: "2026-10-05",
+    ...getRelativeDate(25),
     type: "Payout",
     title: "Monthly Gateway Automated Payout",
     amount: "+₹2,84,000",
@@ -148,8 +150,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9013",
-    date: "18 Sep, 2026",
-    rawDate: "2026-09-18",
+    ...getRelativeDate(45),
     type: "Sale",
     title: "Order #952 - iPad Air 256GB",
     amount: "+₹64,900",
@@ -160,20 +161,18 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9012",
-    date: "12 Aug, 2026",
-    rawDate: "2026-08-12",
+    ...getRelativeDate(75),
     type: "Sale",
     title: "Order #910 - Herman Miller Chair",
     amount: "+₹85,000",
     fee: "-₹1,700",
     net: "₹83,300",
     status: "completed",
-    channel: "Credit Card",
+    channel: "Cash on Delivery (COD)",
   },
   {
     id: "TXN-9011",
-    date: "25 May, 2026",
-    rawDate: "2026-05-25",
+    ...getRelativeDate(120),
     type: "Sale",
     title: "Order #845 - Canon EOS R6 Mark II",
     amount: "+₹2,15,000",
@@ -184,8 +183,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9010",
-    date: "14 Jan, 2026",
-    rawDate: "2026-01-14",
+    ...getRelativeDate(200),
     type: "Sale",
     title: "Order #780 - LG C3 55-inch OLED TV",
     amount: "+₹1,24,990",
@@ -196,8 +194,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9009",
-    date: "20 Nov, 2025",
-    rawDate: "2025-11-20",
+    ...getRelativeDate(380),
     type: "Payout",
     title: "Quarterly Consolidated Settlement",
     amount: "+₹4,50,000",
@@ -208,20 +205,18 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9008",
-    date: "18 Jun, 2025",
-    rawDate: "2025-06-18",
+    ...getRelativeDate(450),
     type: "Sale",
     title: "Order #640 - Dell XPS 15 9530",
     amount: "+₹1,89,900",
     fee: "-₹3,798",
     net: "₹1,86,102",
     status: "completed",
-    channel: "Credit Card",
+    channel: "Cash on Delivery (COD)",
   },
   {
     id: "TXN-9007",
-    date: "12 Oct, 2024",
-    rawDate: "2024-10-12",
+    ...getRelativeDate(750),
     type: "Sale",
     title: "Order #480 - Sony A7 IV Full-frame Camera",
     amount: "+₹2,09,990",
@@ -232,8 +227,7 @@ const INITIAL_TRANSACTIONS = [
   },
   {
     id: "TXN-9006",
-    date: "15 Apr, 2024",
-    rawDate: "2024-04-15",
+    ...getRelativeDate(900),
     type: "Expense",
     title: "Annual Data Center Hosting & Compliance",
     amount: "-₹45,000",
@@ -265,81 +259,6 @@ const formatDisplayDate = (isoStr) => {
   return `${dd}-${mm}-${yyyy}`;
 };
 
-const FINANCES_DATA_BY_PERIOD = {
-  today: {
-    netRevenue: "₹24,850",
-    paidRevenue: "₹18,250",
-    codRevenue: "₹6,600",
-    refundRatio: "0.45%",
-    fees: "₹497",
-    withdrawalBalance: "₹16,420",
-  },
-  "7days": {
-    netRevenue: "₹1,84,320",
-    paidRevenue: "₹1,32,710",
-    codRevenue: "₹51,610",
-    refundRatio: "0.62%",
-    fees: "₹3,686",
-    withdrawalBalance: "₹48,900",
-  },
-  "14days": {
-    netRevenue: "₹3,92,400",
-    paidRevenue: "₹2,82,500",
-    codRevenue: "₹1,09,900",
-    refundRatio: "0.68%",
-    fees: "₹7,848",
-    withdrawalBalance: "₹62,800",
-  },
-  "1month": {
-    netRevenue: "₹8,45,600",
-    paidRevenue: "₹6,08,800",
-    codRevenue: "₹2,36,800",
-    refundRatio: "0.72%",
-    fees: "₹16,912",
-    withdrawalBalance: "₹84,550",
-  },
-  "3months": {
-    netRevenue: "₹26,14,800",
-    paidRevenue: "₹18,82,600",
-    codRevenue: "₹7,32,200",
-    refundRatio: "0.85%",
-    fees: "₹52,296",
-    withdrawalBalance: "₹1,42,000",
-  },
-  "6months": {
-    netRevenue: "₹54,80,000",
-    paidRevenue: "₹39,45,600",
-    codRevenue: "₹15,34,400",
-    refundRatio: "0.91%",
-    fees: "₹1,09,600",
-    withdrawalBalance: "₹2,18,500",
-  },
-  "1year": {
-    netRevenue: "₹1,12,40,000",
-    paidRevenue: "₹80,92,800",
-    codRevenue: "₹31,47,200",
-    refundRatio: "0.96%",
-    fees: "₹2,24,800",
-    withdrawalBalance: "₹3,45,000",
-  },
-  "2years": {
-    netRevenue: "₹2,34,50,000",
-    paidRevenue: "₹1,68,84,000",
-    codRevenue: "₹65,66,000",
-    refundRatio: "1.04%",
-    fees: "₹4,69,000",
-    withdrawalBalance: "₹5,10,000",
-  },
-  "3years": {
-    netRevenue: "₹3,88,90,000",
-    paidRevenue: "₹2,80,00,800",
-    codRevenue: "₹1,08,89,200",
-    refundRatio: "1.12%",
-    fees: "₹7,77,800",
-    withdrawalBalance: "₹7,25,000",
-  },
-};
-
 const parseNum = (str) => {
   if (!str) return 0;
   const cleaned = String(str).replace(/[^0-9.-]/g, "");
@@ -347,12 +266,20 @@ const parseNum = (str) => {
   return isNaN(num) ? 0 : num;
 };
 
-const formatINR = (num) => "₹" + Math.round(num).toLocaleString("en-IN");
+const formatINR = (num) => "₹" + Math.max(0, Math.round(num)).toLocaleString("en-IN");
 
 
 export default function FinancesPage() {
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+
+  useEffect(() => {
+    apiFetch("/finances")
+      .then((data) => {
+        if (Array.isArray(data)) setTransactions(data);
+      })
+      .catch(() => { });
+  }, []);
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   // Period filter & Custom Range state
@@ -447,72 +374,63 @@ export default function FinancesPage() {
     return true;
   });
 
-  // 2. Derive metrics for the active period (Preset or Custom Range)
+  // 2. Derive metrics dynamically from periodTxns (Preset or Custom Range)
   const currentFinancesData = (() => {
-    if (timeFilter !== "custom" && FINANCES_DATA_BY_PERIOD[timeFilter]) {
-      return FINANCES_DATA_BY_PERIOD[timeFilter];
-    }
-
-    if (timeFilter === "custom" && isCustomRangeValid) {
-      // Calculate from days count and matching period transactions
-      const startMs = new Date(customStartDate).getTime();
-      const endMs = new Date(customEndDate).getTime();
-      const daysCount = Math.max(1, Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1);
-
-      // Baseline daily averages scaled by date range length + real transactions
-      const baseDailyNet = 26500;
-      const baseDailyPaid = 19200;
-      const baseDailyCod = 7300;
-      const baseDailyFee = 530;
-
-      // Sum values from periodTxns
-      let txnNetSum = 0;
-      let txnPaidSum = 0;
-      let txnCodSum = 0;
-      let txnFeeSum = 0;
-      let txnRefundSum = 0;
-      let txnSaleSum = 0;
-
-      periodTxns.forEach(t => {
-        const netVal = parseNum(t.net);
-        const feeVal = parseNum(t.fee);
-        const grossVal = parseNum(t.amount);
-        if (t.type === "Sale") {
-          txnSaleSum += grossVal;
-          if (t.channel && t.channel.toLowerCase().includes("cod")) {
-            txnCodSum += grossVal;
-          } else {
-            txnPaidSum += grossVal;
-          }
-          txnNetSum += netVal;
-          txnFeeSum += feeVal;
-        } else if (t.type === "Refund") {
-          txnRefundSum += Math.abs(grossVal);
-          txnNetSum -= Math.abs(grossVal);
-        } else if (t.type === "Expense") {
-          txnNetSum -= Math.abs(grossVal);
-          txnFeeSum += feeVal;
-        }
-      });
-
-      const calcNet = (daysCount * baseDailyNet) + txnNetSum;
-      const calcPaid = (daysCount * baseDailyPaid) + txnPaidSum;
-      const calcCod = (daysCount * baseDailyCod) + txnCodSum;
-      const calcFee = (daysCount * baseDailyFee) + txnFeeSum;
-      const refundRatioPercent = Math.min(2.5, Math.max(0.35, ((daysCount * 180 + txnRefundSum) / (calcNet || 1)) * 100)).toFixed(2) + "%";
-      const calcWithdrawal = Math.round(calcNet * 0.12);
-
+    // If no transactions exist for the selected period, display 0
+    if (!periodTxns || periodTxns.length === 0) {
       return {
-        netRevenue: formatINR(calcNet),
-        paidRevenue: formatINR(calcPaid),
-        codRevenue: formatINR(calcCod),
-        refundRatio: refundRatioPercent,
-        fees: formatINR(calcFee),
-        withdrawalBalance: formatINR(calcWithdrawal),
+        netRevenue: "₹0",
+        paidRevenue: "₹0",
+        codRevenue: "₹0",
+        refundRatio: "0.00%",
+        fees: "₹0",
+        withdrawalBalance: "₹0",
       };
     }
 
-    return FINANCES_DATA_BY_PERIOD["1month"];
+    let txnNetSum = 0;
+    let txnPaidSum = 0;
+    let txnCodSum = 0;
+    let txnFeeSum = 0;
+    let txnRefundSum = 0;
+
+    periodTxns.forEach((t) => {
+      const netVal = parseNum(t.net);
+      const feeVal = Math.abs(parseNum(t.fee));
+      const grossVal = parseNum(t.amount);
+
+      if (t.type === "Sale") {
+        if (t.channel && t.channel.toLowerCase().includes("cod")) {
+          txnCodSum += grossVal;
+        } else {
+          txnPaidSum += grossVal;
+        }
+        txnNetSum += netVal;
+        txnFeeSum += feeVal;
+      } else if (t.type === "Refund") {
+        txnRefundSum += Math.abs(grossVal);
+        txnNetSum -= Math.abs(grossVal);
+      } else if (t.type === "Expense") {
+        txnNetSum -= Math.abs(grossVal);
+        txnFeeSum += feeVal;
+      }
+    });
+
+    const totalGrossSales = txnPaidSum + txnCodSum;
+    const refundRatioPercent =
+      totalGrossSales > 0
+        ? ((txnRefundSum / totalGrossSales) * 100).toFixed(2) + "%"
+        : "0.00%";
+    const calcWithdrawal = Math.max(0, Math.round(txnNetSum * 0.12));
+
+    return {
+      netRevenue: formatINR(txnNetSum),
+      paidRevenue: formatINR(txnPaidSum),
+      codRevenue: formatINR(txnCodSum),
+      refundRatio: refundRatioPercent,
+      fees: formatINR(txnFeeSum),
+      withdrawalBalance: formatINR(calcWithdrawal),
+    };
   })();
 
   // 3. Transactions filtered by Period + Type + Search Query
@@ -928,10 +846,10 @@ export default function FinancesPage() {
                             t.type === "Sale"
                               ? "#34d399"
                               : t.type === "Payout"
-                              ? "#38bdf8"
-                              : t.type === "Refund"
-                              ? "#fbbf24"
-                              : "#f87171",
+                                ? "#38bdf8"
+                                : t.type === "Refund"
+                                  ? "#fbbf24"
+                                  : "#f87171",
                           textTransform: "uppercase",
                           fontWeight: 600,
                           letterSpacing: "0.5px",

@@ -293,7 +293,6 @@ export default function LoginPage() {
                     if (error) setError("");
                   }}
                   required
-                  autoFocus
                   style={{
                     width: "100%",
                     height: "48px",
@@ -375,7 +374,7 @@ export default function LoginPage() {
               </label>
 
               {/* 4 Separate 3D Glowing OTP Boxes */}
-              <div style={{ display: "flex", justifyContent: "center", gap: "14px", perspective: "800px" }}>
+              <div style={{ display: "flex", justifyContent: "center", gap: "clamp(8px, 3vw, 14px)", perspective: "800px" }}>
                 {[0, 1, 2, 3].map((idx) => {
                   const isFilled = Boolean(otp[idx]);
                   return (
@@ -388,11 +387,10 @@ export default function LoginPage() {
                       value={otp[idx]}
                       onChange={(e) => handleOtpChange(idx, e.target.value)}
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                      autoFocus={idx === 0}
                       className={isFilled ? "animate-otp-pop" : ""}
                       style={{
-                        width: "58px",
-                        height: "64px",
+                        width: "clamp(48px, 14vw, 58px)",
+                        height: "clamp(54px, 16vw, 64px)",
                         borderRadius: "14px",
                         background: isFilled
                           ? "linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(6, 182, 212, 0.25) 100%)"
@@ -529,7 +527,6 @@ export default function LoginPage() {
                     if (error) setError("");
                   }}
                   required
-                  autoFocus
                   style={{
                     width: "100%",
                     height: "46px",
@@ -621,11 +618,17 @@ export default function LoginPage() {
       {/* Pop-up Modal shown whenever user clicks anywhere outside on login page */}
       {showWarningModal && (
         <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              handleStayOnPage();
+            }
+          }}
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.88)",
-            backdropFilter: "blur(12px)",
+            background: "rgba(10, 14, 26, 0.65)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             display: "grid",
             placeItems: "center",
             zIndex: 99999,

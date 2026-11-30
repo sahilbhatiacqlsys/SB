@@ -1,9 +1,38 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
 
 export const INITIAL_QUERIES = [
   {
-    id: "QRY-1042",
+    id: "#QRY-108",
+    customerName: "Sahil Bhatia",
+    customerEmail: "sahil@example.com",
+    customerPhone: "+91 98765 43210",
+    subject: "Fast delivery ETA query for Airpods Pro Max order #ORD-9821",
+    message: "Hi support team, I placed order #ORD-9821 yesterday for Airpods Pro Max. Could you please confirm if express dispatch has been initiated and when I can expect delivery in Noida?",
+    date: "Yesterday, 10:30 AM",
+    status: "resolved",
+    priority: "medium",
+    category: "Shipping & Tracking",
+    orderId: "ORD-9821",
+    reply: "Hello Sahil! Your order has been packed and handed over to BlueDart Express with tracking number BD99281903IN. Expected delivery is tomorrow before 5:00 PM.",
+  },
+  {
+    id: "#QRY-105",
+    customerName: "Sahil Bhatia",
+    customerEmail: "sahil@example.com",
+    customerPhone: "+91 98765 43210",
+    subject: "Size replacement query regarding Nike Cyber Carbon Runner shoes",
+    message: "I received UK 9 for Nike Cyber Carbon Runner, but I would like to exchange it for UK 10 for better running comfort. Is replacement pickup available at my address?",
+    date: "24 Nov, 03:15 PM",
+    status: "resolved",
+    priority: "high",
+    category: "Return / Exchange",
+    orderId: "ORD-9740",
+    reply: "Certainly! We have initiated reverse pickup for UK 9. Once collected, UK 10 will be dispatched automatically at no extra charge. Replacement ticket marked as resolved.",
+  },
+  {
+    id: "#QRY-1042",
     customerName: "Rohan Khanna",
     customerEmail: "rohan.khanna@gmail.com",
     customerPhone: "+91 98450 12345",
@@ -17,7 +46,7 @@ export const INITIAL_QUERIES = [
     reply: "",
   },
   {
-    id: "QRY-1041",
+    id: "#QRY-1041",
     customerName: "Sneha Patel",
     customerEmail: "sneha.patel@acme.org",
     customerPhone: "+91 98112 99887",
@@ -31,7 +60,7 @@ export const INITIAL_QUERIES = [
     reply: "Shared with B2B sales team. Proposal draft sent.",
   },
   {
-    id: "QRY-1040",
+    id: "#QRY-1040",
     customerName: "Aditya Roy",
     customerEmail: "aditya.roy@yahoo.in",
     customerPhone: "+91 97230 44556",
@@ -45,7 +74,7 @@ export const INITIAL_QUERIES = [
     reply: "Payment verified and order confirmed successfully. Tracking details emailed.",
   },
   {
-    id: "QRY-1039",
+    id: "#QRY-1039",
     customerName: "Ananya Deshmukh",
     customerEmail: "ananya.d@icloud.com",
     customerPhone: "+91 94001 23456",
@@ -59,7 +88,7 @@ export const INITIAL_QUERIES = [
     reply: "Clarified minimum cart requirement of ₹1,999. Customer successfully placed order.",
   },
   {
-    id: "QRY-1038",
+    id: "#QRY-1038",
     customerName: "Karan Johar",
     customerEmail: "karan.johar@outlook.com",
     customerPhone: "+91 99887 77665",
@@ -74,9 +103,22 @@ export const INITIAL_QUERIES = [
   },
 ];
 
+const formatQueryDisplayId = (id) => {
+  if (!id) return "";
+  return id.startsWith("#") ? id : "#" + id;
+};
+
 export default function QueriesPage() {
   const navigate = useNavigate();
   const [queries, setQueries] = useState(INITIAL_QUERIES);
+
+  useEffect(() => {
+    apiFetch("/queries")
+      .then((data) => {
+        if (Array.isArray(data)) setQueries(data);
+      })
+      .catch(() => { });
+  }, []);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // 'all' | 'new' | 'in_progress' | 'resolved'
   const [selectedQuery, setSelectedQuery] = useState(null);
@@ -115,7 +157,7 @@ export default function QueriesPage() {
     setModalError("");
   };
 
-  const handleSaveReply = (e) => {
+  const handleSaveReply = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if (!selectedQuery) return;
 
@@ -131,17 +173,22 @@ export default function QueriesPage() {
       return;
     }
 
-    const updated = queries.map(q => {
-      if (q.id === selectedQuery.id) {
-        return {
-          ...q,
-          status: modalStatus,
-          reply: replyText.trim(),
-        };
-      }
-      return q;
-    });
-    setQueries(updated);
+    try {
+      const updatedQuery = await apiFetch(`/queries/${encodeURIComponent(selectedQuery.id)}/reply`, {
+        method: "POST",
+        body: JSON.stringify({ sender: "admin", text: replyText.trim(), status: modalStatus }),
+      });
+      setQueries(queries.map(q => (q.id === selectedQuery.id ? updatedQuery : q)));
+    } catch {
+      const updated = queries.map(q => {
+        if (q.id === selectedQuery.id) {
+          return { ...q, status: modalStatus, reply: replyText.trim() };
+        }
+        return q;
+      });
+      setQueries(updated);
+    }
+
     const resolvedLabel = modalStatus === "resolved" ? "marked as Resolved" : "marked as In Progress";
     setSuccessToast(`Query ${selectedQuery.id} ${resolvedLabel} successfully!`);
     setSelectedQuery(null);
@@ -155,8 +202,11 @@ export default function QueriesPage() {
     setQueryToDelete(query);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (queryToDelete) {
+      try {
+        await apiFetch(`/queries/${encodeURIComponent(queryToDelete.id)}`, { method: "DELETE" });
+      } catch { }
       setQueries(queries.filter(q => q.id !== queryToDelete.id));
       if (selectedQuery && selectedQuery.id === queryToDelete.id) {
         setSelectedQuery(null);
@@ -207,7 +257,7 @@ export default function QueriesPage() {
       )}
 
       {/* 4 Metric Stat Cards */}
-      <div className="stats-row" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+      <div className="stats-row stats-row-4">
         <div className="stat-card" style={{ borderLeft: "3px solid var(--purple)" }}>
           <div className="stat-header">
             <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -360,6 +410,7 @@ export default function QueriesPage() {
         <table className="data-table">
           <thead>
             <tr>
+              <th style={{ textAlign: "center" }}>Ticket ID</th>
               <th style={{ textAlign: "center" }}>Customer</th>
               <th style={{ textAlign: "center" }}>Subject & Query</th>
               <th style={{ textAlign: "center" }}>Date & Time</th>
@@ -370,7 +421,7 @@ export default function QueriesPage() {
           <tbody>
             {filteredQueries.length === 0 ? (
               <tr>
-                <td colSpan="5" style={{ textAlign: "center", padding: "3rem", color: "var(--text-muted)" }}>
+                <td colSpan="6" style={{ textAlign: "center", padding: "3rem", color: "var(--text-muted)" }}>
                   <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📩</div>
                   No user queries found matching your filter criteria.
                 </td>
@@ -378,6 +429,23 @@ export default function QueriesPage() {
             ) : (
               filteredQueries.map(q => (
                 <tr key={q.id}>
+                  <td style={{ textAlign: "center", verticalAlign: "middle" }}>
+                    <span
+                      style={{
+                        fontSize: "0.82rem",
+                        fontWeight: 700,
+                        color: "var(--purple-light)",
+                        background: "rgba(139, 92, 246, 0.14)",
+                        border: "1px solid rgba(139, 92, 246, 0.35)",
+                        padding: "3px 8px",
+                        borderRadius: "6px",
+                        display: "inline-block",
+                        letterSpacing: "0.5px"
+                      }}
+                    >
+                      {formatQueryDisplayId(q.id)}
+                    </span>
+                  </td>
                   <td style={{ textAlign: "center" }}>
                     <div style={{ fontWeight: 600, color: "#fff" }}>{q.customerName}</div>
                     <div style={{ fontSize: "0.78rem", color: "var(--purple-light)" }}>{q.customerEmail}</div>
@@ -464,7 +532,7 @@ export default function QueriesPage() {
           <div className="page-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: "620px" }}>
             <div className="page-modal-header">
               <div className="page-modal-title">
-                <span>💬</span> Ticket #{selectedQuery.id}: {selectedQuery.subject}
+                <span>💬</span> Ticket {formatQueryDisplayId(selectedQuery.id)}: {selectedQuery.subject}
               </div>
               <button
                 type="button"
@@ -619,8 +687,9 @@ export default function QueriesPage() {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(0, 0, 0, 0.75)",
+            backgroundColor: "rgba(10, 14, 26, 0.65)",
             backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

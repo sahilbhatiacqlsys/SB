@@ -17,6 +17,8 @@ export default function Navbar() {
   const [mobileExpandedCat, setMobileExpandedCat] = useState(null);
 
   const navRef = useRef(null);
+  const mobileMenuRef = useRef(null);
+  const mobileToggleRef = useRef(null);
   const totalCartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   // Check if user is currently on the products/shop page (or has searched)
@@ -31,12 +33,17 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Automatically close mobile menu when route or query changes
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
+
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const userDropdownRef = useRef(null);
   const dropdownLeaveTimeoutRef = useRef(null);
   const categoryLeaveTimeoutRef = useRef(null);
 
-  // Close dropdowns when clicking outside
+  // Close dropdowns and mobile menu when clicking outside or anywhere outside the menu
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (navRef.current && !navRef.current.contains(e.target)) {
@@ -45,10 +52,23 @@ export default function Navbar() {
       if (userDropdownRef.current && !userDropdownRef.current.contains(e.target)) {
         setUserDropdownOpen(false);
       }
+      if (
+        mobileMenuOpen &&
+        mobileMenuRef.current &&
+        !mobileMenuRef.current.contains(e.target) &&
+        mobileToggleRef.current &&
+        !mobileToggleRef.current.contains(e.target)
+      ) {
+        setMobileMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    document.addEventListener("touchstart", handleClickOutside, { passive: true });
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [mobileMenuOpen]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -73,28 +93,31 @@ export default function Navbar() {
     <>
       {/* Top Notification Bar for Store Promotions */}
       <div
+        className="promo-top-bar"
         style={{
           background: "linear-gradient(90deg, #7c3aed 0%, #2563eb 50%, #06b6d4 100%)",
           color: "#fff",
-          fontSize: "0.82rem",
+          fontSize: "0.78rem",
           fontWeight: 600,
           textAlign: "center",
-          padding: "0.45rem 1rem",
+          padding: "0.28rem 0.75rem",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: "8px",
+          flexWrap: "wrap",
+          gap: "4px 8px",
           position: "relative",
           zIndex: 60,
-          letterSpacing: "0.3px",
+          letterSpacing: "0.2px",
+          lineHeight: 1.3
         }}
       >
-        <Sparkles size={14} className="animate-spin-slow" />
-        <span>Festive Sale is Live! Use coupon code <strong>CYBER25</strong> for 25% OFF.</span>
+        <Sparkles size={13} className="animate-spin-slow" />
+        <span>Festive Sale! Use code <strong>CYBER25</strong> for 25% OFF.</span>
         <Link
           to="/shop"
           style={{
-            marginLeft: "8px",
+            marginLeft: "4px",
             textDecoration: "underline",
             fontWeight: 800,
             color: "#ffedd5"
@@ -120,19 +143,21 @@ export default function Navbar() {
       >
         <div
           ref={navRef}
+          className="nav-inner"
           style={{
             maxWidth: "1280px",
             margin: "0 auto",
-            padding: "0 1.5rem",
+            padding: "0 1.25rem",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: "1.25rem"
+            gap: "0.85rem"
           }}
         >
           {/* Brand Logo */}
           <Link
             to="/"
+            className="nav-brand-link"
             style={{
               display: "flex",
               alignItems: "center",
@@ -142,6 +167,7 @@ export default function Navbar() {
             }}
           >
             <div
+              className="nav-brand-icon"
               style={{
                 width: "42px",
                 height: "42px",
@@ -160,6 +186,7 @@ export default function Navbar() {
             </div>
             <div>
               <span
+                className="nav-brand-title"
                 style={{
                   fontFamily: "var(--font-display)",
                   fontWeight: 900,
@@ -171,6 +198,7 @@ export default function Navbar() {
                 SB <span style={{ color: "#a78bfa" }}>STORE</span>
               </span>
               <span
+                className="nav-brand-tagline"
                 style={{
                   display: "block",
                   fontSize: "0.68rem",
@@ -363,9 +391,9 @@ export default function Navbar() {
               style={{
                 position: "relative",
                 width: "100%",
-                minWidth: "260px",
-                maxWidth: "400px",
-                flex: "1 1 260px"
+                minWidth: "150px",
+                maxWidth: "360px",
+                flex: "1 1 180px"
               }}
               className="desktop-search"
             >
@@ -440,10 +468,11 @@ export default function Navbar() {
           )}
 
           {/* Right Action Icons: Wishlist, Cart, Profile/Login */}
-          <div style={{ display: "flex", alignItems: "center", gap: "0.85rem", flexShrink: 0 }}>
+          <div className="nav-actions" style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexShrink: 0 }}>
             {/* Wishlist */}
             <Link
               to="/wishlist"
+              className="nav-icon-btn"
               style={{
                 position: "relative",
                 width: "38px",
@@ -485,6 +514,7 @@ export default function Navbar() {
             {/* Cart with Live Count Badge */}
             <Link
               to="/cart"
+              className="nav-icon-btn"
               style={{
                 position: "relative",
                 width: "38px",
@@ -532,6 +562,7 @@ export default function Navbar() {
                 <button
                   type="button"
                   onClick={() => setUserDropdownOpen((prev) => !prev)}
+                  className="nav-profile-trigger"
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -710,6 +741,7 @@ export default function Navbar() {
             ) : (
               <Link
                 to="/login"
+                className="nav-login-btn"
                 onClick={(e) => {
                   if (isLoginPage) {
                     e.preventDefault();
@@ -741,6 +773,7 @@ export default function Navbar() {
 
             {/* Mobile Menu Toggle */}
             <button
+              ref={mobileToggleRef}
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="mobile-toggle-btn"
@@ -752,6 +785,7 @@ export default function Navbar() {
                 border: "none",
                 cursor: "pointer"
               }}
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
             >
               {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
@@ -761,13 +795,18 @@ export default function Navbar() {
         {/* Mobile Dropdown Menu with Expandable Subcategories */}
         {mobileMenuOpen && (
           <div
+            ref={mobileMenuRef}
             style={{
               background: "rgba(15, 20, 36, 0.98)",
               borderTop: "1px solid var(--border)",
-              padding: "1.25rem 1.5rem",
+              padding: "1.25rem 1.25rem",
               display: "flex",
               flexDirection: "column",
-              gap: "1rem"
+              gap: "1rem",
+              maxHeight: "calc(100vh - 80px)",
+              overflowY: "auto",
+              position: "relative",
+              zIndex: 100
             }}
           >
             {!isShopOrSearchPage && (
@@ -877,14 +916,15 @@ export default function Navbar() {
 
             <div style={{ height: "1px", background: "rgba(255,255,255,0.08)", margin: "0.25rem 0" }} />
 
-            <NavLink to="/orders" onClick={() => setMobileMenuOpen(false)} style={{ color: "#fff", padding: "0.25rem 0", fontWeight: 600, display: "flex", alignItems: "center", gap: "8px", textDecoration: "none" }}>
-              <Package size={18} /> Track Order
-            </NavLink>
-
             {user ? (
-              <NavLink to="/profile" onClick={() => setMobileMenuOpen(false)} style={{ color: "#fff", padding: "0.25rem 0", fontWeight: 600, display: "flex", alignItems: "center", gap: "8px", textDecoration: "none" }}>
-                <User size={18} /> Account Profile ({user.phone || user.name})
-              </NavLink>
+              <>
+                <NavLink to="/orders" onClick={() => setMobileMenuOpen(false)} style={{ color: "#fff", padding: "0.25rem 0", fontWeight: 600, display: "flex", alignItems: "center", gap: "8px", textDecoration: "none" }}>
+                  <Package size={18} /> Track Order
+                </NavLink>
+                <NavLink to="/profile" onClick={() => setMobileMenuOpen(false)} style={{ color: "#fff", padding: "0.25rem 0", fontWeight: 600, display: "flex", alignItems: "center", gap: "8px", textDecoration: "none" }}>
+                  <User size={18} /> Account Setting
+                </NavLink>
+              </>
             ) : (
               <NavLink
                 to="/login"
@@ -914,8 +954,26 @@ export default function Navbar() {
         )}
       </header>
 
+      {/* Backdrop overlay for mobile menu */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: "rgba(0, 0, 0, 0.55)",
+            backdropFilter: "blur(3px)",
+            WebkitBackdropFilter: "blur(3px)",
+            zIndex: 40
+          }}
+        />
+      )}
+
       <style>{`
-        @media (max-width: 960px) {
+        @media (max-width: 1120px) {
           .desktop-nav, .desktop-search {
             display: none !important;
           }
@@ -924,6 +982,54 @@ export default function Navbar() {
           }
           .profile-name {
             display: none !important;
+          }
+        }
+        @media (max-width: 480px) {
+          .promo-top-bar {
+            font-size: 0.72rem !important;
+            padding: 0.22rem 0.5rem !important;
+            line-height: 1.25 !important;
+            gap: 3px 6px !important;
+          }
+          .nav-inner {
+            padding: 0 0.75rem !important;
+            gap: 0.4rem !important;
+          }
+          .nav-brand-link {
+            gap: 7px !important;
+          }
+          .nav-brand-icon {
+            width: 34px !important;
+            height: 34px !important;
+            font-size: 1rem !important;
+            border-radius: 9px !important;
+          }
+          .nav-brand-title {
+            font-size: 1.08rem !important;
+          }
+          .nav-brand-tagline {
+            font-size: 0.56rem !important;
+            letter-spacing: 0.6px !important;
+          }
+          .nav-actions {
+            gap: 0.4rem !important;
+          }
+          .nav-icon-btn {
+            width: 34px !important;
+            height: 34px !important;
+            border-radius: 9px !important;
+          }
+          .nav-profile-trigger {
+            padding: 0.3rem 0.45rem !important;
+            gap: 4px !important;
+          }
+          .nav-login-btn {
+            padding: 0.38rem 0.6rem !important;
+            font-size: 0.78rem !important;
+            gap: 4px !important;
+          }
+          .mobile-toggle-btn {
+            padding: 4px !important;
           }
         }
       `}</style>

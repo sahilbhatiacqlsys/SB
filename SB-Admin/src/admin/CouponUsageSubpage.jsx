@@ -42,18 +42,11 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate("/discounts")}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← Back to Discounts
           </button>
@@ -85,7 +78,7 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
       </div>
 
       {/* 3 Metric Stat Containers */}
-      <div className="stats-row" style={{ gridTemplateColumns: "repeat(3, 1fr)", marginBottom: "1.5rem" }}>
+      <div className="stats-row stats-row-3" style={{ marginBottom: "1.5rem" }}>
         <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
           <div className="stat-header">
             <span className="stat-label">TOTAL REDEMPTIONS</span>

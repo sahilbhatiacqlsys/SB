@@ -10,10 +10,10 @@ export default function WishlistPage() {
   const wishlistedProducts = products.filter((p) => wishlist.includes(p.id));
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+    <div className="animate-fade-in page-wrap">
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
-        <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem", display: "flex", alignItems: "center", gap: "10px" }}>
+        <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
           <span>Saved Favorites</span>
           <Heart size={26} fill="#f43f5e" color="#f43f5e" />
         </h1>
@@ -35,7 +35,7 @@ export default function WishlistPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))",
             gap: "1.75rem"
           }}
         >

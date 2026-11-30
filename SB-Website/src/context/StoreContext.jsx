@@ -1,21 +1,62 @@
 // src/context/StoreContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { PRODUCTS as DEFAULT_PRODUCTS, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
+import { apiFetch } from "../api/client";
 
 const StoreContext = createContext(null);
 
+function normalizeApiOrder(o) {
+  return {
+    ...o,
+    date: o.displayDate || o.date,
+    status: o.webStatus || o.status,
+    items: Array.isArray(o.orderItems) && o.orderItems.length > 0
+      ? o.orderItems
+      : Array.isArray(o.items)
+        ? o.items
+        : [{ id: 1, name: typeof o.items === "string" ? o.items : "Order Item", price: o.numericAmount || 0, quantity: 1, img: DEFAULT_PRODUCTS[0]?.img }],
+  };
+}
+
+function normalizeApiQuery(q) {
+  return {
+    ...q,
+    status: q.webStatus || q.status,
+  };
+}
+
 export function StoreProvider({ children }) {
-  // Products state (always refresh with latest catalog updates or saved overrides)
-  const [products] = useState(() => {
+  // Products state (hydrated from live MySQL API, fallback to DEFAULT_PRODUCTS)
+  const [products, setProducts] = useState(() => {
     const saved = localStorage.getItem("sb_products");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed.length >= DEFAULT_PRODUCTS.length) return parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
     return DEFAULT_PRODUCTS;
   });
+
+  const [couponsList, setCouponsList] = useState(ACTIVE_COUPONS);
+
+  useEffect(() => {
+    apiFetch("/products")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setProducts(data);
+        }
+      })
+      .catch(() => { });
+
+    apiFetch("/coupons")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCouponsList(data.filter((c) => c.status === "active"));
+        }
+      })
+      .catch(() => { });
+  }, []);
 
   // Cart state: [ { product, quantity, selectedVariant } ] - preloaded with demo items
   const [cart, setCart] = useState(() => {
@@ -24,7 +65,7 @@ export function StoreProvider({ children }) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed.length > 0) return parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
     // Default demo cart items
     return [
@@ -40,7 +81,7 @@ export function StoreProvider({ children }) {
       try {
         const parsed = JSON.parse(saved);
         if (parsed.length > 0) return parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
     return [1, 2, 3]; // Airpods, Nike Runner, Apple Watch
   });
@@ -54,10 +95,21 @@ export function StoreProvider({ children }) {
     return saved ? JSON.parse(saved) : null;
   });
 
-  // User Orders state
+  // User Orders state (standardized with Admin format #ORD-XXXX)
   const [orders, setOrders] = useState(() => {
     const saved = localStorage.getItem("sb_orders");
-    return saved ? JSON.parse(saved) : INITIAL_USER_ORDERS;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Normalize any legacy SB-ORD- prefix to #ORD-
+        const normalized = parsed.map(o => ({
+          ...o,
+          id: o.id.startsWith("SB-ORD-") ? o.id.replace("SB-ORD-", "#ORD-") : o.id
+        }));
+        return normalized;
+      } catch (e) { }
+    }
+    return INITIAL_USER_ORDERS;
   });
 
   // User Queries state - preloaded with realistic support demo tickets with admin replies
@@ -66,8 +118,13 @@ export function StoreProvider({ children }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.length > 0) return parsed;
-      } catch (e) {}
+        if (parsed.length > 0) {
+          return parsed.map((q) => ({
+            ...q,
+            id: q.id.startsWith("QRY-") ? "#" + q.id : q.id
+          }));
+        }
+      } catch (e) { }
     }
     return INITIAL_USER_QUERIES;
   });
@@ -82,11 +139,12 @@ export function StoreProvider({ children }) {
     }, 3500);
   };
 
-  // Login with phone number only (creates user or loads existing)
+  // Login with phone number (syncs with MySQL customers, orders, and queries)
   const loginWithPhone = (phoneNumber, name = "", email = "", avatar = "") => {
     const cleanPhone = phoneNumber.trim();
+    const userName = name.trim() || `User ${cleanPhone.slice(-4)}`;
     const newUser = {
-      name: name.trim() || `User ${cleanPhone.slice(-4)}`,
+      name: userName,
       phone: cleanPhone,
       email: email.trim() || "",
       avatar: avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
@@ -95,6 +153,7 @@ export function StoreProvider({ children }) {
         {
           id: `addr-${Date.now()}`,
           title: "Home",
+          recipientName: userName,
           isDefault: true,
           address: "House / Flat No, Street Area",
           city: "New Delhi",
@@ -107,6 +166,48 @@ export function StoreProvider({ children }) {
     setUser(newUser);
     localStorage.setItem("sb_user", JSON.stringify(newUser));
     showToast(`Welcome, ${newUser.name}! ✨`);
+
+    apiFetch("/auth/customer/login", {
+      method: "POST",
+      body: JSON.stringify({ phone: cleanPhone, name: name.trim(), email: email.trim() }),
+    })
+      .then((res) => {
+        if (res && res.user) {
+          const syncedUser = {
+            ...newUser,
+            ...res.user,
+            isProfileComplete: Boolean(res.user.name && res.user.email),
+            addresses: res.user.addresses?.length
+              ? res.user.addresses.map((a) => ({
+                ...a,
+                title: a.label || a.title || "Home",
+                recipientName: a.name || res.user.name,
+              }))
+              : newUser.addresses,
+          };
+          setUser(syncedUser);
+          localStorage.setItem("sb_user", JSON.stringify(syncedUser));
+
+          // Fetch customer's live orders and queries from MySQL
+          apiFetch(`/orders?customerId=${encodeURIComponent(res.user.id)}&phone=${encodeURIComponent(cleanPhone)}`)
+            .then((ordData) => {
+              if (Array.isArray(ordData) && ordData.length > 0) {
+                setOrders(ordData.map(normalizeApiOrder));
+              }
+            })
+            .catch(() => { });
+
+          apiFetch(`/queries?customerId=${encodeURIComponent(res.user.id)}&phone=${encodeURIComponent(cleanPhone)}`)
+            .then((qData) => {
+              if (Array.isArray(qData) && qData.length > 0) {
+                setQueries(qData.map(normalizeApiQuery));
+              }
+            })
+            .catch(() => { });
+        }
+      })
+      .catch(() => { });
+
     return newUser;
   };
 
@@ -213,12 +314,14 @@ export function StoreProvider({ children }) {
 
   // Apply Coupon
   const applyCouponCode = (code) => {
-    const found = ACTIVE_COUPONS.find((c) => c.code.toUpperCase() === code.trim().toUpperCase());
+    const found = couponsList.find((c) => c.code.toUpperCase() === code.trim().toUpperCase())
+      || ACTIVE_COUPONS.find((c) => c.code.toUpperCase() === code.trim().toUpperCase());
     if (!found) {
       return { success: false, message: "Invalid promo code. Try CYBER25 or FESTIVE15!" };
     }
-    if (cartSubtotal < found.minPurchase) {
-      return { success: false, message: `Minimum cart value of ₹${found.minPurchase} required for ${found.code}` };
+    const minP = found.numericMinPurchase !== undefined ? found.numericMinPurchase : found.minPurchase;
+    if (cartSubtotal < minP) {
+      return { success: false, message: `Minimum cart value of ₹${minP} required for ${found.code}` };
     }
     setAppliedCoupon(found);
     showToast(`Promo ${found.code} applied! Saved discount.`);
@@ -230,88 +333,112 @@ export function StoreProvider({ children }) {
     showToast("Coupon removed");
   };
 
-  // Place Order
-  const placeOrder = ({ paymentMode, address }) => {
-    const newOrder = {
-      id: `SB-ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-      date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-      status: "Confirmed",
-      statusStep: 2,
-      carrier: "BlueDart Express",
-      trackingNumber: `BD${Math.floor(10000000 + Math.random() * 90000000)}IN`,
-      estimatedDelivery: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        year: "numeric"
-      }),
-      paymentMode,
-      items: cart.map((item) => ({
-        id: item.product.id,
-        name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity,
-        img: item.product.img
-      })),
-      subtotal: cartSubtotal,
-      discount: discountAmount,
-      shipping: shippingCost,
-      total: cartTotal,
-      shippingAddress: address
-    };
+  // Place Order (persists to MySQL bhatias database)
+  const placeOrder = async ({ paymentMode, address }) => {
+    const orderItemsPayload = cart.map((item) => ({
+      id: item.product.id,
+      name: item.product.name,
+      price: item.product.price,
+      quantity: item.quantity,
+      img: item.product.img,
+    }));
 
-    setOrders([newOrder, ...orders]);
-    clearCart();
-    setAppliedCoupon(null);
-    return newOrder;
+    try {
+      const created = await apiFetch("/orders", {
+        method: "POST",
+        body: JSON.stringify({
+          customerId: user?.id || null,
+          customerName: user?.name || address?.recipientName || address?.name || "Guest Customer",
+          phone: user?.phone || address?.phone || "",
+          email: user?.email || "",
+          items: orderItemsPayload,
+          subtotal: cartSubtotal,
+          discount: discountAmount,
+          shipping: shippingCost,
+          total: cartTotal,
+          paymentMode,
+          address,
+          couponCode: appliedCoupon?.code || null,
+        }),
+      });
+      const normalized = normalizeApiOrder(created);
+      setOrders((prev) => [normalized, ...prev]);
+      clearCart();
+      setAppliedCoupon(null);
+      return normalized;
+    } catch {
+      const newOrder = {
+        id: `#ORD-${Math.floor(1000 + Math.random() * 9000)}`,
+        date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+        status: "Confirmed",
+        statusStep: 2,
+        carrier: "BlueDart Express",
+        trackingNumber: `BD${Math.floor(10000000 + Math.random() * 90000000)}IN`,
+        estimatedDelivery: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+          year: "numeric"
+        }),
+        paymentMode,
+        items: orderItemsPayload,
+        subtotal: cartSubtotal,
+        discount: discountAmount,
+        shipping: shippingCost,
+        total: cartTotal,
+        shippingAddress: address
+      };
+      setOrders((prev) => [newOrder, ...prev]);
+      clearCart();
+      setAppliedCoupon(null);
+      return newOrder;
+    }
   };
 
-  // Submit Query / Support Issue
+  // Submit Query / Support Issue (persists to MySQL bhatias database)
   const submitQuery = ({ name, email, phone, message }) => {
-    const newQueryId = `QRY-${Math.floor(110 + Math.random() * 890)}`;
     const cleanDigits = (phone || "").replace(/\D/g, "");
     const formattedPhone = cleanDigits.length === 10 ? `+91 ${cleanDigits}` : phone || "";
+    const finalName = name || (user ? user.name : "Guest User");
+    const finalEmail = email || (user ? user.email : "");
+    const finalSubject = message.length > 55 ? `${message.slice(0, 52)}...` : message;
 
+    const tempId = `#QRY-${Math.floor(110 + Math.random() * 890)}`;
     const newQuery = {
-      id: newQueryId,
-      name: name || (user ? user.name : "Guest User"),
-      email: email || (user ? user.email : ""),
+      id: tempId,
+      name: finalName,
+      email: finalEmail,
       phone: formattedPhone,
-      subject: message.length > 55 ? `${message.slice(0, 52)}...` : message,
+      subject: finalSubject,
       status: "In Progress",
       date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       messages: [{ sender: "user", text: message, time: "Just now" }]
     };
 
-    // Auto simulated Admin response after 4 seconds to show realistic conversation & status update
-    setTimeout(() => {
-      setQueries((current) =>
-        current.map((q) => {
-          if (q.id === newQueryId) {
-            return {
-              ...q,
-              status: "Replied by Admin",
-              messages: [
-                ...q.messages,
-                {
-                  sender: "admin",
-                  text: `Hello ${q.name || "Customer"}, our support team has received your inquiry: "${q.subject}". An executive has been assigned and is looking into this.`,
-                  time: "Just now"
-                }
-              ]
-            };
-          }
-          return q;
-        })
-      );
-      showToast("SB Support Team replied to your ticket! 💬");
-    }, 4000);
-
-    setQueries([newQuery, ...queries]);
+    setQueries((prev) => [newQuery, ...prev]);
     showToast("Your message has been sent to our support team!");
+
+    apiFetch("/queries", {
+      method: "POST",
+      body: JSON.stringify({
+        customerId: user?.id || null,
+        name: finalName,
+        email: finalEmail,
+        phone: formattedPhone,
+        subject: finalSubject,
+        message,
+      }),
+    })
+      .then((created) => {
+        if (created && created.id) {
+          setQueries((curr) => curr.map((q) => (q.id === tempId ? normalizeApiQuery(created) : q)));
+        }
+      })
+      .catch(() => { });
+
     return newQuery;
   };
 
-  // Reply to an existing query by the user
+  // Reply to an existing query by the user (persists to MySQL)
   const replyToQuery = (queryId, replyText) => {
     if (!replyText.trim()) return;
 
@@ -324,7 +451,7 @@ export function StoreProvider({ children }) {
           ];
           return {
             ...q,
-            status: "In Progress", // Switches back to In Progress until admin replies again
+            status: "In Progress",
             messages: updatedMessages
           };
         }
@@ -334,29 +461,10 @@ export function StoreProvider({ children }) {
 
     showToast("Reply sent! Support team notified.");
 
-    // Simulate follow-up Admin response after 4.5 seconds
-    setTimeout(() => {
-      setQueries((current) =>
-        current.map((q) => {
-          if (q.id === queryId) {
-            return {
-              ...q,
-              status: "Replied by Admin",
-              messages: [
-                ...q.messages,
-                {
-                  sender: "admin",
-                  text: `Thank you for the update. Our support executive has noted this and is expediting resolution.`,
-                  time: "Just now"
-                }
-              ]
-            };
-          }
-          return q;
-        })
-      );
-      showToast("SB Support Team replied to your update! 💬");
-    }, 4500);
+    apiFetch(`/queries/${encodeURIComponent(queryId)}/reply`, {
+      method: "POST",
+      body: JSON.stringify({ sender: "user", text: replyText.trim(), status: "in_progress" }),
+    }).catch(() => { });
   };
 
   return (

@@ -64,12 +64,19 @@ function ToastContainer() {
   );
 }
 
-// ScrollToTop on route change
+// ScrollToTop on route change (instant scroll to prevent animated scrolling from footer/bottom)
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   React.useEffect(() => {
+    // Temporarily disable smooth scrolling so navigation starts at top instantly without visible scrolling animation
+    const originalScrollBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = "auto";
     window.scrollTo(0, 0);
-  }, [pathname]);
+    const timeout = setTimeout(() => {
+      document.documentElement.style.scrollBehavior = originalScrollBehavior;
+    }, 50);
+    return () => clearTimeout(timeout);
+  }, [pathname, search]);
   return null;
 }
 

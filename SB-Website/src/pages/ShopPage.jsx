@@ -98,7 +98,7 @@ export default function ShopPage() {
   const currentCategoryObj = CATEGORIES.find((c) => c.id === activeCategory);
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 4rem" }}>
+    <div className="animate-fade-in page-wrap" style={{ paddingBottom: "4rem" }}>
       {/* Page Title & Breadcrumb */}
       <div style={{ marginBottom: "2rem" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "var(--text-muted)", marginBottom: "0.4rem" }}>
@@ -342,7 +342,7 @@ export default function ShopPage() {
           }}
         >
           {/* Left: Bottom Search Box (Compact & Sleek) */}
-          <div style={{ position: "relative", flex: "0 1 290px", maxWidth: "320px", minWidth: "220px" }}>
+          <div className="shop-search-box" style={{ position: "relative", flex: "1 1 240px", maxWidth: "340px", minWidth: "0" }}>
             <input
               type="text"
               placeholder="Search in results..."
@@ -534,7 +534,7 @@ export default function ShopPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))",
             gap: "1.75rem"
           }}
         >

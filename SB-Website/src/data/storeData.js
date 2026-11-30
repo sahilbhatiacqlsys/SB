@@ -480,14 +480,17 @@ export const PRODUCTS = [
 // Active coupons matching Admin Panel Discounts
 export const ACTIVE_COUPONS = [
   { code: "CYBER25", discount: 0.25, label: "25% OFF on Orders above ₹1,999", minPurchase: 1999 },
-  { code: "FESTIVE15", discount: 0.15, label: "15% OFF Sitewide", minPurchase: 999 },
+  { code: "WELCOME500", discount: 500, isFixed: true, label: "Flat ₹500 OFF on First Order (Min ₹2,500)", minPurchase: 2500 },
+  { code: "AUDIOFLASH", discount: 0.15, label: "15% OFF Electric & Audio Flash Deal (Min ₹4,999)", minPurchase: 4999 },
+  { code: "VIPDIWALI", discount: 0.30, label: "30% OFF Festive VIP Tier Privilege (Min ₹10,000)", minPurchase: 10000 },
+  { code: "FESTIVE15", discount: 0.15, label: "15% OFF Sitewide Festive Discount", minPurchase: 999 },
   { code: "FLAT500", discount: 500, isFixed: true, label: "Flat ₹500 OFF on Orders above ₹2,999", minPurchase: 2999 },
-  { code: "FREESHIP", freeShipping: true, label: "Free Express Shipping", minPurchase: 499 }
+  { code: "FREESHIP", freeShipping: true, label: "Free Express Shipping Nationwide", minPurchase: 499 }
 ];
 
 export const INITIAL_USER_ORDERS = [
   {
-    id: "SB-ORD-9821",
+    id: "#ORD-9821",
     date: "28 Oct 2026",
     status: "Shipped",
     statusStep: 3, // 1: Placed, 2: Confirmed, 3: Shipped, 4: Delivered
@@ -518,7 +521,7 @@ export const INITIAL_USER_ORDERS = [
     }
   },
   {
-    id: "SB-ORD-9740",
+    id: "#ORD-9740",
     date: "14 Oct 2026",
     status: "Delivered",
     statusStep: 4,
@@ -552,17 +555,17 @@ export const INITIAL_USER_ORDERS = [
 
 export const INITIAL_USER_QUERIES = [
   {
-    id: "QRY-108",
+    id: "#QRY-108",
     name: "Sahil Bhatia",
     email: "sahil@example.com",
     phone: "+91 98765 43210",
-    subject: "Fast delivery ETA query for Airpods Pro Max order #SB-ORD-9821",
+    subject: "Fast delivery ETA query for Airpods Pro Max order #ORD-9821",
     status: "Replied by Admin",
     date: "28 Nov 2026",
     messages: [
       {
         sender: "user",
-        text: "Hi support team, I placed order #SB-ORD-9821 yesterday for Airpods Pro Max. Could you please confirm if express dispatch has been initiated and when I can expect delivery in Noida?",
+        text: "Hi support team, I placed order #ORD-9821 yesterday for Airpods Pro Max. Could you please confirm if express dispatch has been initiated and when I can expect delivery in Noida?",
         time: "10:30 AM"
       },
       {
@@ -573,7 +576,7 @@ export const INITIAL_USER_QUERIES = [
     ]
   },
   {
-    id: "QRY-105",
+    id: "#QRY-105",
     name: "Sahil Bhatia",
     email: "sahil@example.com",
     phone: "+91 98765 43210",
@@ -594,7 +597,7 @@ export const INITIAL_USER_QUERIES = [
     ]
   },
   {
-    id: "QRY-102",
+    id: "#QRY-102",
     name: "Sahil Bhatia",
     email: "sahil@example.com",
     phone: "+91 98765 43210",

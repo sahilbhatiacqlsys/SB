@@ -177,18 +177,11 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate("/discounts")}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← Back to Discounts
           </button>

@@ -49,15 +49,16 @@ export default function ProductDetailPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
-          gap: "3.5rem",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
+          gap: "2.5rem",
           alignItems: "flex-start",
-          marginBottom: "4.5rem"
+          marginBottom: "4rem"
         }}
       >
         {/* Left Gallery / Main Visual with Zoom effect */}
         <div style={{ position: "relative" }}>
           <div
+            className="product-detail-img-box"
             style={{
               position: "relative",
               width: "100%",
@@ -156,7 +157,7 @@ export default function ProductDetailPage() {
             <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.6rem" }}>
               Color Finish: <strong style={{ color: "#fff" }}>{selectedColor}</strong>
             </label>
-            <div style={{ display: "flex", gap: "0.75rem" }}>
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
               {colors.map((color) => {
                 const isSelected = selectedColor === color;
                 return (
@@ -261,11 +262,9 @@ export default function ProductDetailPage() {
 
           {/* Delivery & Assurance Checklist */}
           <div
-            className="glass-card"
+            className="glass-card responsive-pair-grid"
             style={{
               padding: "1.25rem",
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
               gap: "1rem"
             }}
           >
@@ -362,7 +361,7 @@ export default function ProductDetailPage() {
       {/* Related Gear Suggestions */}
       <div>
         <h3 style={{ fontSize: "1.6rem", color: "#fff", marginBottom: "1.5rem" }}>You May Also Like</h3>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "1.75rem" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "1.75rem" }}>
           {relatedProducts.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

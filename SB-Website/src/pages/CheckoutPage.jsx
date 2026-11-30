@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { ShieldCheck, CheckCircle2, CreditCard, Banknote, Smartphone, ArrowRight, Lock, Plus, Home, Briefcase, Tag, X, Trash2, AlertTriangle } from "lucide-react";
+import { ShieldCheck, CheckCircle2, CreditCard, Banknote, Smartphone, ArrowRight, Lock, Plus, Home, Briefcase, Tag, X, Trash2, AlertTriangle, Edit3 } from "lucide-react";
 import CuteLoader from "../components/CuteLoader";
 import { firePartyPopper } from "../utils/confetti";
 
@@ -36,6 +36,7 @@ export default function CheckoutPage() {
 
   // In-Page Add Address Modal State
   const [showAddressModal, setShowAddressModal] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null); // null if adding new, or addr.id if editing
   const [addressType, setAddressType] = useState("Home"); // "Home" | "Office" | "Others"
   const [customOtherNote, setCustomOtherNote] = useState("");
   const [newAddr, setNewAddr] = useState({
@@ -46,6 +47,43 @@ export default function CheckoutPage() {
     state: "",
     pincode: ""
   });
+
+  const handleOpenAddAddress = () => {
+    setEditingAddressId(null);
+    setAddressType("Home");
+    setCustomOtherNote("");
+    setNewAddr({
+      recipientName: user?.name || "",
+      phone: user?.phone || "",
+      address: "",
+      city: "",
+      state: "",
+      pincode: ""
+    });
+    setShowAddressModal(true);
+  };
+
+  const handleOpenEditAddress = (addr, e) => {
+    if (e) e.stopPropagation();
+    setEditingAddressId(addr.id);
+    const isStandardType = ["Home", "Office"].includes(addr.addressType || addr.title);
+    if (isStandardType) {
+      setAddressType(addr.addressType || addr.title);
+      setCustomOtherNote("");
+    } else {
+      setAddressType("Others");
+      setCustomOtherNote(addr.customNote || (addr.title?.startsWith("Other (") ? addr.title.slice(7, -1) : ""));
+    }
+    setNewAddr({
+      recipientName: addr.recipientName || user?.name || "",
+      phone: addr.phone || user?.phone || "",
+      address: addr.address || "",
+      city: addr.city || "",
+      state: addr.state || "",
+      pincode: addr.pincode || ""
+    });
+    setShowAddressModal(true);
+  };
 
   // Re-sync user defaults if user object updates
   useEffect(() => {
@@ -159,21 +197,41 @@ export default function CheckoutPage() {
         ? `Other (${customOtherNote.trim()})`
         : addressType;
 
-    const newId = `addr-${Date.now()}`;
-    const newAddressObj = {
-      id: newId,
-      title: titleLabel,
-      isDefault: false,
-      customNote: customOtherNote.trim(),
-      ...newAddr
-    };
-
     const currentAddresses = user.addresses || [defaultAddress];
-    const updatedAddresses = [...currentAddresses, newAddressObj];
+    let updatedAddresses;
+
+    if (editingAddressId) {
+      updatedAddresses = currentAddresses.map((a) => {
+        if (a.id === editingAddressId) {
+          return {
+            ...a,
+            title: titleLabel,
+            addressType,
+            customNote: customOtherNote.trim(),
+            ...newAddr
+          };
+        }
+        return a;
+      });
+      showToast("Delivery address updated! ✨");
+    } else {
+      const newId = `addr-${Date.now()}`;
+      const newAddressObj = {
+        id: newId,
+        title: titleLabel,
+        isDefault: false,
+        addressType,
+        customNote: customOtherNote.trim(),
+        ...newAddr
+      };
+      updatedAddresses = [...currentAddresses, newAddressObj];
+      setSelectedAddressId(newId);
+      showToast("New delivery address added & selected! ✨");
+    }
 
     setUser({ ...user, addresses: updatedAddresses });
-    setSelectedAddressId(newId);
     setShowAddressModal(false);
+    setEditingAddressId(null);
     setAddressType("Home");
     setCustomOtherNote("");
     setNewAddr({
@@ -184,7 +242,6 @@ export default function CheckoutPage() {
       state: "",
       pincode: ""
     });
-    showToast("New delivery address added & selected! ✨");
   };
 
   const addresses = user?.addresses?.length ? user.addresses : [defaultAddress];
@@ -195,9 +252,9 @@ export default function CheckoutPage() {
     setIsProcessing(true);
     isOrderCompletedRef.current = true;
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const modeLabel = paymentMode === "upi" ? "UPI (Instant PhonePe / GPay)" : paymentMode === "card" ? "Credit / Debit Card" : "Cash on Delivery (COD)";
-      const createdOrder = placeOrder({
+      const createdOrder = await placeOrder({
         paymentMode: modeLabel,
         address: selectedAddress
       });
@@ -205,7 +262,7 @@ export default function CheckoutPage() {
       firePartyPopper();
 
       setIsProcessing(false);
-      navigate(`/orders?success=${createdOrder.id}`);
+      navigate(`/orders?success=${encodeURIComponent(createdOrder.id)}`);
     }, 900);
   };
 
@@ -219,7 +276,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div ref={checkoutContainerRef} className="animate-fade-in" style={{ maxWidth: "1140px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+    <div ref={checkoutContainerRef} className="animate-fade-in page-wrap" style={{ maxWidth: "1140px" }}>
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
         <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem" }}>Fast &amp; Secured Checkout</h1>
@@ -231,7 +288,7 @@ export default function CheckoutPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: "2.5rem",
           alignItems: "flex-start"
         }}
@@ -240,14 +297,14 @@ export default function CheckoutPage() {
         <form onSubmit={handleCompleteOrder} style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
           {/* 1. Delivery Address Selection */}
           <div className="glass-panel" style={{ borderRadius: "20px", padding: "1.75rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.25rem" }}>
               <h3 style={{ fontSize: "1.15rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px" }}>
                 <span>📍</span>
                 <span>Select Delivery Address</span>
               </h3>
               <button
                 type="button"
-                onClick={() => setShowAddressModal(true)}
+                onClick={handleOpenAddAddress}
                 style={{
                   background: "rgba(139, 92, 246, 0.15)",
                   border: "1px solid rgba(139, 92, 246, 0.35)",
@@ -272,7 +329,7 @@ export default function CheckoutPage() {
                 }}
               >
                 <Plus size={14} />
-                <span>Add / Manage Address</span>
+                <span>Add New Address</span>
               </button>
             </div>
 
@@ -303,16 +360,37 @@ export default function CheckoutPage() {
                       style={{ marginTop: "4px", accentColor: "var(--accent-purple)" }}
                     />
                     <div style={{ flex: 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "3px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          <strong style={{ color: "#fff", fontSize: "0.95rem" }}>{addr.title}</strong>
-                          {addr.isDefault && <span className="badge badge-purple">Default</span>}
-                        </div>
-                        {addr.recipientName && (
-                          <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#38bdf8" }}>
-                            👤 {addr.recipientName}
+                      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "8px", marginBottom: "4px" }}>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                            <strong style={{ color: "#fff", fontSize: "0.95rem" }}>{addr.title}</strong>
+                            {addr.isDefault && <span className="badge badge-purple">Default</span>}
+                          </div>
+                          <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#38bdf8" }}>
+                            👤 {addr.recipientName || user?.name || "Recipient"}
                           </span>
-                        )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleOpenEditAddress(addr, e)}
+                          title="Edit this address"
+                          style={{
+                            fontSize: "0.78rem",
+                            color: "var(--accent-cyan-light)",
+                            background: "rgba(56, 189, 248, 0.12)",
+                            border: "1px solid rgba(56, 189, 248, 0.3)",
+                            borderRadius: "6px",
+                            padding: "2px 8px",
+                            cursor: "pointer",
+                            fontWeight: 600,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "4px",
+                            flexShrink: 0
+                          }}
+                        >
+                          <Edit3 size={12} /> Edit
+                        </button>
                       </div>
                       <p style={{ color: "var(--text-secondary)", fontSize: "0.86rem", lineHeight: 1.4, margin: "2px 0 4px" }}>
                         {addr.address}, {addr.city}, {addr.state} - {addr.pincode}
@@ -541,7 +619,7 @@ export default function CheckoutPage() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.25rem" }}>
               <h3 style={{ fontSize: "1.3rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
-                <span>📍</span> Add Delivery Address
+                <span>📍</span> {editingAddressId ? "Edit Delivery Address" : "Add Delivery Address"}
               </h3>
               <button
                 type="button"
@@ -625,13 +703,12 @@ export default function CheckoutPage() {
                       fontSize: "0.9rem",
                       outline: "none"
                     }}
-                    autoFocus
                   />
                 </div>
               )}
 
               {/* Contact Recipient Details (Pre-filled from logged-in account, editable) */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+              <div className="responsive-pair-grid" style={{ gap: "0.75rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>
                     Full Name <span style={{ color: "#38bdf8", fontSize: "0.75rem" }}>(Can change)</span>
@@ -676,7 +753,7 @@ export default function CheckoutPage() {
               </div>
 
               {/* City and Pincode */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+              <div className="responsive-pair-grid" style={{ gap: "0.75rem" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>City</label>
                   <input
@@ -717,7 +794,7 @@ export default function CheckoutPage() {
               {/* Modal Buttons */}
               <div style={{ display: "flex", gap: "10px", marginTop: "0.75rem" }}>
                 <button type="submit" className="btn-primary" style={{ flex: 1, padding: "0.85rem", justifyContent: "center" }}>
-                  Save &amp; Deliver Here
+                  {editingAddressId ? "Update & Deliver Here" : "Save & Deliver Here"}
                 </button>
                 <button
                   type="button"

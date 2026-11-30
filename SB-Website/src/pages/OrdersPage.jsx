@@ -35,8 +35,21 @@ export default function OrdersPage() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <div style={{ width: "42px", height: "42px", borderRadius: "50%", background: "#10b981", color: "#fff", display: "grid", placeItems: "center" }}>
-              <CheckCircle2 size={24} />
+            <div
+              style={{
+                width: "42px",
+                height: "42px",
+                minWidth: "42px",
+                borderRadius: "50%",
+                background: "rgba(16, 185, 129, 0.2)",
+                border: "1.5px solid rgba(16, 185, 129, 0.5)",
+                color: "#10b981",
+                display: "grid",
+                placeItems: "center",
+                boxShadow: "0 0 16px rgba(16, 185, 129, 0.25)"
+              }}
+            >
+              <CheckCircle2 size={24} color="#10b981" />
             </div>
             <div>
               <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "2px" }}>
@@ -72,7 +85,7 @@ export default function OrdersPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
             gap: "2.5rem",
             alignItems: "flex-start"
           }}
@@ -140,8 +153,8 @@ export default function OrdersPage() {
 
           {/* Right Column: Active Order Tracking Timeline & Details */}
           {selectedOrder && (
-            <div className="glass-panel" style={{ borderRadius: "24px", padding: "2rem", position: "sticky", top: "100px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1.5rem" }}>
+            <div className="glass-panel responsive-sticky-panel" style={{ borderRadius: "24px", padding: "2rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1.5rem" }}>
                 <div>
                   <span style={{ fontSize: "0.8rem", color: "var(--accent-purple-light)", fontWeight: 700 }}>
                     SHIPMENT TRACKING DETAILS
@@ -217,7 +230,7 @@ export default function OrdersPage() {
                         >
                           {isDone ? "✓" : stepNum}
                         </div>
-                        <span style={{ fontSize: "0.75rem", color: isDone ? "#fff" : "var(--text-muted)", marginTop: "6px", fontWeight: isDone ? 700 : 500 }}>
+                        <span className="order-timeline-step-label" style={{ fontSize: "0.75rem", color: isDone ? "#fff" : "var(--text-muted)", marginTop: "6px", fontWeight: isDone ? 700 : 500 }}>
                           {step}
                         </span>
                       </div>
@@ -228,13 +241,12 @@ export default function OrdersPage() {
 
               {/* Carrier & Tracking Meta */}
               <div
+                className="responsive-pair-grid"
                 style={{
                   padding: "1rem 1.25rem",
                   background: "rgba(255, 255, 255, 0.03)",
                   borderRadius: "12px",
                   border: "1px solid var(--border)",
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
                   gap: "1rem",
                   marginBottom: "1.5rem",
                   fontSize: "0.85rem"

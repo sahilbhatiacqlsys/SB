@@ -1,6 +1,7 @@
 // src/admin/AdminPanel.jsx – Full-page admin panel matching reference design
 import { useState, useRef, useEffect } from "react";
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, NavLink } from "react-router-dom";
+import { apiFetch } from "../api/client";
 import "./admin.css";
 import "./pages.css";
 import CustomersPage, { INITIAL_CUSTOMERS } from "./CustomersPage";
@@ -38,203 +39,581 @@ const CURRENT_YEAR = new Date().getFullYear();
 /* ═══ Products mock data ═══ */
 const PRODUCTS = [
   {
-    id: 1,
-    name: "Airpods Pro Max 2024",
-    category: "Electric Product",
-    sku: "#KMI662266",
-    date: "Jan 01, 2024",
-    price: "₹10,120.00",
-    sellPrice: "Sell Price ₹10,600.00",
-    stock: 120,
-    status: "active",
-    img: "🎧",
-    rating: 4.8,
-    reviewsCount: 142,
-    reviews: [
-      { id: "rev-101", customerName: "Aarav Sharma", customerEmail: "aarav.s@example.com", rating: 5, date: "Oct 24, 2026", comment: "Outstanding active noise cancellation and build quality. Battery lasts for days!" },
-      { id: "rev-102", customerName: "Sneha Patel", customerEmail: "sneha.p@example.com", rating: 5, date: "Oct 20, 2026", comment: "The soundstage is super wide and clear. Worth the price, premium feel." },
-      { id: "rev-103", customerName: "Vikram Malhotra", customerEmail: "vikram.m@example.com", rating: 4, date: "Oct 15, 2026", comment: "Great sound, slightly heavy on head during long work sessions." },
-      { id: "rev-104", customerName: "Priya Nair", customerEmail: "priya.n@example.com", rating: 5, date: "Oct 08, 2026", comment: "Fast bluetooth pairing and crystal clear calls. Highly recommended!" },
-      { id: "rev-105", customerName: "Manish Tiwari", customerEmail: "manish.t@example.com", rating: 3, date: "Sep 28, 2026", comment: "Case could have been more protective. Audio is crisp though." },
-      { id: "rev-106", customerName: "Divya Agarwal", customerEmail: "divya.a@example.com", rating: 2, date: "Sep 14, 2026", comment: "Too tight around the ears for glasses wearers, had to take frequent breaks." },
+    "id": 1,
+    "name": "Airpods Pro Max 2024",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662211",
+    "date": "Jan 01, 2024",
+    "price": "₹7,799.00",
+    "sellPrice": "Sell Price ₹9,999.00",
+    "stock": 28,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.8,
+    "reviewsCount": 142,
+    "description": "Experience ultra-crisp spatial audio with active noise cancellation, adaptive transparency mode, and 30-hour battery life crafted with titanium accents.",
+    "features": [
+      "Industry-leading Active Noise Cancellation",
+      "Dynamic Head-Tracking Spatial Audio",
+      "MagSafe Fast Charging (5 mins = 2 hrs playback)",
+      "Sweat and water resistance IPX4"
+    ],
+    "badge": "Trending",
+    "reviews": [
+      {
+        "id": "rev-11",
+        "customerName": "Vikram Rathore",
+        "customerEmail": "vikram.rathore@example.com",
+        "rating": 5,
+        "date": "24 Oct 2026",
+        "comment": "The soundstage is breathtaking! Beats any over-ear headphones I've tested."
+      },
+      {
+        "id": "rev-12",
+        "customerName": "Priya Sharma",
+        "customerEmail": "priya.sharma@example.com",
+        "rating": 5,
+        "date": "20 Oct 2026",
+        "comment": "Super comfy headband and the mic clarity on calls is unmatched."
+      }
     ]
   },
   {
-    id: 2,
-    name: "Nike New Model Shoes",
-    category: "Shoes Product",
-    sku: "#KMI662211",
-    date: "Jan 01, 2024",
-    price: "₹10,120.00",
-    sellPrice: "Sell Price ₹10,600.00",
-    stock: 25,
-    status: "active",
-    img: "👟",
-    rating: 4.6,
-    reviewsCount: 89,
-    reviews: [
-      { id: "rev-201", customerName: "Kunal Verma", customerEmail: "kunal.v@example.com", rating: 5, date: "Oct 22, 2026", comment: "Ultra lightweight and super cushioned sole. Great for marathon training." },
-      { id: "rev-202", customerName: "Ananya Deshmukh", customerEmail: "ananya.d@example.com", rating: 4, date: "Oct 17, 2026", comment: "Comfortable fit, looks vibrant and matches gym outfits." },
-      { id: "rev-203", customerName: "Rohan Gupta", customerEmail: "rohan.g@example.com", rating: 5, date: "Oct 11, 2026", comment: "True to size, excellent grip on wet pavements." },
-      { id: "rev-204", customerName: "Siddharth Jain", customerEmail: "sid.jain@example.com", rating: 3, date: "Oct 02, 2026", comment: "Decent pair, but laces fray a bit after vigorous running." },
-      { id: "rev-205", customerName: "Kavita Rao", customerEmail: "kavita.r@example.com", rating: 5, date: "Sep 20, 2026", comment: "Super breathable upper mesh. Feet stay cool even during afternoon runs." },
+    "id": 2,
+    "name": "Nike Cyber Carbon Runner",
+    "category": "Shoes Product",
+    "categorySlug": "shoes",
+    "sku": "#KMI662222",
+    "date": "Jan 01, 2024",
+    "price": "₹8,268.00",
+    "sellPrice": "Sell Price ₹10,600.00",
+    "stock": 18,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 96,
+    "description": "High-performance carbon plate propulsion with breathable engineered mesh and dual-density ZoomX foam for marathon pace efficiency.",
+    "features": [
+      "Full-length carbon fiber propulsion plate",
+      "Ultra-lightweight Flyknit upper",
+      "High abrasion Continental rubber outsole",
+      "Energy return efficiency up to 85%"
+    ],
+    "badge": "Best Seller",
+    "reviews": [
+      {
+        "id": "rev-21",
+        "customerName": "Rohan Khanna",
+        "customerEmail": "rohan.khanna@example.com",
+        "rating": 5,
+        "date": "22 Oct 2026",
+        "comment": "Shaved 2 minutes off my 10k! The snap from the carbon plate is real."
+      },
+      {
+        "id": "rev-22",
+        "customerName": "Ananya Roy",
+        "customerEmail": "ananya.roy@example.com",
+        "rating": 4,
+        "date": "15 Oct 2026",
+        "comment": "Great colorway and grip, looks stunning in person."
+      }
     ]
   },
   {
-    id: 3,
-    name: "Sony WH-1000XM5 Headset",
-    category: "Electric Product",
-    sku: "#KMI662233",
-    date: "Jan 02, 2024",
-    price: "₹24,990.00",
-    sellPrice: "Sell Price ₹26,500.00",
-    stock: 8,
-    status: "inactive",
-    img: "🎧",
-    rating: 4.9,
-    reviewsCount: 310,
-    reviews: [
-      { id: "rev-301", customerName: "Devansh Mehra", customerEmail: "devansh@example.com", rating: 5, date: "Oct 25, 2026", comment: "Industry benchmark for ANC. Feather light and plush earcups." },
-      { id: "rev-302", customerName: "Meera Joshi", customerEmail: "meera.j@example.com", rating: 5, date: "Oct 19, 2026", comment: "Bass is punchy without distorting vocals. App equalizer is powerful." },
-      { id: "rev-303", customerName: "Arjun Singhania", customerEmail: "arjun.s@example.com", rating: 5, date: "Oct 12, 2026", comment: "Quick charging is a lifesaver. 3 minutes gives 3 hours playback." },
-      { id: "rev-304", customerName: "Nisha Pillai", customerEmail: "nisha.p@example.com", rating: 4, date: "Sep 30, 2026", comment: "Non-folding headband makes travel case a bit bulky, but audio is top notch." },
+    "id": 3,
+    "name": "Apple Watch Ultra 2 Titanium",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662255",
+    "date": "Jan 01, 2024",
+    "price": "₹35,802.00",
+    "sellPrice": "Sell Price ₹45,900.00",
+    "stock": 12,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 228,
+    "description": "Aerospace-grade titanium 49mm chassis, 3000-nit ultra-bright OLED display, precision dual-frequency GPS, and up to 72 hours of low-power mode.",
+    "features": [
+      "Rugged 49mm Titanium case with sapphire crystal",
+      "Water resistant to 100 meters with depth gauge",
+      "Customizable Action Button for instant workouts",
+      "Emergency siren audible up to 180 meters"
+    ],
+    "badge": "Premium Flagship",
+    "reviews": [
+      {
+        "id": "rev-31",
+        "customerName": "Gaurav Sen",
+        "customerEmail": "gaurav.sen@example.com",
+        "rating": 5,
+        "date": "23 Oct 2026",
+        "comment": "Titanium case is bulletproof. Ultra-bright in direct sunlight."
+      },
+      {
+        "id": "rev-32",
+        "customerName": "Pooja Reddy",
+        "customerEmail": "pooja.reddy@example.com",
+        "rating": 5,
+        "date": "16 Oct 2026",
+        "comment": "Accurate GPS and multi-day battery life for trekking."
+      }
     ]
   },
   {
-    id: 4,
-    name: "Puma Nitro Carbon Shoes",
-    category: "Shoes Product",
-    sku: "#KMI662244",
-    date: "Jan 03, 2024",
-    price: "₹8,499.00",
-    sellPrice: "Sell Price ₹9,200.00",
-    stock: 0,
-    status: "outstock",
-    img: "👟",
-    rating: 4.3,
-    reviewsCount: 54,
-    reviews: [
-      { id: "rev-401", customerName: "Harsh Vardhan", customerEmail: "harsh@example.com", rating: 4, date: "Oct 18, 2026", comment: "Carbon plate provides serious bounce during sprint workouts." },
-      { id: "rev-402", customerName: "Tanvi Saxena", customerEmail: "tanvi.s@example.com", rating: 5, date: "Oct 12, 2026", comment: "Super stylish shoes, cushioning is top tier." },
-      { id: "rev-403", customerName: "Nikhil Bhatt", customerEmail: "nikhil.b@example.com", rating: 3, date: "Oct 05, 2026", comment: "Good response on tracks, but not ideal for casual walking." },
-      { id: "rev-404", customerName: "Akash Deep", customerEmail: "akash@example.com", rating: 1, date: "Sep 18, 2026", comment: "Sole started peeling near outer edge after 3 weeks of running." },
+    "id": 4,
+    "name": "Adidas Ultraboost Light 24",
+    "category": "Shoes Product",
+    "categorySlug": "shoes",
+    "sku": "#KMI662277",
+    "date": "Jan 01, 2024",
+    "price": "₹9,749.00",
+    "sellPrice": "Sell Price ₹12,499.00",
+    "stock": 15,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.6,
+    "reviewsCount": 76,
+    "description": "30% lighter Boost capsule material engineered with Linear Energy Push system for boundless all-day energy and effortless stride transition.",
+    "features": [
+      "Light Boost midsole innovation",
+      "Primeknit+ textile upper snug fit",
+      "Continental™ Better Rubber traction",
+      "Eco-conscious recycled yarn elements"
+    ],
+    "badge": "Popular",
+    "reviews": [
+      {
+        "id": "rev-41",
+        "customerName": "Sameer Khan",
+        "customerEmail": "sameer.khan@example.com",
+        "rating": 5,
+        "date": "14 Oct 2026",
+        "comment": "Foot fatigue is gone after 12,000 steps. Daily driver!"
+      }
     ]
   },
   {
-    id: 5,
-    name: "Apple Watch Ultra 2",
-    category: "Electric Product",
-    sku: "#KMI662255",
-    date: "Jan 04, 2024",
-    price: "₹45,900.00",
-    sellPrice: "Sell Price ₹48,000.00",
-    stock: 45,
-    status: "active",
-    img: "⌚",
-    rating: 4.9,
-    reviewsCount: 228,
-    reviews: [
-      { id: "rev-501", customerName: "Gaurav Sen", customerEmail: "gaurav@example.com", rating: 5, date: "Oct 23, 2026", comment: "Titanium case is bulletproof. Ultra-bright display in direct sunlight." },
-      { id: "rev-502", customerName: "Pooja Reddy", customerEmail: "pooja.r@example.com", rating: 5, date: "Oct 16, 2026", comment: "Accurate GPS and multi-day battery life for trekking." },
-      { id: "rev-503", customerName: "Raghav Menon", customerEmail: "raghav.m@example.com", rating: 5, date: "Oct 07, 2026", comment: "Action button customisation is super handy for interval timers." },
+    "id": 5,
+    "name": "Bose QuietComfort 45 Studio",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662288",
+    "date": "Jan 01, 2024",
+    "price": "₹15,592.00",
+    "sellPrice": "Sell Price ₹19,990.00",
+    "stock": 22,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.7,
+    "reviewsCount": 165,
+    "description": "Iconic quiet comfort acoustic noise cancelling with plush synthetic leather cushions, TriPort acoustic headphone structure, and 24-hr wireless life.",
+    "features": [
+      "TriPort acoustic architecture with high fidelity EQ",
+      "Quiet and Aware modes with quick toggle switch",
+      "Up to 24 hours of listening per charge",
+      "Impact-resistant glass-filled nylon headband"
+    ],
+    "badge": "Top Rated",
+    "reviews": [
+      {
+        "id": "rev-51",
+        "customerName": "Aditya Roy",
+        "customerEmail": "aditya.roy@example.com",
+        "rating": 5,
+        "date": "21 Oct 2026",
+        "comment": "Best ANC for long flights and cafe work. Weightless on ears."
+      }
     ]
   },
   {
-    id: 6,
-    name: "Adidas Ultraboost Light",
-    category: "Shoes Product",
-    sku: "#KMI662277",
-    date: "Jan 05, 2024",
-    price: "₹12,499.00",
-    sellPrice: "Sell Price ₹13,999.00",
-    stock: 15,
-    status: "draft",
-    img: "👟",
-    rating: 4.5,
-    reviewsCount: 76,
-    reviews: [
-      { id: "rev-601", customerName: "Sameer Khan", customerEmail: "sameer.k@example.com", rating: 5, date: "Oct 14, 2026", comment: "Iconic comfort, lighter than previous iterations." },
-      { id: "rev-602", customerName: "Ritu Singhal", customerEmail: "ritu@example.com", rating: 4, date: "Oct 09, 2026", comment: "Comfortable for all day walking and commutes." },
-      { id: "rev-603", customerName: "Varun Bajaj", customerEmail: "varun.b@example.com", rating: 5, date: "Sep 25, 2026", comment: "Best daily trainers. Foot fatigue is gone after 10,000 steps." },
+    "id": 6,
+    "name": "Sony WH-1000XM5 Premium ANC",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662299",
+    "date": "Jan 01, 2024",
+    "price": "₹23,392.00",
+    "sellPrice": "Sell Price ₹29,990.00",
+    "stock": 14,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1583394838336-acd977736f90?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 310,
+    "description": "Two processors controlling 8 microphones for unprecedented noise cancellation. Auto NC optimizer with specially designed 30mm carbon driver.",
+    "features": [
+      "Dual processors and 8 microphones for flawless silence",
+      "Precise Voice Pickup technology with 4 beamforming mics",
+      "Multipoint connection pairing 2 devices seamlessly",
+      "Speak-to-Chat auto pause functionality"
+    ],
+    "badge": "Audiophile Pick",
+    "reviews": [
+      {
+        "id": "rev-61",
+        "customerName": "Karan Mehta",
+        "customerEmail": "karan.mehta@example.com",
+        "rating": 5,
+        "date": "18 Oct 2026",
+        "comment": "Absolute masterpiece. Calls in noisy streets sound crystal clear."
+      }
     ]
   },
   {
-    id: 7,
-    name: "Bose QuietComfort 45",
-    category: "Electric Product",
-    sku: "#KMI662288",
-    date: "Jan 06, 2024",
-    price: "₹19,990.00",
-    sellPrice: "Sell Price ₹21,500.00",
-    stock: 85,
-    status: "active",
-    img: "🎧",
-    rating: 4.7,
-    reviewsCount: 165,
-    reviews: [
-      { id: "rev-701", customerName: "Aditya Roy", customerEmail: "aditya.r@example.com", rating: 5, date: "Oct 21, 2026", comment: "Physical buttons make it so easy to use. Bose comfort is unmatched." },
-      { id: "rev-702", customerName: "Simran Kaur", customerEmail: "simran.k@example.com", rating: 4, date: "Oct 15, 2026", comment: "Great voice mic quality during Zoom calls. Solid noise cancel." },
-      { id: "rev-703", customerName: "Ritesh Mathur", customerEmail: "ritesh@example.com", rating: 5, date: "Oct 03, 2026", comment: "Folds compact into case. Battery life easily exceeded 22 hours." },
+    "id": 7,
+    "name": "Puma Nitro Carbon Speed",
+    "category": "Shoes Product",
+    "categorySlug": "shoes",
+    "sku": "#KMI662244",
+    "date": "Jan 01, 2024",
+    "price": "₹6,629.00",
+    "sellPrice": "Sell Price ₹8,499.00",
+    "stock": 8,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.5,
+    "reviewsCount": 54,
+    "description": "Engineered with nitrogen-infused foam tech offering explosive responsiveness in a featherlight silhouette tailored for fast intervals.",
+    "features": [
+      "NITRO FOAM nitrogen-injected cushioning",
+      "INNOPLATE carbon composite propulsion blade",
+      "PUMAGRIP all-weather high traction compound",
+      "Reflective accents for low-light night running"
+    ],
+    "badge": "Sale -23%",
+    "reviews": [
+      {
+        "id": "rev-71",
+        "customerName": "Harsh Vardhan",
+        "customerEmail": "harsh.vardhan@example.com",
+        "rating": 4,
+        "date": "18 Oct 2026",
+        "comment": "Carbon plate provides serious bounce during sprint workouts."
+      }
     ]
   },
   {
-    id: 8,
-    name: "Under Armour Phantom 3",
-    category: "Shoes Product",
-    sku: "#KMI662299",
-    date: "Jan 07, 2024",
-    price: "₹7,299.00",
-    sellPrice: "Sell Price ₹8,199.00",
-    stock: 5,
-    status: "archived",
-    img: "👟",
-    rating: 4.2,
-    reviewsCount: 38,
-    reviews: [
-      { id: "rev-801", customerName: "Karthik Iyer", customerEmail: "karthik.i@example.com", rating: 4, date: "Oct 10, 2026", comment: "Snug knit collar and decent energy return for gym days." },
-      { id: "rev-802", customerName: "Neha Chawla", customerEmail: "neha.c@example.com", rating: 5, date: "Sep 27, 2026", comment: "Firm heel stability when lifting weights. Love the styling." },
-      { id: "rev-803", customerName: "Gopal Krishna", customerEmail: "gopal.k@example.com", rating: 2, date: "Sep 11, 2026", comment: "Fits tighter than standard UK 9, recommend buying half size up." },
+    "id": 8,
+    "name": "Minimalist Leather Cardholder Wallet",
+    "category": "Fashion & Style",
+    "categorySlug": "fashion",
+    "sku": "#KMI662300",
+    "date": "Jan 01, 2024",
+    "price": "₹1,481.00",
+    "sellPrice": "Sell Price ₹1,899.00",
+    "stock": 35,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1627123424574-724758594e93?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.8,
+    "reviewsCount": 88,
+    "description": "Full-grain vegetable tanned Italian leather featuring RFID blocking inner lining, quick-draw card access, and magnetic cash clip.",
+    "features": [
+      "100% Genuine Full-grain Italian Leather",
+      "Certified RFID protection against digital skimming",
+      "Holds up to 8 cards and 15 banknotes effortlessly",
+      "Hand-stitched perimeter with burnished edges"
+    ],
+    "badge": "Crafted",
+    "reviews": [
+      {
+        "id": "rev-81",
+        "customerName": "Nitin Gadhavi",
+        "customerEmail": "nitin.gadhavi@example.com",
+        "rating": 5,
+        "date": "11 Oct 2026",
+        "comment": "Fits in the front pocket without any bulk. Leather smells amazing!"
+      }
     ]
   },
   {
-    id: 9,
-    name: "Samsung Galaxy Buds Pro",
-    category: "Electric Product",
-    sku: "#KMI662310",
-    date: "Jan 08, 2024",
-    price: "₹11,490.00",
-    sellPrice: "Sell Price ₹12,990.00",
-    stock: 0,
-    status: "outstock",
-    img: "🎧",
-    rating: 4.4,
-    reviewsCount: 92,
-    reviews: [
-      { id: "rev-901", customerName: "Deepak Choudhary", customerEmail: "deepak@example.com", rating: 5, date: "Oct 17, 2026", comment: "Seamless ecosystem integration with Samsung phone and tablet." },
-      { id: "rev-902", customerName: "Geeta Sen", customerEmail: "geeta.s@example.com", rating: 4, date: "Oct 04, 2026", comment: "360 Audio feature is fun for watching action movies." },
-      { id: "rev-903", customerName: "Abhinav Prasad", customerEmail: "abhinav@example.com", rating: 3, date: "Sep 22, 2026", comment: "Glossy finish attracts fingerprint smudges easily." },
-    ]
+    "id": 9,
+    "name": "JBL Flip 6 Waterproof Bluetooth Speaker",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662311",
+    "date": "Jan 01, 2024",
+    "price": "₹7,019.00",
+    "sellPrice": "Sell Price ₹8,999.00",
+    "stock": 45,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.8,
+    "reviewsCount": 194,
+    "description": "Bold audio for every adventure. 2-way speaker system engineered for loud, crystal-clear, powerful bass with 12 hours of playtime and IP67 waterproof design.",
+    "features": [
+      "IP67 Waterproof & Dustproof",
+      "12 Hours Battery Playtime",
+      "PartyBoost multi-speaker pairing",
+      "USB-C fast charging"
+    ],
+    "badge": "Hot Deal",
+    "reviews": []
   },
   {
-    id: 10,
-    name: "Nike Air Jordan Retro",
-    category: "Shoes Product",
-    sku: "#KMI662320",
-    date: "Jan 09, 2024",
-    price: "₹16,995.00",
-    sellPrice: "Sell Price ₹18,500.00",
-    stock: 95,
-    status: "active",
-    img: "👟",
-    rating: 4.9,
-    reviewsCount: 420,
-    reviews: [
-      { id: "rev-1001", customerName: "Zubin Irani", customerEmail: "zubin@example.com", rating: 5, date: "Oct 26, 2026", comment: "A true classic silhouette. Premium leather finish and neck-turner look." },
-      { id: "rev-1002", customerName: "Shalini Kapoor", customerEmail: "shalini.k@example.com", rating: 5, date: "Oct 21, 2026", comment: "Collectable piece, arrived in mint box condition." },
-      { id: "rev-1003", customerName: "Yuvraj Singhal", customerEmail: "yuvraj@example.com", rating: 5, date: "Oct 14, 2026", comment: "The colorway is even better in person than website photos." },
-      { id: "rev-1004", customerName: "Farhan Siddiqui", customerEmail: "farhan.s@example.com", rating: 4, date: "Oct 01, 2026", comment: "Creases slightly on toe box as expected with real leather, looks great." },
-    ]
+    "id": 10,
+    "name": "Air Jordan 1 Retro High Cyber",
+    "category": "Shoes Product",
+    "categorySlug": "shoes",
+    "sku": "#KMI662322",
+    "date": "Jan 01, 2024",
+    "price": "₹13,259.00",
+    "sellPrice": "Sell Price ₹16,999.00",
+    "stock": 14,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 340,
+    "description": "Timeless court silhouette upgraded with premium full-grain leather, encapsulated Air-Sole cushioning, and durable rubber cupsole with pivot circle.",
+    "features": [
+      "Genuine leather construction",
+      "Encapsulated Air-Sole unit in heel",
+      "High-top padded ankle support",
+      "Solid rubber outsole for traction"
+    ],
+    "badge": "Iconic",
+    "reviews": []
   },
+  {
+    "id": 11,
+    "name": "Oversized Cyber Heavyweight Hoodie",
+    "category": "Fashion & Style",
+    "categorySlug": "fashion",
+    "sku": "#KMI662333",
+    "date": "Jan 01, 2024",
+    "price": "₹2,729.00",
+    "sellPrice": "Sell Price ₹3,499.00",
+    "stock": 50,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.7,
+    "reviewsCount": 112,
+    "description": "450 GSM luxury brushed cotton fleece engineered with double-lined hood, dropped shoulders, and pre-shrunk anti-pilling fabric finish.",
+    "features": [
+      "450 GSM Heavyweight Terry Cotton",
+      "Kangaroo front hand warmer pocket",
+      "Seamless ribbed cuffs and hem",
+      "Relaxed boxy silhouette fit"
+    ],
+    "badge": "Streetwear",
+    "reviews": []
+  },
+  {
+    "id": 12,
+    "name": "Nomad Titanium MagSafe Wireless Charger",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662344",
+    "date": "Jan 01, 2024",
+    "price": "₹3,899.00",
+    "sellPrice": "Sell Price ₹4,999.00",
+    "stock": 30,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1622445262464-84b1456045b6?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.8,
+    "reviewsCount": 82,
+    "description": "Precision CNC-machined matte aluminum base with premium glass charging surface. Fast 15W wireless charging compatible with MagSafe iPhones and Qi earbuds.",
+    "features": [
+      "15W Qi2/MagSafe Fast Charging",
+      "Weighted solid zinc base (stays put)",
+      "Braided 2m nylon USB-C power cord",
+      "Smart thermal heat dissipation"
+    ],
+    "badge": "Fast Charge",
+    "reviews": []
+  },
+  {
+    "id": 13,
+    "name": "Aer City Tech Pro Backpack 24L",
+    "category": "Accessories",
+    "categorySlug": "accessories",
+    "sku": "#KMI662355",
+    "date": "Jan 01, 2024",
+    "price": "₹6,239.00",
+    "sellPrice": "Sell Price ₹7,999.00",
+    "stock": 20,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 140,
+    "description": "Everyday carry backpack engineered with 1680D Cordura ballistic nylon, dedicated 16-inch padded laptop sleeve, waterproof YKK zippers, and luggage pass-through.",
+    "features": [
+      "1680D Cordura® Ballistic Nylon",
+      "Suspended 16-inch laptop pocket",
+      "Ergonomic breathable back panel",
+      "Quick-access magnetic top pocket"
+    ],
+    "badge": "Tech Essential",
+    "reviews": []
+  },
+  {
+    "id": 14,
+    "name": "Asics Gel-Kayano 30 Stability Runner",
+    "category": "Shoes Product",
+    "categorySlug": "shoes",
+    "sku": "#KMI662366",
+    "date": "Jan 01, 2024",
+    "price": "₹10,919.00",
+    "sellPrice": "Sell Price ₹13,999.00",
+    "stock": 16,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.8,
+    "reviewsCount": 124,
+    "description": "Revolutionary 4D GUIDANCE SYSTEM provides adaptive stability for overpronation runners with ultra-plush PureGEL cushioning and FF BLAST PLUS ECO foam.",
+    "features": [
+      "4D Guidance Adaptive Stability System",
+      "PureGEL rearfoot cushioning technology",
+      "FF BLAST PLUS ECO lightweight bounce",
+      "Engineered stretch knit upper"
+    ],
+    "badge": "Marathon Pro",
+    "reviews": []
+  },
+  {
+    "id": 15,
+    "name": "Bose SoundLink Revolve+ II 360°",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662377",
+    "date": "Jan 01, 2024",
+    "price": "₹19,110.00",
+    "sellPrice": "Sell Price ₹24,500.00",
+    "stock": 15,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 215,
+    "description": "Deep, jaw-dropping 360-degree acoustic performance in every direction with flexible fabric handle, built-in microphone for speakerphone calls, and 17 hours playtime.",
+    "features": [
+      "Seamless aluminum body IP55 water resistant",
+      "17 hours rechargeable battery life",
+      "Voice prompt Bluetooth pairing",
+      "Bose SimpleSync speaker pairing"
+    ],
+    "badge": "360° Sound",
+    "reviews": []
+  },
+  {
+    "id": 16,
+    "name": "Cyberpunk Tactical Cargo Trackpants",
+    "category": "Fashion & Style",
+    "categorySlug": "fashion",
+    "sku": "#KMI662388",
+    "date": "Jan 01, 2024",
+    "price": "₹2,261.00",
+    "sellPrice": "Sell Price ₹2,899.00",
+    "stock": 40,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1517445312882-bc9910d016b7?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.6,
+    "reviewsCount": 78,
+    "description": "Water-resistant matte ripstop fabric with 6 tactical snap utility pockets, adjustable ankle bungee toggles, and reinforced mobility gusset.",
+    "features": [
+      "DWR coated ripstop fabric",
+      "6 modular storage cargo pockets",
+      "Elastic drawstring waist with quick-clip",
+      "Tapered ankle bungee cuffs"
+    ],
+    "badge": "Trending",
+    "reviews": []
+  },
+  {
+    "id": 17,
+    "name": "Spigen Ultra Hybrid Carbon Armor Case",
+    "category": "Accessories",
+    "categorySlug": "accessories",
+    "sku": "#KMI662399",
+    "date": "Jan 01, 2024",
+    "price": "₹1,169.00",
+    "sellPrice": "Sell Price ₹1,499.00",
+    "stock": 80,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1601784551446-20c9e07cdbdb?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.7,
+    "reviewsCount": 310,
+    "description": "Mil-grade certified drop protection with Air Cushion Technology in all corners, crystal clear anti-yellowing resin back, and tactile metallic buttons.",
+    "features": [
+      "Military-grade Air Cushion drop defense",
+      "Anti-yellowing UV resistant clear back",
+      "Raised camera lens & screen bezels",
+      "Full MagSafe magnetic alignment"
+    ],
+    "badge": "Best Seller",
+    "reviews": []
+  },
+  {
+    "id": 18,
+    "name": "Garmin Fenix 7X Pro Solar Titanium",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662410",
+    "date": "Jan 01, 2024",
+    "price": "₹58,492.00",
+    "sellPrice": "Sell Price ₹74,990.00",
+    "stock": 8,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1508685096489-7aacd43bd3b1?w=800&auto=format&fit=crop&q=80",
+    "rating": 5,
+    "reviewsCount": 65,
+    "description": "Solar charging Power Glass display offering up to 37 days of battery life in smartwatch mode. Built-in LED flashlight, multi-band GPS with SatIQ technology, and TopoActive maps.",
+    "features": [
+      "Power Sapphire Solar Charging Lens",
+      "Built-in multi-mode LED flashlight",
+      "Up to 37 days continuous battery life",
+      "Comprehensive heart health & HRV status"
+    ],
+    "badge": "Ultra Flagship",
+    "reviews": []
+  },
+  {
+    "id": 19,
+    "name": "New Balance 9060 Cyber Gray Sneaker",
+    "category": "Shoes Product",
+    "categorySlug": "shoes",
+    "sku": "#KMI662421",
+    "date": "Jan 01, 2024",
+    "price": "₹11,309.00",
+    "sellPrice": "Sell Price ₹14,499.00",
+    "stock": 22,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1539185441755-769473a23570?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.8,
+    "reviewsCount": 92,
+    "description": "Futuristic sculpted silhouette fusing 99X heritage design with Y2K tech aesthetics. ABZORB and SBS cushioning provide cloud-like support.",
+    "features": [
+      "Dual-density ABZORB and SBS cushioning",
+      "Sculpted exaggerated wavy midsole",
+      "Breathable mesh upper with pigskin suede",
+      "Diamond pattern traction outsole"
+    ],
+    "badge": "Editor's Pick",
+    "reviews": []
+  },
+  {
+    "id": 20,
+    "name": "Anker Prime 240W 4-Port GaN Desktop Charger",
+    "category": "Electric Product",
+    "categorySlug": "electric",
+    "sku": "#KMI662432",
+    "date": "Jan 01, 2024",
+    "price": "₹7,799.00",
+    "sellPrice": "Sell Price ₹9,999.00",
+    "stock": 25,
+    "status": "active",
+    "img": "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=800&auto=format&fit=crop&q=80",
+    "rating": 4.9,
+    "reviewsCount": 156,
+    "description": "Ultra-compact 240W GaN power station. Charge 2 laptops and 2 phones at max speed simultaneously with dynamic ActiveShield 2.0 temperature protection.",
+    "features": [
+      "Massive 240W total output (140W max single port)",
+      "GaNPrime intelligent power allocation",
+      "ActiveShield 2.0 3M temp checks/day",
+      "Detachable power cord with desktop stand"
+    ],
+    "badge": "GaN Fast Power",
+    "reviews": []
+  }
 ];
 
 const STATS = [
@@ -267,9 +646,9 @@ const CATEGORIES = [
   },
   {
     id: 3,
-    name: "Apparel & Clothing",
-    slug: "apparel-clothing",
-    icon: "👕",
+    name: "Fashion & Style",
+    slug: "fashion-product",
+    icon: "👔",
     count: 285,
     description: "T-shirts, hoodies, jackets and sportswear",
     status: "active",
@@ -279,11 +658,11 @@ const CATEGORIES = [
     id: 4,
     name: "Accessories",
     slug: "accessories",
-    icon: "🎒",
+    icon: "🎧",
     count: 145,
-    description: "Bags, wallets, watches and cases",
+    description: "Bags, wallets, watches, cases and fast charge cables",
     status: "active",
-    subCategories: ["Cases & Protectors", "Backpacks & Pouches", "Cardholders & Wallets"]
+    subCategories: ["Cases & Protectors", "Backpacks & Pouches", "Fast Charge Cables", "Cardholders & Wallets"]
   },
   {
     id: 5,
@@ -291,8 +670,8 @@ const CATEGORIES = [
     slug: "home-living",
     icon: "🛋️",
     count: 88,
-    description: "Modern furniture, decor and lighting",
-    status: "inactive",
+    description: "Modern furniture, smart decor and ambient lighting",
+    status: "active",
     subCategories: ["Desk Lights", "Aroma Diffusers"]
   },
 ];
@@ -472,6 +851,8 @@ const ORDER_STATUS_LIST = [
 ];
 
 const ALL_ORDERS = [
+  { id: "#ORD-9821", customer: "Sahil Bhatia", phone: "+91 98765 43210", email: "sahil@example.com", items: "Airpods Pro Max 2024 (x1)", amount: "₹7,499", paymentType: "Paid", paymentMethod: "UPI (PhonePe)", status: "shipped", shippingMethod: "BlueDart Express", trackingNumber: "BD99281903IN", date: "2026-10-28", time: "Yesterday, 02:30 PM", rating: 5, ratingComment: "The soundstage is breathtaking! Super fast delivery." },
+  { id: "#ORD-9740", customer: "Sahil Bhatia", phone: "+91 98765 43210", email: "sahil@example.com", items: "Nike Cyber Carbon Runner (x1)", amount: "₹9,010", paymentType: "Paid", paymentMethod: "Credit Card (Razorpay)", status: "delivered", shippingMethod: "Delhivery Surface", trackingNumber: "DLH88710283", date: "2026-10-14", time: "Oct 14, 2026, 11:20 AM", rating: 5, ratingComment: "Shaved 2 minutes off my 10k! The snap from the carbon plate is real." },
   { id: "#ORD-9924", customer: "Kabir Malhotra", phone: "+91 98711 55443", email: "kabir.m@example.com", items: "MacBook Air M3 (x1)", amount: "₹1,14,900", paymentType: "Paid", paymentMethod: "UPI (PhonePe)", status: "new", shippingMethod: "", trackingNumber: "", date: "2026-10-27", time: "Just now, 03:25 PM", rating: null, ratingComment: "" },
   { id: "#ORD-9923", customer: "Priyanka Roy", phone: "+91 98310 99887", email: "priyanka.roy@example.com", items: "Sony WH-1000XM5 (x1)", amount: "₹29,990", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 03:15 PM", rating: null, ratingComment: "" },
   { id: "#ORD-9922", customer: "Rohan Kapoor", phone: "+91 98101 22334", email: "rohan.k@example.com", items: "Apple iPad Air M2 (x1)", amount: "₹59,900", paymentType: "Paid", paymentMethod: "Credit Card (HDFC)", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 02:40 PM", rating: null, ratingComment: "" },
@@ -678,18 +1059,11 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate("/orders")}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← Back to Orders
           </button>
@@ -741,7 +1115,7 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: "1.25rem",
           marginBottom: "1.5rem",
         }}
@@ -1119,18 +1493,11 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate("/products")}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← Back to Products
           </button>
@@ -1205,7 +1572,7 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: "1.25rem",
           marginBottom: "1.5rem",
         }}
@@ -1276,7 +1643,7 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
             💰 Pricing, Stock &amp; Ratings
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem" }}>
+          <div className="responsive-pair-grid">
             <div style={{ background: "rgba(255, 255, 255, 0.02)", padding: "12px", borderRadius: "10px", border: "1px solid var(--border-color)" }}>
               <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "4px" }}>ACTUAL PRICE</div>
               <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--purple-light)" }}>
@@ -1473,18 +1840,11 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate(`/products/${product.id}`)}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← Back to Product Details
           </button>
@@ -1819,7 +2179,9 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
+            background: "rgba(10, 14, 26, 0.65)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             backdropFilter: "blur(8px)",
             display: "flex",
             alignItems: "center",
@@ -2140,18 +2502,11 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => isEditing ? navigate(`/products/${existingProduct?.id || productId}`) : navigate("/products")}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← {isEditing ? "Back to Product Details" : "Back to Products"}
           </button>
@@ -2803,18 +3158,11 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate("/categories")}
-            style={{
-              padding: "0.45rem 0.9rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-            }}
           >
             ← Back to Categories
           </button>
@@ -3010,14 +3358,14 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
 
         {/* Sub-Categories Manager */}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "4px" }}>
             <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
               Sub-Categories ({subCategories.length})
             </label>
             <span style={{ fontSize: "0.76rem", color: "var(--purple-light)" }}>Manage department sub-types</span>
           </div>
 
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <input
               type="text"
               placeholder="e.g. Wireless Chargers, Lifestyle Sneakers, Hoodies..."
@@ -3030,7 +3378,8 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
                 }
               }}
               style={{
-                flex: 1,
+                flex: "1 1 200px",
+                minWidth: "0",
                 background: "var(--bg-input, #1e2230)",
                 color: "#fff",
                 border: "1px solid var(--border)",
@@ -3043,7 +3392,16 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
               type="button"
               className="btn btn-primary"
               onClick={handleAddSubCategory}
-              style={{ padding: "0.65rem 1.2rem", fontSize: "0.86rem", display: "flex", alignItems: "center", gap: "5px" }}
+              style={{
+                padding: "0.65rem 1.1rem",
+                fontSize: "0.86rem",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "5px",
+                whiteSpace: "nowrap",
+                flexShrink: 0
+              }}
             >
               <span>+</span> Add Sub-Category
             </button>
@@ -3214,6 +3572,13 @@ export default function AdminPanel() {
     return localStorage.getItem("sb_admin_auth") === "true";
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Close mobile sidebar drawer automatically and scroll to top on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    window.scrollTo(0, 0);
+  }, [location.pathname, location.search]);
 
   const [productsList, setProductsList] = useState(PRODUCTS);
   const [productStatusFilter, setProductStatusFilter] = useState("all"); // 'all' | 'active' | 'draft' | 'archived'
@@ -3235,6 +3600,15 @@ export default function AdminPanel() {
 
   // Notifications State
   const [notifications, setNotifications] = useState(NOTIFICATIONS_DATA);
+
+  // Hydrate core Admin datasets from live MySQL backend
+  useEffect(() => {
+    apiFetch("/products").then((d) => Array.isArray(d) && d.length > 0 && setProductsList(d)).catch(() => {});
+    apiFetch("/categories").then((d) => Array.isArray(d) && d.length > 0 && setCategoriesList(d)).catch(() => {});
+    apiFetch("/customers").then((d) => Array.isArray(d) && d.length > 0 && setCustomersList(d)).catch(() => {});
+    apiFetch("/orders").then((d) => Array.isArray(d) && d.length > 0 && setOrdersList(d)).catch(() => {});
+    apiFetch("/notifications").then((d) => Array.isArray(d) && d.length > 0 && setNotifications(d)).catch(() => {});
+  }, []);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifTab, setNotifTab] = useState("all"); // 'all' | 'unread'
   const notifDropdownRef = useRef(null);
@@ -3506,7 +3880,10 @@ export default function AdminPanel() {
           logAdminAction("Order Updated", "Orders", `Updated ${field} for order ${orderId}`, "✏️", "#a78bfa");
         }
         if (field === "status" && (value === "new" || value === "packed")) {
-          // In new and packed status, Shipping Method and Tracking Number must be cleared
+          apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+            method: "PUT",
+            body: JSON.stringify({ status: value, shippingMethod: "", trackingNumber: "" }),
+          }).catch(() => {});
           return {
             ...o,
             status: value,
@@ -3514,6 +3891,10 @@ export default function AdminPanel() {
             trackingNumber: "",
           };
         }
+        apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+          method: "PUT",
+          body: JSON.stringify({ [field]: value }),
+        }).catch(() => {});
         return { ...o, [field]: value };
       })
     );
@@ -3521,26 +3902,31 @@ export default function AdminPanel() {
 
   // Filter Orders data by selected period and search query
   const filteredOrders = ordersList.filter(o => {
-    // 1. Period filter
+    // 1. Period filter (dynamic relative dates)
     let matchesPeriod = true;
+    const getDaysAgoStr = (days) => {
+      const d = new Date();
+      d.setDate(d.getDate() - days);
+      return d.toISOString().split("T")[0];
+    };
     if (orderTimeFilter === "today") {
-      matchesPeriod = o.date === "2026-10-27";
+      matchesPeriod = o.date === todayStr;
     } else if (orderTimeFilter === "7days") {
-      matchesPeriod = o.date >= "2026-10-20";
+      matchesPeriod = o.date >= getDaysAgoStr(7);
     } else if (orderTimeFilter === "14days") {
-      matchesPeriod = o.date >= "2026-10-13";
+      matchesPeriod = o.date >= getDaysAgoStr(14);
     } else if (orderTimeFilter === "1month") {
-      matchesPeriod = o.date >= "2026-09-27";
+      matchesPeriod = o.date >= getDaysAgoStr(30);
     } else if (orderTimeFilter === "3months") {
-      matchesPeriod = o.date >= "2026-07-27";
+      matchesPeriod = o.date >= getDaysAgoStr(90);
     } else if (orderTimeFilter === "6months") {
-      matchesPeriod = o.date >= "2026-04-27";
+      matchesPeriod = o.date >= getDaysAgoStr(180);
     } else if (orderTimeFilter === "1year") {
-      matchesPeriod = o.date >= "2025-10-27";
+      matchesPeriod = o.date >= getDaysAgoStr(365);
     } else if (orderTimeFilter === "2years") {
-      matchesPeriod = o.date >= "2024-10-27";
+      matchesPeriod = o.date >= getDaysAgoStr(730);
     } else if (orderTimeFilter === "3years") {
-      matchesPeriod = o.date >= "2023-10-27";
+      matchesPeriod = o.date >= getDaysAgoStr(1095);
     } else if (orderTimeFilter === "custom" && isOrderCustomRangeValid) {
       matchesPeriod = o.date >= orderCustomStartDate && o.date <= orderCustomEndDate;
     }
@@ -3647,12 +4033,28 @@ export default function AdminPanel() {
     return true;
   });
 
-  const handleSaveProduct = (productPayload, isEditing) => {
+  const handleSaveProduct = async (productPayload, isEditing) => {
     if (isEditing) {
-      setProductsList(prev => prev.map(p => (p.id === productPayload.id ? productPayload : p)));
+      try {
+        const saved = await apiFetch(`/products/${productPayload.id}`, {
+          method: "PUT",
+          body: JSON.stringify(productPayload),
+        });
+        setProductsList(prev => prev.map(p => (p.id === saved.id ? saved : p)));
+      } catch {
+        setProductsList(prev => prev.map(p => (p.id === productPayload.id ? productPayload : p)));
+      }
       logAdminAction("Product Updated", "Products", `Modified details & pricing for '${productPayload.name}' (${productPayload.price})`, "🛍️", "#f43f5e");
     } else {
-      setProductsList(prev => [productPayload, ...prev]);
+      try {
+        const saved = await apiFetch("/products", {
+          method: "POST",
+          body: JSON.stringify(productPayload),
+        });
+        setProductsList(prev => [saved, ...prev]);
+      } catch {
+        setProductsList(prev => [productPayload, ...prev]);
+      }
       logAdminAction("Product Created", "Products", `Added new catalog item '${productPayload.name}' in ${productPayload.category}`, "✨", "#34d399");
     }
   };
@@ -3684,24 +4086,37 @@ export default function AdminPanel() {
 
   const confirmArchiveProduct = () => {
     if (!productToArchive) return;
+    const newStatus = productToArchive.status === "archived" ? "draft" : "archived";
+    apiFetch(`/products/${productToArchive.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status: newStatus }),
+    }).catch(() => {});
     setProductsList(prev =>
-      prev.map(p => {
-        if (p.id === productToArchive.id) {
-          const newStatus = p.status === "archived" ? "draft" : "archived";
-          return { ...p, status: newStatus };
-        }
-        return p;
-      })
+      prev.map(p => (p.id === productToArchive.id ? { ...p, status: newStatus } : p))
     );
     setProductToArchive(null);
   };
 
-  const handleSaveCategory = (categoryPayload, isEditing) => {
+  const handleSaveCategory = async (categoryPayload, isEditing) => {
     if (isEditing) {
+      try {
+        await apiFetch(`/categories/${categoryPayload.id}`, {
+          method: "PUT",
+          body: JSON.stringify(categoryPayload),
+        });
+      } catch {}
       setCategoriesList(prev => prev.map(c => (c.id === categoryPayload.id ? categoryPayload : c)));
       logAdminAction("Category Updated", "Categories", `Updated details for '${categoryPayload.name}' (Sub-cats: ${categoryPayload.subCategories?.length || 0})`, "✏️", "#38bdf8");
     } else {
-      setCategoriesList(prev => [categoryPayload, ...prev]);
+      try {
+        const saved = await apiFetch("/categories", {
+          method: "POST",
+          body: JSON.stringify(categoryPayload),
+        });
+        setCategoriesList(prev => [saved, ...prev]);
+      } catch {
+        setCategoriesList(prev => [categoryPayload, ...prev]);
+      }
       logAdminAction("Category Created", "Categories", `Created new category '${categoryPayload.name}' with ${categoryPayload.subCategories?.length || 0} sub-categories`, "📑", "#34d399");
     }
   };
@@ -3712,14 +4127,13 @@ export default function AdminPanel() {
 
   const confirmArchiveCategory = () => {
     if (!categoryToArchive) return;
+    const newStatus = categoryToArchive.status === "archived" ? "active" : "archived";
+    apiFetch(`/categories/${categoryToArchive.id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status: newStatus }),
+    }).catch(() => {});
     setCategoriesList(prev =>
-      prev.map(c => {
-        if (c.id === categoryToArchive.id) {
-          const newStatus = c.status === "archived" ? "active" : "archived";
-          return { ...c, status: newStatus };
-        }
-        return c;
-      })
+      prev.map(c => (c.id === categoryToArchive.id ? { ...c, status: newStatus } : c))
     );
     setCategoryToArchive(null);
   };
@@ -3761,14 +4175,27 @@ export default function AdminPanel() {
 
   return (
     <div className="admin-root">
+      {/* Mobile Sidebar Backdrop */}
+      <div
+        className={`admin-sidebar-backdrop ${mobileMenuOpen ? "open" : ""}`}
+        onClick={() => setMobileMenuOpen(false)}
+      />
 
       {/* ════════ LEFT SIDEBAR ════════ */}
-      <aside className={`admin-sidebar ${!sidebarOpen ? "collapsed" : ""}`}>
+      <aside className={`admin-sidebar ${!sidebarOpen ? "collapsed" : ""} ${mobileMenuOpen ? "mobile-open" : ""}`}>
         <div className="sidebar-header">
           <div className="brand" onClick={() => navigate("/dashboard")} style={{ cursor: "pointer" }} title="SB Admin">
             <div className="brand-icon">SB</div>
             <span className="brand-name">SB Admin</span>
           </div>
+          <button
+            type="button"
+            className="sidebar-mobile-close"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            ✕
+          </button>
           <button
             type="button"
             className="sidebar-arrow-toggle"
@@ -3868,7 +4295,26 @@ export default function AdminPanel() {
       <div className={`admin-main ${!sidebarOpen ? "sidebar-collapsed" : ""}`}>
 
         {/* Top bar */}
-        <header className="admin-topbar" style={{ justifyContent: "flex-end" }}>
+        <header className="admin-topbar" style={{ justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+            <div className="topbar-mobile-brand" onClick={() => navigate("/dashboard")}>
+              <div className="brand-icon" style={{ width: "30px", height: "30px", fontSize: "0.75rem" }}>SB</div>
+              <span>SB Admin</span>
+            </div>
+          </div>
+
           <div className="topbar-actions" style={{ marginLeft: "auto", position: "relative" }}>
             {/* Notification Menu Container */}
             <div className="notif-wrapper" ref={notifDropdownRef} style={{ position: "relative" }}>
@@ -5820,14 +6266,26 @@ export default function AdminPanel() {
                             boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
                           }}
                         >
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.75rem", borderBottom: "1px solid var(--border)", paddingBottom: "1.25rem" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "1.5rem" }}>
+                          <div
+                            className="admin-profile-view-header"
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              marginBottom: "1.75rem",
+                              borderBottom: "1px solid var(--border)",
+                              paddingBottom: "1.25rem",
+                              flexWrap: "wrap",
+                              gap: "1rem"
+                            }}
+                          >
+                            <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap", minWidth: 0, flex: "1 1 200px" }}>
                               {/* Avatar */}
                               <div
                                 style={{
                                   position: "relative",
-                                  width: "90px",
-                                  height: "90px",
+                                  width: "80px",
+                                  height: "80px",
                                   borderRadius: "50%",
                                   border: "3px solid var(--purple)",
                                   overflow: "hidden",
@@ -5847,11 +6305,11 @@ export default function AdminPanel() {
                               </div>
 
                               {/* Name & Email Details */}
-                              <div>
-                                <h2 style={{ fontSize: "1.45rem", fontWeight: 700, color: "#fff", margin: "0 0 0.35rem" }}>
+                              <div style={{ minWidth: 0 }}>
+                                <h2 style={{ fontSize: "1.35rem", fontWeight: 700, color: "#fff", margin: "0 0 0.35rem", wordBreak: "break-word" }}>
                                   {profileUser.name}
                                 </h2>
-                                <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.92rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                                <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "0.4rem", wordBreak: "break-all" }}>
                                   <span>✉️</span>
                                   <span>{profileUser.email}</span>
                                 </p>
@@ -5867,10 +6325,13 @@ export default function AdminPanel() {
                                 setProfileSaveSuccess(false);
                               }}
                               style={{
-                                display: "flex",
+                                display: "inline-flex",
                                 alignItems: "center",
+                                justifyContent: "center",
                                 gap: "0.5rem",
+                                whiteSpace: "nowrap",
                                 boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
+                                flexShrink: 0
                               }}
                             >
                               <span>✏️</span>
@@ -6470,7 +6931,12 @@ export default function AdminPanel() {
               element={
                 <CustomerDetailsSubpage
                   customersList={customersList}
+                  ordersList={ordersList}
                   onArchiveCustomer={(updatedCust) => {
+                    apiFetch(`/customers/${encodeURIComponent(updatedCust.id)}`, {
+                      method: "PUT",
+                      body: JSON.stringify({ status: updatedCust.status }),
+                    }).catch(() => {});
                     setCustomersList(prev =>
                       prev.map(c => (c.id === updatedCust.id ? updatedCust : c))
                     );
@@ -6779,7 +7245,9 @@ export default function AdminPanel() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
+            background: "rgba(10, 14, 26, 0.65)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             backdropFilter: "blur(8px)",
             display: "flex",
             alignItems: "center",
@@ -6904,7 +7372,9 @@ export default function AdminPanel() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
+            background: "rgba(10, 14, 26, 0.65)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             backdropFilter: "blur(8px)",
             display: "flex",
             alignItems: "center",
@@ -7050,7 +7520,9 @@ export default function AdminPanel() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0, 0, 0, 0.75)",
+            background: "rgba(10, 14, 26, 0.65)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             backdropFilter: "blur(8px)",
             display: "flex",
             alignItems: "center",

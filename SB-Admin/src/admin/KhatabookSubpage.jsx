@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
 
 const TIME_FILTER_OPTIONS = [
   { id: "today", label: "Today" },
@@ -21,115 +22,114 @@ const formatDisplayDate = (isoStr) => {
   return `${dd}-${mm}-${yyyy}`;
 };
 
+const getRelativeDate = (daysAgo) => {
+  const date = new Date();
+  date.setDate(date.getDate() - daysAgo);
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return {
+    rawDate: `${yyyy}-${mm}-${dd}`,
+    date: `${dd} ${months[date.getMonth()]}, ${yyyy}`,
+  };
+};
+
 const INITIAL_KHATABOOK_TXNS = [
   {
     id: "KB-101",
-    date: "29 Oct, 2026",
-    rawDate: "2026-10-29",
+    ...getRelativeDate(0),
     type: "got", // "got" = You Got (Green)
     amount: 25000,
     note: "Advance payment for Diwali electronics order",
   },
   {
     id: "KB-102",
-    date: "28 Oct, 2026",
-    rawDate: "2026-10-28",
+    ...getRelativeDate(1),
     type: "give", // "give" = You Give (Red)
     amount: 8500,
     note: "Warehouse shipping & freight charges invoice",
   },
   {
     id: "KB-103",
-    date: "27 Oct, 2026",
-    rawDate: "2026-10-27",
+    ...getRelativeDate(2),
     type: "got",
     amount: 14200,
     note: "Wholesale retail accessories batch settlement",
   },
   {
     id: "KB-104",
-    date: "26 Oct, 2026",
-    rawDate: "2026-10-26",
+    ...getRelativeDate(4),
     type: "give",
     amount: 12000,
     note: "Server hosting & cloud security renewal",
   },
   {
     id: "KB-105",
-    date: "25 Oct, 2026",
-    rawDate: "2026-10-25",
+    ...getRelativeDate(5),
     type: "got",
     amount: 32000,
     note: "Bulk monitors dispatch receipt",
   },
   {
     id: "KB-106",
-    date: "24 Oct, 2026",
-    rawDate: "2026-10-24",
+    ...getRelativeDate(6),
     type: "give",
     amount: 4500,
     note: "Corrugated boxes & packing labels supply",
   },
   {
     id: "KB-107",
-    date: "20 Oct, 2026",
-    rawDate: "2026-10-20",
+    ...getRelativeDate(10),
     type: "got",
     amount: 48500,
     note: "Smartwatches distributor supply clearance",
   },
   {
     id: "KB-108",
-    date: "14 Oct, 2026",
-    rawDate: "2026-10-14",
+    ...getRelativeDate(16),
     type: "give",
     amount: 18000,
     note: "Monthly warehouse depot lease agreement",
   },
   {
     id: "KB-109",
-    date: "02 Oct, 2026",
-    rawDate: "2026-10-02",
+    ...getRelativeDate(28),
     type: "give",
     amount: 9800,
     note: "Marketing collateral prints and festival standees",
   },
   {
     id: "KB-110",
-    date: "18 Sep, 2026",
-    rawDate: "2026-09-18",
+    ...getRelativeDate(73),
     type: "got",
     amount: 65000,
     note: "Bulk Bluetooth earbuds regional supply consignment",
   },
   {
     id: "KB-111",
-    date: "10 Aug, 2026",
-    rawDate: "2026-08-10",
+    ...getRelativeDate(112),
     type: "give",
     amount: 35000,
     note: "Annual courier fleet retainer advance lock",
   },
   {
     id: "KB-112",
-    date: "15 May, 2026",
-    rawDate: "2026-05-15",
+    ...getRelativeDate(199),
     type: "give",
     amount: 54000,
     note: "Enterprise ERP software cloud multi-seat renewal",
   },
   {
     id: "KB-113",
-    date: "12 Dec, 2025",
-    rawDate: "2025-12-12",
+    ...getRelativeDate(353),
     type: "got",
     amount: 110000,
     note: "Year-end corporate gifting bulk merchandise sale",
   },
   {
     id: "KB-114",
-    date: "18 Nov, 2024",
-    rawDate: "2024-11-18",
+    ...getRelativeDate(742),
     type: "give",
     amount: 85000,
     note: "Raw material import supply batch advance",
@@ -140,6 +140,14 @@ export default function KhatabookSubpage() {
   const navigate = useNavigate();
 
   const [transactions, setTransactions] = useState(INITIAL_KHATABOOK_TXNS);
+
+  useEffect(() => {
+    apiFetch("/khatabook")
+      .then((data) => {
+        if (Array.isArray(data)) setTransactions(data);
+      })
+      .catch(() => { });
+  }, []);
   const [activeTab, setActiveTab] = useState("all"); // 'all', 'give', 'got'
   const [search, setSearch] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -277,7 +285,7 @@ export default function KhatabookSubpage() {
     setShowAddModal(true);
   };
 
-  const handleSubmitTransaction = (e) => {
+  const handleSubmitTransaction = async (e) => {
     e.preventDefault();
     const newErrors = {};
 
@@ -297,20 +305,26 @@ export default function KhatabookSubpage() {
       return;
     }
 
-    const today = new Date();
-    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const formattedDate = `${String(today.getDate()).padStart(2, "0")} ${months[today.getMonth()]}, ${today.getFullYear()}`;
+    try {
+      const created = await apiFetch("/khatabook", {
+        method: "POST",
+        body: JSON.stringify({ type: txnType, amount: numAmount, note: note.trim() }),
+      });
+      setTransactions([created, ...transactions]);
+    } catch {
+      const today = new Date();
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const formattedDate = `${String(today.getDate()).padStart(2, "0")} ${months[today.getMonth()]}, ${today.getFullYear()}`;
+      setTransactions([{
+        id: `KB-${100 + transactions.length + 1}`,
+        date: formattedDate,
+        rawDate: todayStr,
+        type: txnType,
+        amount: numAmount,
+        note: note.trim(),
+      }, ...transactions]);
+    }
 
-    const newTxn = {
-      id: `KB-${100 + transactions.length + 1}`,
-      date: formattedDate,
-      rawDate: todayStr,
-      type: txnType,
-      amount: numAmount,
-      note: note.trim(),
-    };
-
-    setTransactions([newTxn, ...transactions]);
     setShowAddModal(false);
     setAmount("");
     setNote("");
@@ -335,19 +349,11 @@ export default function KhatabookSubpage() {
           marginBottom: "1.75rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+        <div className="subpage-header-row">
           <button
             type="button"
-            className="btn btn-outline"
+            className="btn btn-outline subpage-back-btn"
             onClick={() => navigate("/finances")}
-            style={{
-              padding: "0.5rem 1rem",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              cursor: "pointer",
-              fontWeight: 600,
-            }}
           >
             ← Back to Finances
           </button>
@@ -467,7 +473,7 @@ export default function KhatabookSubpage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
           gap: "1.25rem",
           marginBottom: "1.75rem",
         }}
@@ -505,7 +511,7 @@ export default function KhatabookSubpage() {
                 <span>YOU GOT</span>
               </span>
               <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                {transactions.filter((t) => t.type === "got").length} entries
+                {periodTxns.filter((t) => t.type === "got").length} entries
               </span>
             </div>
             <div className="stat-value" style={{ color: "#34d399", margin: "0.75rem 0 0", fontSize: "2rem", fontWeight: 800 }}>
@@ -568,7 +574,7 @@ export default function KhatabookSubpage() {
                 <span>YOU GIVE</span>
               </span>
               <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                {transactions.filter((t) => t.type === "give").length} entries
+                {periodTxns.filter((t) => t.type === "give").length} entries
               </span>
             </div>
             <div className="stat-value" style={{ color: "#f87171", margin: "0.75rem 0 0", fontSize: "2rem", fontWeight: 800 }}>
@@ -715,7 +721,7 @@ export default function KhatabookSubpage() {
               transition: "all 0.2s ease",
             }}
           >
-            All ({transactions.length})
+            All ({periodTxns.length})
           </button>
 
           {/* BAR 2: YOU GIVE */}
@@ -735,7 +741,7 @@ export default function KhatabookSubpage() {
               transition: "all 0.2s ease",
             }}
           >
-            🔴 You Give ({transactions.filter((t) => t.type === "give").length})
+            🔴 You Give ({periodTxns.filter((t) => t.type === "give").length})
           </button>
 
           {/* BAR 3: YOU GOT */}
@@ -755,7 +761,7 @@ export default function KhatabookSubpage() {
               transition: "all 0.2s ease",
             }}
           >
-            🟢 You Got ({transactions.filter((t) => t.type === "got").length})
+            🟢 You Got ({periodTxns.filter((t) => t.type === "got").length})
           </button>
         </div>
       </div>
@@ -883,7 +889,7 @@ export default function KhatabookSubpage() {
                   <label style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.5rem", display: "block" }}>
                     Select Transaction Type <span style={{ color: "#ef4444" }}>*</span>
                   </label>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem" }}>
+                  <div className="responsive-pair-grid" style={{ gap: "0.75rem" }}>
                     {/* GOT BUTTON */}
                     <button
                       type="button"

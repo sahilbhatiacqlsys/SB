@@ -4,7 +4,20 @@ import { useNavigate } from "react-router-dom";
 // Mock customer data
 export const INITIAL_CUSTOMERS = [
   {
-    id: "CUST-1001",
+    id: "#CUST-1007",
+    name: "Sahil Bhatia",
+    email: "sahil@example.com",
+    phone: "+91 98765 43210",
+    location: "Noida, UP",
+    joinedDate: "10 Sep, 2024",
+    ordersCount: 2,
+    totalSpent: "₹16,509",
+    status: "active",
+    avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
+    notes: "Loyal customer, tech and runner lifestyle products enthusiast.",
+  },
+  {
+    id: "#CUST-1001",
     name: "Alex Morgan",
     email: "alex.m@example.com",
     phone: "+91 98765 43210",
@@ -17,7 +30,7 @@ export const INITIAL_CUSTOMERS = [
     city: "Mumbai, MH",
   },
   {
-    id: "CUST-1002",
+    id: "#CUST-1002",
     name: "Sophia Patel",
     email: "sophia.patel@gmail.com",
     phone: "+91 98220 11994",
@@ -30,7 +43,7 @@ export const INITIAL_CUSTOMERS = [
     city: "Bengaluru, KA",
   },
   {
-    id: "CUST-1003",
+    id: "#CUST-1003",
     name: "Rahul Verma",
     email: "rahul.v@outlook.com",
     phone: "+91 97110 55432",
@@ -43,7 +56,7 @@ export const INITIAL_CUSTOMERS = [
     city: "Delhi, DL",
   },
   {
-    id: "CUST-1004",
+    id: "#CUST-1004",
     name: "Elena Rostova",
     email: "elena.design@icloud.com",
     phone: "+91 99401 23890",
@@ -56,7 +69,7 @@ export const INITIAL_CUSTOMERS = [
     city: "Goa, GA",
   },
   {
-    id: "CUST-1005",
+    id: "#CUST-1005",
     name: "Marcus Chen",
     email: "mchen@techflow.io",
     phone: "+91 94520 88219",
@@ -69,7 +82,7 @@ export const INITIAL_CUSTOMERS = [
     city: "Hyderabad, TS",
   },
   {
-    id: "CUST-1006",
+    id: "#CUST-1006",
     name: "Pooja Sharma",
     email: "pooja.sharma99@yahoo.com",
     phone: "+91 91234 56789",
@@ -124,7 +137,7 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
       </div>
 
       {/* 3 Metric Stat Cards: Identical icon box styling as other pages, without vs and % */}
-      <div className="stats-row" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+      <div className="stats-row stats-row-3">
         {/* TOTAL CUSTOMERS */}
         <div className="stat-card" style={{ borderLeft: "3px solid var(--purple)" }}>
           <div className="stat-header">

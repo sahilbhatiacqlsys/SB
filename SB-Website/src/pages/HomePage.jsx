@@ -32,29 +32,45 @@ export default function HomePage() {
   const footwearDrops = products.filter((p) => p.categorySlug === "shoes").slice(0, 4);
   const under5000Deals = products.filter((p) => p.price <= 5000).slice(0, 4);
 
-  // Setup 3D Scroll Intersection Observer
+  // Setup Scroll Intersection Observer with instant fallback
   useEffect(() => {
+    // If IntersectionObserver is not supported, reveal all immediately
+    if (!("IntersectionObserver" in window)) {
+      document.querySelectorAll(".scroll-reveal").forEach((el) => el.classList.add("visible"));
+      return;
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
             entry.target.classList.add("visible");
+            observer.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0.05, rootMargin: "50px 0px 50px 0px" }
     );
 
     const elements = document.querySelectorAll(".scroll-reveal");
     elements.forEach((el) => observer.observe(el));
 
-    return () => observer.disconnect();
+    // Fail-safe: Reveal all elements after 400ms to guarantee no blank content on fast scroll or mobile
+    const timer = setTimeout(() => {
+      document.querySelectorAll(".scroll-reveal").forEach((el) => el.classList.add("visible"));
+    }, 400);
+
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+    };
   }, [displayedTrendingProducts, selectedCat]);
 
   return (
     <div className="animate-fade-in" style={{ paddingBottom: "4rem" }}>
       {/* ════════ HERO SECTION ════════ */}
       <section
+        className="hero-section"
         style={{
           position: "relative",
           minHeight: "82vh",
@@ -91,7 +107,7 @@ export default function HomePage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
             gap: "3rem",
             alignItems: "center",
             width: "100%",
@@ -159,8 +175,9 @@ export default function HomePage() {
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "1.75rem",
-                marginTop: "3rem",
+                flexWrap: "wrap",
+                gap: "1.25rem 1.75rem",
+                marginTop: "2.5rem",
                 paddingTop: "1.5rem",
                 borderTop: "1px solid rgba(255, 255, 255, 0.08)"
               }}
@@ -183,7 +200,6 @@ export default function HomePage() {
               style={{
                 width: "100%",
                 maxWidth: "460px",
-                height: "520px",
                 borderRadius: "28px",
                 overflow: "hidden",
                 position: "relative",
@@ -191,7 +207,7 @@ export default function HomePage() {
                 border: "1px solid rgba(139, 92, 246, 0.35)",
                 background: "#0c101d"
               }}
-              className="animate-float"
+              className="animate-float hero-visual-card"
             >
               <img
                 src="https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=1000&auto=format&fit=crop&q=80"
@@ -404,8 +420,8 @@ export default function HomePage() {
                     {cat.id === "all"
                       ? "Explore complete collection across all gear"
                       : cat.subCategories
-                      ? cat.subCategories.map((s) => s.name).slice(0, 2).join(", ") + " & more"
-                      : "Flagship series"}
+                        ? cat.subCategories.map((s) => s.name).slice(0, 2).join(", ") + " & more"
+                        : "Flagship series"}
                   </p>
                 </div>
 
@@ -546,7 +562,7 @@ export default function HomePage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 265px), 1fr))",
               gap: "1.75rem"
             }}
           >
@@ -560,10 +576,9 @@ export default function HomePage() {
       {/* ════════ PROMOTIONAL VIP BANNER (CYBER25 COUPON) ════════ */}
       <section className="scroll-reveal" style={{ maxWidth: "1280px", margin: "0 auto 4.5rem", padding: "0 1.5rem" }}>
         <div
-          className="glass-panel"
+          className="glass-panel promo-banner-panel"
           style={{
             borderRadius: "24px",
-            padding: "3rem 2.5rem",
             position: "relative",
             overflow: "hidden",
             background: "linear-gradient(135deg, rgba(139, 92, 246, 0.25) 0%, rgba(6, 182, 212, 0.15) 100%)",
@@ -574,7 +589,7 @@ export default function HomePage() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
               gap: "2rem",
               alignItems: "center"
             }}
@@ -633,7 +648,7 @@ export default function HomePage() {
 
       {/* ════════ BEST SELLERS SECTION ════════ */}
       <section className="scroll-reveal" style={{ maxWidth: "1280px", margin: "0 auto 4.5rem", padding: "0 1.5rem" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "2rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "2rem", flexWrap: "wrap", gap: "1rem" }}>
           <div>
             <span className="badge badge-emerald" style={{ marginBottom: "0.5rem" }}>Top Rated</span>
             <h2 style={{ fontSize: "2rem", color: "#fff" }}>Customer Favorites &amp; Top Picks</h2>
@@ -646,7 +661,7 @@ export default function HomePage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 265px), 1fr))",
             gap: "1.75rem"
           }}
         >
@@ -685,7 +700,7 @@ export default function HomePage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 265px), 1fr))",
             gap: "1.75rem"
           }}
         >
@@ -724,7 +739,7 @@ export default function HomePage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 265px), 1fr))",
             gap: "1.75rem"
           }}
         >
@@ -763,7 +778,7 @@ export default function HomePage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 265px), 1fr))",
             gap: "1.75rem"
           }}
         >

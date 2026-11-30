@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import "./login.css";
 import ecommerceHero from "../assets/ecommerce_login_hero.jpg";
+import { apiFetch } from "../api/client";
 
 export default function LoginPage({ onLoginSuccess }) {
   const [email, setEmail] = useState("");
@@ -10,41 +11,49 @@ export default function LoginPage({ onLoginSuccess }) {
   const [passwordError, setPasswordError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Email format validator
-  const isValidEmail = (val) => {
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
+  // Email or 'admin' username validator
+  const isValidEmailOrAdmin = (val) => {
+    const trimmed = val.trim().toLowerCase();
+    return trimmed === "admin" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setEmailError("");
     setPasswordError("");
 
-    // Step 1: Check if email is entered
     if (!email.trim()) {
-      setEmailError("Please enter your email address.");
+      setEmailError("Please enter your email address or admin ID.");
       return;
     }
 
-    // Step 2: Check if email is valid format
-    if (!isValidEmail(email)) {
-      setEmailError("Please enter a valid email address (e.g. admin@sbstore.com).");
+    if (!isValidEmailOrAdmin(email)) {
+      setEmailError("Please enter a valid email address (e.g. admin@sb.com) or 'admin'.");
       return;
     }
 
-    // Step 3: Check if password is entered
     if (!password) {
       setPasswordError("Please enter your password.");
       return;
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      if (onLoginSuccess) {
-        onLoginSuccess({ email });
+    try {
+      const data = await apiFetch("/auth/admin/login", {
+        method: "POST",
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      if (data.token) {
+        localStorage.setItem("sb_admin_token", data.token);
       }
-    }, 600);
+      if (onLoginSuccess) {
+        onLoginSuccess(data.admin || { email });
+      }
+    } catch (err) {
+      setPasswordError(err.message || "Invalid email/ID or password.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

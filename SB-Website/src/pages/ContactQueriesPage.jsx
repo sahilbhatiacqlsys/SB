@@ -3,6 +3,11 @@ import React, { useState, useEffect } from "react";
 import { useStore } from "../context/StoreContext";
 import { MessageSquare, Send, CheckCircle, User, Mail, Phone, Lock, ChevronRight, X, Clock } from "lucide-react";
 
+const formatQueryDisplayId = (id) => {
+  if (!id) return "";
+  return id.startsWith("#") ? id : "#" + id;
+};
+
 export default function ContactQueriesPage() {
   const { queries, submitQuery, replyToQuery, user } = useStore();
 
@@ -124,7 +129,7 @@ export default function ContactQueriesPage() {
   };
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
+    <div className="animate-fade-in page-wrap">
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
         <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem" }}>
@@ -138,7 +143,7 @@ export default function ContactQueriesPage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))",
           gap: "2.5rem",
           alignItems: "flex-start"
         }}
@@ -397,16 +402,15 @@ export default function ContactQueriesPage() {
                             borderRadius: "5px"
                           }}
                         >
-                          {q.id}
+                          {formatQueryDisplayId(q.id)}
                         </code>
                         <span
-                          className={`badge ${
-                            isResolved
-                              ? "badge-emerald"
-                              : q.status === "Replied by Admin"
+                          className={`badge ${isResolved
+                            ? "badge-emerald"
+                            : q.status === "Replied by Admin"
                               ? "badge-cyan"
                               : "badge-purple"
-                          }`}
+                            }`}
                           style={{
                             fontSize: "0.72rem",
                             padding: "2px 7px",
@@ -416,14 +420,14 @@ export default function ContactQueriesPage() {
                               isResolved
                                 ? "rgba(16, 185, 129, 0.15)"
                                 : q.status === "Replied by Admin"
-                                ? "rgba(6, 182, 212, 0.15)"
-                                : "rgba(139, 92, 246, 0.15)",
+                                  ? "rgba(6, 182, 212, 0.15)"
+                                  : "rgba(139, 92, 246, 0.15)",
                             color:
                               isResolved
                                 ? "#34d399"
                                 : q.status === "Replied by Admin"
-                                ? "#38bdf8"
-                                : "#c4b5fd"
+                                  ? "#38bdf8"
+                                  : "#c4b5fd"
                           }}
                         >
                           {q.status}
@@ -502,9 +506,9 @@ export default function ContactQueriesPage() {
             position: "fixed",
             inset: 0,
             zIndex: 9999,
-            backgroundColor: "rgba(10, 15, 29, 0.75)",
-            backdropFilter: "blur(14px)",
-            WebkitBackdropFilter: "blur(14px)",
+            backgroundColor: "rgba(10, 15, 29, 0.65)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -553,16 +557,15 @@ export default function ContactQueriesPage() {
                       borderRadius: "8px"
                     }}
                   >
-                    {viewingTicket.id}
+                    {formatQueryDisplayId(viewingTicket.id)}
                   </code>
                   <span
-                    className={`badge ${
-                      viewingTicket.status === "Resolved"
-                        ? "badge-emerald"
-                        : viewingTicket.status === "Replied by Admin"
+                    className={`badge ${viewingTicket.status === "Resolved"
+                      ? "badge-emerald"
+                      : viewingTicket.status === "Replied by Admin"
                         ? "badge-cyan"
                         : "badge-purple"
-                    }`}
+                      }`}
                     style={{
                       fontSize: "0.78rem",
                       padding: "4px 10px",
@@ -572,20 +575,20 @@ export default function ContactQueriesPage() {
                         viewingTicket.status === "Resolved"
                           ? "rgba(16, 185, 129, 0.2)"
                           : viewingTicket.status === "Replied by Admin"
-                          ? "rgba(6, 182, 212, 0.2)"
-                          : "rgba(139, 92, 246, 0.2)",
+                            ? "rgba(6, 182, 212, 0.2)"
+                            : "rgba(139, 92, 246, 0.2)",
                       color:
                         viewingTicket.status === "Resolved"
                           ? "#34d399"
                           : viewingTicket.status === "Replied by Admin"
-                          ? "#38bdf8"
-                          : "#c4b5fd",
+                            ? "#38bdf8"
+                            : "#c4b5fd",
                       border:
                         viewingTicket.status === "Resolved"
                           ? "1px solid rgba(16, 185, 129, 0.4)"
                           : viewingTicket.status === "Replied by Admin"
-                          ? "1px solid rgba(6, 182, 212, 0.4)"
-                          : "1px solid rgba(139, 92, 246, 0.4)"
+                            ? "1px solid rgba(6, 182, 212, 0.4)"
+                            : "1px solid rgba(139, 92, 246, 0.4)"
                     }}
                   >
                     {viewingTicket.status}

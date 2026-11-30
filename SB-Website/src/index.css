@@ -56,7 +56,7 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
   position: relative;
-  background-image: 
+  background-image:
     radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.12) 0%, transparent 40%),
     radial-gradient(circle at 85% 60%, rgba(6, 182, 212, 0.08) 0%, transparent 45%),
     radial-gradient(circle at 50% 90%, rgba(244, 63, 94, 0.06) 0%, transparent 40%);
@@ -64,7 +64,12 @@ body {
 }
 
 /* Typography */
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-display);
   font-weight: 700;
   line-height: 1.2;
@@ -86,68 +91,124 @@ button {
 
 /* Animations Keyframes */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(20px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes fadeInDown {
-  from { opacity: 0; transform: translateY(-20px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes floatSlow {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: perspective(1000px) translateY(0px) rotateX(0deg) rotateY(0deg);
   }
+
   25% {
     transform: perspective(1000px) translateY(-10px) rotateX(2deg) rotateY(-3deg);
   }
+
   50% {
     transform: perspective(1000px) translateY(-16px) rotateX(-2deg) rotateY(3deg);
   }
+
   75% {
     transform: perspective(1000px) translateY(-8px) rotateX(1deg) rotateY(-2deg);
   }
 }
 
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 15px rgba(139, 92, 246, 0.35); }
-  50% { box-shadow: 0 0 35px rgba(139, 92, 246, 0.7), 0 0 15px rgba(6, 182, 212, 0.4); }
+
+  0%,
+  100% {
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.35);
+  }
+
+  50% {
+    box-shadow: 0 0 35px rgba(139, 92, 246, 0.7), 0 0 15px rgba(6, 182, 212, 0.4);
+  }
 }
 
 @keyframes otpFillPop {
-  0% { transform: scale(0.85); box-shadow: 0 0 0 rgba(139, 92, 246, 0); }
-  50% { transform: scale(1.12); box-shadow: 0 0 25px rgba(139, 92, 246, 0.8), 0 0 10px rgba(56, 189, 248, 0.6); }
-  100% { transform: scale(1); box-shadow: 0 0 15px rgba(139, 92, 246, 0.4); }
+  0% {
+    transform: scale(0.85);
+    box-shadow: 0 0 0 rgba(139, 92, 246, 0);
+  }
+
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 25px rgba(139, 92, 246, 0.8), 0 0 10px rgba(56, 189, 248, 0.6);
+  }
+
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
+  }
 }
 
 @keyframes floatCard3D {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: perspective(1200px) rotateY(0deg) rotateX(0deg) translateY(0);
   }
+
   50% {
     transform: perspective(1200px) rotateY(-4deg) rotateX(3deg) translateY(-8px);
   }
 }
 
 @keyframes tiltGlow {
-  0%, 100% {
+
+  0%,
+  100% {
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 25px rgba(139, 92, 246, 0.25);
   }
+
   50% {
     box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8), 0 0 45px rgba(139, 92, 246, 0.45);
   }
 }
 
 @keyframes gradientShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 /* Utility Animation & 3D Depth Classes */
@@ -170,10 +231,14 @@ button {
 
 /* Cute Micro Animations & Loaders */
 @keyframes cuteBounce {
-  0%, 80%, 100% {
+
+  0%,
+  80%,
+  100% {
     transform: scale(0.6) translateY(0);
     opacity: 0.5;
   }
+
   40% {
     transform: scale(1.15) translateY(-6px);
     opacity: 1;
@@ -181,10 +246,13 @@ button {
 }
 
 @keyframes cuteFloatPulse {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0) scale(1);
     box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
   }
+
   50% {
     transform: translateY(-5px) scale(1.06);
     box-shadow: 0 0 25px rgba(56, 189, 248, 0.6);
@@ -192,9 +260,20 @@ button {
 }
 
 @keyframes cutePopperBurst {
-  0% { transform: scale(0.7) rotate(-15deg); opacity: 0; }
-  50% { transform: scale(1.2) rotate(10deg); opacity: 1; }
-  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  0% {
+    transform: scale(0.7) rotate(-15deg);
+    opacity: 0;
+  }
+
+  50% {
+    transform: scale(1.2) rotate(10deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
 }
 
 .cute-bounce-dots {
@@ -252,14 +331,30 @@ button {
 /* Scroll reveal 3D effect classes */
 .scroll-reveal {
   opacity: 0;
-  transform: perspective(1000px) translateY(35px) rotateX(4deg);
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity, transform;
+  transform: translateY(20px);
+  transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .scroll-reveal.visible {
-  opacity: 1;
-  transform: perspective(1000px) translateY(0) rotateX(0deg);
+  opacity: 1 !important;
+  transform: translateY(0) !important;
+}
+
+/* Fail-safe: Always visible on mobile/tablets or when user prefers reduced motion */
+@media (max-width: 960px) {
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 /* 3D Floating Orbs for Ambient Depth */
@@ -273,9 +368,11 @@ button {
   animation: floatSlow 12s ease-in-out infinite alternate;
 }
 
-/* Smooth Scrolling */
+/* Smooth Scrolling & Viewport Overflow Protection */
 html {
   scroll-behavior: smooth;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 /* 3D Glassmorphism & Depth System */
@@ -426,7 +523,8 @@ html {
   opacity: 1 !important;
 }
 
-input::placeholder, textarea::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: #94a3b8 !important;
   opacity: 1 !important;
 }
@@ -448,4 +546,119 @@ input::placeholder, textarea::placeholder {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(139, 92, 246, 0.6);
+}
+
+/* ════════ Responsive Layout Utilities & Breakpoints ════════ */
+.page-wrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 5rem;
+}
+
+.responsive-pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.responsive-sticky-panel {
+  position: sticky;
+  top: 100px;
+}
+
+.hero-visual-card {
+  height: 520px;
+}
+
+.promo-banner-panel {
+  padding: 3rem 2.5rem;
+}
+
+@media (max-width: 960px) {
+  .responsive-sticky-panel {
+    position: static !important;
+    top: auto !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .page-wrap {
+    padding: 1.5rem 1rem 3.5rem !important;
+  }
+
+  .hero-section {
+    min-height: auto !important;
+    padding: 2rem 1rem 2.5rem !important;
+  }
+
+  .hero-visual-card {
+    height: 360px !important;
+    border-radius: 20px !important;
+  }
+
+  .promo-banner-panel {
+    padding: 1.75rem 1.25rem !important;
+  }
+
+  .glass-panel {
+    padding: 1.25rem !important;
+    border-radius: 16px !important;
+  }
+
+  .responsive-pair-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .cart-item-card {
+    display: grid !important;
+    grid-template-columns: 72px 1fr !important;
+    align-items: center !important;
+    gap: 0.9rem !important;
+  }
+
+  .cart-item-card > a:first-child img {
+    width: 72px !important;
+    height: 72px !important;
+  }
+
+  .cart-item-actions {
+    grid-column: 1 / -1 !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+    padding-top: 0.5rem !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+  }
+
+  .mobile-stack-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+
+  .product-detail-img-box {
+    height: 320px !important;
+  }
+
+  .order-timeline-step-label {
+    font-size: 0.68rem !important;
+  }
+
+  .shop-toolbar-controls {
+    width: 100% !important;
+  }
+
+  .shop-search-box {
+    flex: 1 1 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  h1 {
+    font-size: clamp(1.6rem, 6vw, 2.2rem) !important;
+  }
+
+  h2 {
+    font-size: clamp(1.35rem, 5vw, 1.8rem) !important;
+  }
 }
