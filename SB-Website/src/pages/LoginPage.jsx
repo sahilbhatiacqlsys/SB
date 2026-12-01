@@ -2,6 +2,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
+import { apiFetch } from "../api/client";
 import { Phone, ArrowRight, ShieldCheck, ArrowLeft, CheckCircle2, User, Mail, AlertTriangle } from "lucide-react";
 import CuteLoader from "../components/CuteLoader";
 import { firePartyPopper, fireMiniSparkles } from "../utils/confetti";
@@ -14,6 +15,12 @@ export default function LoginPage() {
   // Redirect destination after login (e.g., checkout or profile)
   const queryParams = new URLSearchParams(location.search);
   const redirectTarget = queryParams.get("redirect") || "/";
+
+  useEffect(() => {
+    if (user) {
+      navigate(redirectTarget, { replace: true });
+    }
+  }, [user, navigate, redirectTarget]);
 
   // Step 1: Phone input | Step 2: OTP verification | Step 3: Mandatory Name & Email onboarding
   const [step, setStep] = useState(1);
@@ -78,6 +85,20 @@ export default function LoginPage() {
     };
   }, []);
 
+  // Intercept browser Back button on login page
+  useEffect(() => {
+    window.history.pushState(null, "", window.location.href);
+    const handlePopState = () => {
+      window.history.pushState(null, "", window.location.href);
+      setPendingTarget(redirectTarget || "/");
+      setShowWarningModal(true);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, [redirectTarget]);
+
   // Auto-focus next OTP digit input
   const handleOtpChange = (index, value) => {
     if (!/^\d*$/.test(value)) return;
@@ -97,7 +118,7 @@ export default function LoginPage() {
     }
   };
 
-  const handlePhoneSubmit = (e) => {
+  const handlePhoneSubmit = async (e) => {
     e.preventDefault();
     const cleanPhone = phone.replace(/\D/g, "");
 
@@ -108,14 +129,21 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     setError("");
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setStep(2);
-      showToast("Demo OTP sent! Use: 1111 ✨");
-    }, 400);
+    try {
+      const check = await apiFetch(`/auth/check-phone?phone=${encodeURIComponent(cleanPhone)}`);
+      if (check && check.registered && check.status && check.status !== "active") {
+        setIsSubmitting(false);
+        setError(`Your account is ${check.status}. Please contact support.`);
+        return;
+      }
+    } catch {}
+
+    setIsSubmitting(false);
+    setStep(2);
+    showToast("Demo OTP sent! Use: 1111 ✨");
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const enteredOtp = otp.join("");
 
@@ -131,14 +159,30 @@ export default function LoginPage() {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      // Move to mandatory profile details step (Name and Email required)
-      setStep(3);
-      setError("");
-      fireMiniSparkles(0.5, 0.4);
-      showToast("OTP verified! Please complete your name & email. ✨");
-    }, 450);
+    try {
+      const check = await apiFetch(`/auth/check-phone?phone=${encodeURIComponent(phone)}`);
+      if (check && check.registered) {
+        if (check.status && check.status !== "active") {
+          setIsSubmitting(false);
+          setError(`Your account is ${check.status}. Please contact support.`);
+          return;
+        }
+        // Existing active user: log in directly without asking Name & Email again
+        loginWithPhone(`+91 ${phone}`);
+        setIsSubmitting(false);
+        setError("");
+        fireMiniSparkles(0.5, 0.4);
+        navigate(redirectTarget, { replace: true });
+        return;
+      }
+    } catch { }
+
+    setIsSubmitting(false);
+    // New user: move to profile details step (Name and Email required)
+    setStep(3);
+    setError("");
+    fireMiniSparkles(0.5, 0.4);
+    showToast("OTP verified! Please complete your name & email. ✨");
   };
 
   const handleCompleteOnboarding = (e) => {
@@ -398,8 +442,8 @@ export default function LoginPage() {
                         border: error
                           ? "2px solid #f87171"
                           : isFilled
-                          ? "2px solid #a78bfa"
-                          : "1.5px solid rgba(255, 255, 255, 0.12)",
+                            ? "2px solid #a78bfa"
+                            : "1.5px solid rgba(255, 255, 255, 0.12)",
                         color: "#fff",
                         fontSize: "1.6rem",
                         fontWeight: 900,
@@ -508,7 +552,7 @@ export default function LoginPage() {
         {step === 3 && (
           <form onSubmit={handleCompleteOnboarding} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
             <div style={{ padding: "0.6rem 0.9rem", borderRadius: "10px", background: "rgba(139, 92, 246, 0.15)", border: "1px solid rgba(139, 92, 246, 0.3)", fontSize: "0.82rem", color: "#e2e8f0" }}>
-              📱 Verified Mobile: <strong style={{ color: "#fff" }}>+91 {phone}</strong>
+              📱 Verified Mobile: <strong style={{ color: "#fff", letterSpacing: "0.5px" }}>+91 {"•".repeat(Math.max(0, phone.replace(/\D/g, "").length - 4))}{phone.slice(-4)}</strong>
             </div>
 
             {/* Mandatory Full Name */}

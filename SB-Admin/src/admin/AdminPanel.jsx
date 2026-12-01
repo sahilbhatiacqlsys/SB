@@ -3036,6 +3036,7 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
   const [description, setDescription] = useState(existingCategory ? (existingCategory.description || "") : "");
   const [status, setStatus] = useState(existingCategory ? existingCategory.status : "");
   const [subCategories, setSubCategories] = useState(existingCategory?.subCategories ? [...existingCategory.subCategories] : []);
+  const [dragSubIdx, setDragSubIdx] = useState(null);
   const [newSubCategoryInput, setNewSubCategoryInput] = useState("");
   const [formError, setFormError] = useState("");
   const [errors, setErrors] = useState({});
@@ -3415,21 +3416,46 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
               </span>
             ) : (
               subCategories.map((sc, idx) => (
-                <span
-                  key={idx}
+                <div
+                  key={`${sc}-${idx}`}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragSubIdx(idx);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(idx));
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const fromIdx = dragSubIdx !== null ? dragSubIdx : Number(e.dataTransfer.getData("text/plain"));
+                    setDragSubIdx(null);
+                    if (isNaN(fromIdx) || fromIdx === idx) return;
+                    const next = [...subCategories];
+                    const [moved] = next.splice(fromIdx, 1);
+                    next.splice(idx, 0, moved);
+                    setSubCategories(next);
+                  }}
+                  onDragEnd={() => setDragSubIdx(null)}
+                  title="Drag to reorder"
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
                     gap: "6px",
-                    background: "rgba(139, 92, 246, 0.15)",
+                    background: dragSubIdx === idx ? "rgba(139, 92, 246, 0.35)" : "rgba(139, 92, 246, 0.15)",
                     border: "1px solid rgba(139, 92, 246, 0.35)",
                     color: "var(--purple-light)",
                     fontSize: "0.82rem",
                     fontWeight: 600,
                     padding: "4px 10px",
                     borderRadius: "20px",
+                    cursor: "grab",
+                    userSelect: "none",
                   }}
                 >
+                  <span style={{ opacity: 0.85, fontSize: "0.95rem", color: "#c4b5fd", letterSpacing: "0px" }}>⋮⋮</span>
                   <span>{sc}</span>
                   <button
                     type="button"
@@ -3449,7 +3475,7 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
                   >
                     ×
                   </button>
-                </span>
+                </div>
               ))
             )}
           </div>
@@ -3580,34 +3606,49 @@ export default function AdminPanel() {
     window.scrollTo(0, 0);
   }, [location.pathname, location.search]);
 
-  const [productsList, setProductsList] = useState(PRODUCTS);
+  const [productsList, setProductsList] = useState([]);
   const [productStatusFilter, setProductStatusFilter] = useState("all"); // 'all' | 'active' | 'draft' | 'archived'
   const [productStockFilter, setProductStockFilter] = useState(""); // "" (None) | "10" | "30" | "50" | "100"
   const [productSearch, setProductSearch] = useState("");
 
   // Categories State
-  const [categoriesList, setCategoriesList] = useState(CATEGORIES);
+  const [categoriesList, setCategoriesList] = useState([]);
   const [catStatusFilter, setCatStatusFilter] = useState("all"); // 'all' | 'active' | 'inactive' | 'archived'
   const [catSearch, setCatSearch] = useState("");
   const [categoryToArchive, setCategoryToArchive] = useState(null);
 
   // Customers State
-  const [customersList, setCustomersList] = useState(INITIAL_CUSTOMERS);
+  const [customersList, setCustomersList] = useState([]);
   const [selected, setSelected] = useState(new Set([3, 4]));
   const [timeFilter, setTimeFilter] = useState("1month");
   const [customStartDate, setCustomStartDate] = useState("");
   const [customEndDate, setCustomEndDate] = useState("");
 
   // Notifications State
-  const [notifications, setNotifications] = useState(NOTIFICATIONS_DATA);
+  const [notifications, setNotifications] = useState([]);
 
   // Hydrate core Admin datasets from live MySQL backend
   useEffect(() => {
-    apiFetch("/products").then((d) => Array.isArray(d) && d.length > 0 && setProductsList(d)).catch(() => {});
-    apiFetch("/categories").then((d) => Array.isArray(d) && d.length > 0 && setCategoriesList(d)).catch(() => {});
-    apiFetch("/customers").then((d) => Array.isArray(d) && d.length > 0 && setCustomersList(d)).catch(() => {});
-    apiFetch("/orders").then((d) => Array.isArray(d) && d.length > 0 && setOrdersList(d)).catch(() => {});
-    apiFetch("/notifications").then((d) => Array.isArray(d) && d.length > 0 && setNotifications(d)).catch(() => {});
+    apiFetch("/products").then((d) => Array.isArray(d) && setProductsList(d)).catch(() => { });
+    apiFetch("/categories").then((d) => Array.isArray(d) && setCategoriesList(d)).catch(() => { });
+    apiFetch("/customers").then((d) => Array.isArray(d) && setCustomersList(d)).catch(() => { });
+    apiFetch("/orders").then((d) => Array.isArray(d) && setOrdersList(d)).catch(() => { });
+    apiFetch("/notifications").then((d) => Array.isArray(d) && setNotifications(d)).catch(() => { });
+    apiFetch("/activity-logs").then((d) => {
+      if (Array.isArray(d) && d.length > 0) {
+        setActivityLogs(d.map((l) => ({
+          id: `ACT-${l.id}`,
+          action: l.action,
+          category: l.category || "System",
+          details: l.details || "",
+          admin: l.actor || "Admin",
+          time: l.timestamp ? new Date(l.timestamp).toLocaleString() : "Just now",
+          timestamp: l.timestamp,
+          icon: "📋",
+          color: "#a78bfa",
+        })));
+      }
+    }).catch(() => { });
   }, []);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifTab, setNotifTab] = useState("all"); // 'all' | 'unread'
@@ -3836,7 +3877,7 @@ export default function AdminPanel() {
   const [orderDateRangeError, setOrderDateRangeError] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
   // Orders state (editable for manual shippingMethod, status, trackingNumber)
-  const [ordersList, setOrdersList] = useState(ALL_ORDERS);
+  const [ordersList, setOrdersList] = useState([]);
 
   const handleOrderCustomStartDateChange = (val) => {
     if (orderCustomEndDate && val && val > orderCustomEndDate) {
@@ -3883,7 +3924,7 @@ export default function AdminPanel() {
           apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
             method: "PUT",
             body: JSON.stringify({ status: value, shippingMethod: "", trackingNumber: "" }),
-          }).catch(() => {});
+          }).catch(() => { });
           return {
             ...o,
             status: value,
@@ -3894,7 +3935,7 @@ export default function AdminPanel() {
         apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
           method: "PUT",
           body: JSON.stringify({ [field]: value }),
-        }).catch(() => {});
+        }).catch(() => { });
         return { ...o, [field]: value };
       })
     );
@@ -4090,7 +4131,7 @@ export default function AdminPanel() {
     apiFetch(`/products/${productToArchive.id}`, {
       method: "PUT",
       body: JSON.stringify({ status: newStatus }),
-    }).catch(() => {});
+    }).catch(() => { });
     setProductsList(prev =>
       prev.map(p => (p.id === productToArchive.id ? { ...p, status: newStatus } : p))
     );
@@ -4104,7 +4145,7 @@ export default function AdminPanel() {
           method: "PUT",
           body: JSON.stringify(categoryPayload),
         });
-      } catch {}
+      } catch { }
       setCategoriesList(prev => prev.map(c => (c.id === categoryPayload.id ? categoryPayload : c)));
       logAdminAction("Category Updated", "Categories", `Updated details for '${categoryPayload.name}' (Sub-cats: ${categoryPayload.subCategories?.length || 0})`, "✏️", "#38bdf8");
     } else {
@@ -4131,7 +4172,7 @@ export default function AdminPanel() {
     apiFetch(`/categories/${categoryToArchive.id}`, {
       method: "PUT",
       body: JSON.stringify({ status: newStatus }),
-    }).catch(() => {});
+    }).catch(() => { });
     setCategoriesList(prev =>
       prev.map(c => (c.id === categoryToArchive.id ? { ...c, status: newStatus } : c))
     );
@@ -5270,11 +5311,36 @@ export default function AdminPanel() {
                             </td>
                           </tr>
                         ) : (
-                          filteredCategories.map(c => (
-                            <tr key={c.id}>
+                          filteredCategories.map((c) => (
+                            <tr
+                              key={c.id}
+                              draggable
+                              onDragStart={(e) => e.dataTransfer.setData("text/plain", String(c.id))}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                const draggedId = e.dataTransfer.getData("text/plain");
+                                const fromIdx = categoriesList.findIndex(x => String(x.id) === draggedId);
+                                const toIdx = categoriesList.findIndex(x => x.id === c.id);
+                                if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+                                const next = [...categoriesList];
+                                const [moved] = next.splice(fromIdx, 1);
+                                next.splice(toIdx, 0, moved);
+                                setCategoriesList(next);
+                                apiFetch("/categories/reorder", {
+                                  method: "PUT",
+                                  body: JSON.stringify({ orderedIds: next.map(x => x.id) }),
+                                }).catch(() => { });
+                              }}
+                              style={{ cursor: "grab" }}
+                              title="Drag row to reorder category"
+                            >
                               <td style={{ textAlign: "center" }}>
-                                <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.92rem" }}>
-                                  {c.name}
+                                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                                  <span style={{ color: "#a78bfa", fontSize: "1.15rem", padding: "2px 6px", letterSpacing: "0px", cursor: "grab" }}>⋮⋮</span>
+                                  <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.92rem" }}>
+                                    {c.name}
+                                  </div>
                                 </div>
                               </td>
                               <td style={{ textAlign: "center", maxWidth: "240px" }}>
@@ -6377,9 +6443,19 @@ export default function AdminPanel() {
                       ) : (
                         /* ─── Profile Edit Form (Only Name & Profile Picture) ─── */
                         <form
-                          onSubmit={(e) => {
+                          onSubmit={async (e) => {
                             e.preventDefault();
                             if (!profileEditName.trim()) return;
+                            try {
+                              await apiFetch("/auth/admin/profile", {
+                                method: "PUT",
+                                body: JSON.stringify({
+                                  email: profileUser.email,
+                                  name: profileEditName.trim(),
+                                  avatar: profileEditAvatar,
+                                }),
+                              });
+                            } catch { }
                             setProfileUser(prev => ({
                               ...prev,
                               name: profileEditName.trim(),
@@ -6577,7 +6653,7 @@ export default function AdminPanel() {
                   {/* ════════ TAB 2: CHANGE PASSWORD ════════ */}
                   {activeProfileTab === "password" && (
                     <form
-                      onSubmit={(e) => {
+                      onSubmit={async (e) => {
                         e.preventDefault();
                         setPasswordError("");
                         setPasswordSuccess(false);
@@ -6603,6 +6679,20 @@ export default function AdminPanel() {
                         // 4. Validation: Match new password & confirm password
                         if (newPassword !== confirmPassword) {
                           setPasswordError("New password and confirm password do not match.");
+                          return;
+                        }
+
+                        try {
+                          await apiFetch("/auth/admin/profile", {
+                            method: "PUT",
+                            body: JSON.stringify({
+                              email: profileUser.email,
+                              currentPassword: oldPassword,
+                              newPassword,
+                            }),
+                          });
+                        } catch (err) {
+                          setPasswordError(err.message || "Failed to update password.");
                           return;
                         }
 
@@ -6936,7 +7026,7 @@ export default function AdminPanel() {
                     apiFetch(`/customers/${encodeURIComponent(updatedCust.id)}`, {
                       method: "PUT",
                       body: JSON.stringify({ status: updatedCust.status }),
-                    }).catch(() => {});
+                    }).catch(() => { });
                     setCustomersList(prev =>
                       prev.map(c => (c.id === updatedCust.id ? updatedCust : c))
                     );

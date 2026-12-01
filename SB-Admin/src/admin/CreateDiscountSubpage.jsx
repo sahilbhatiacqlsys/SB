@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
 
 const formatDisplayDate = (isoStr) => {
   if (!isoStr) return "";
@@ -143,15 +144,21 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
       id: `DISC-${Date.now()}`,
       code: code.trim().toUpperCase(),
       title: title.trim(),
-      type: type,
+      type,
       value: formattedValue,
       minPurchase: formattedMinPurchase,
       usageCount: 0,
       usageLimit: parseInt(usageLimit, 10) || 500,
       startDate: formatDisplayDate(startDate, "Today"),
       endDate: formatDisplayDate(endDate, "Ongoing"),
-      status: status,
+      status,
+      redemptions: [],
     };
+
+    apiFetch("/coupons", {
+      method: "POST",
+      body: JSON.stringify(newDiscount),
+    }).catch(() => {});
 
     if (onSaveDiscount) {
       onSaveDiscount(newDiscount);

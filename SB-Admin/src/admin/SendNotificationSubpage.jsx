@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { INITIAL_CUSTOMERS } from "./CustomersPage";
+import { apiFetch } from "../api/client";
 
 export default function SendNotificationSubpage({ onBroadcastSent, customers = INITIAL_CUSTOMERS }) {
   const navigate = useNavigate();
@@ -93,6 +94,17 @@ export default function SendNotificationSubpage({ onBroadcastSent, customers = I
       openRate: "0.0%",
       link: link.trim(),
     };
+
+    apiFetch("/notifications", {
+      method: "POST",
+      body: JSON.stringify({
+        title: title.trim(),
+        message: message.trim(),
+        type,
+        target: targetLabel,
+        targetRoute: link.trim() || "/shop",
+      }),
+    }).catch(() => {});
 
     if (onBroadcastSent) {
       onBroadcastSent(newBroadcast);

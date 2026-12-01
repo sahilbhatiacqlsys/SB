@@ -81,6 +81,23 @@ router.put("/admin/profile", async (req, res) => {
   }
 });
 
+// Check if a phone number is already registered (for guest Contact Us validation)
+router.get("/check-phone", async (req, res) => {
+  try {
+    const cleanDigits = (req.query.phone || "").replace(/\D/g, "").slice(-10);
+    if (cleanDigits.length < 10) {
+      return res.json({ registered: false });
+    }
+    const [rows] = await pool.query(
+      `SELECT id, status FROM customers WHERE REPLACE(REPLACE(phone, ' ', ''), '+91', '') LIKE ? LIMIT 1`,
+      [`%${cleanDigits}`]
+    );
+    res.json({ registered: rows.length > 0, status: rows[0]?.status || null });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // Customer OTP Login / Auto-Register
 router.post("/customer/login", async (req, res) => {
   try {
@@ -100,6 +117,9 @@ router.post("/customer/login", async (req, res) => {
     let customer;
     if (rows.length > 0) {
       customer = rows[0];
+      if (customer.status && customer.status !== "active") {
+        return res.status(403).json({ error: `Your account is ${customer.status}. Please contact support.` });
+      }
       if (name || email) {
         await pool.query(
           `UPDATE customers SET name = COALESCE(NULLIF(?, ''), name), email = COALESCE(NULLIF(?, ''), email) WHERE id = ?`,
@@ -115,20 +135,15 @@ router.post("/customer/login", async (req, res) => {
       const custEmail = (email || "").trim() || `user.${cleanDigits}@sbstore.in`;
       await pool.query(
         `INSERT INTO customers (id, name, email, phone, city, location, joined_date, orders_count, total_spent, status, avatar, notes)
-         VALUES (?, ?, ?, ?, 'New Delhi', 'New Delhi, DL', ?, 0, 0, 'active', ?, 'Registered via Website OTP Login')`,
+         VALUES (?, ?, ?, ?, '', '', ?, 0, 0, 'active', ?, 'Registered via Website OTP Login')`,
         [
           custId,
           displayName,
           custEmail,
           formattedPhone || altPhone,
           dateLabel,
-          "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
+          "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'><rect width='128' height='128' rx='64' fill='%231e2438'/><circle cx='64' cy='46' r='22' fill='%2394a3b8'/><path d='M24 114c0-22 18-36 40-36s40 14 40 36' fill='%2394a3b8'/></svg>",
         ]
-      );
-      await pool.query(
-        `INSERT INTO customer_addresses (customer_id, label, name, address, city, state, pincode, phone, is_default)
-         VALUES (?, 'Home', ?, 'House / Flat No, Street Area', 'New Delhi', 'Delhi', '110001', ?, 1)`,
-        [custId, displayName, formattedPhone]
       );
       const [created] = await pool.query(`SELECT * FROM customers WHERE id = ?`, [custId]);
       customer = created[0];
@@ -166,10 +181,10 @@ router.post("/customer/login", async (req, res) => {
 router.put("/customer/:id", async (req, res) => {
   try {
     const custId = decodeURIComponent(req.params.id);
-    const { name, email, phone, addresses } = req.body;
+    const { name, email, phone, avatar, addresses } = req.body;
     await pool.query(
-      `UPDATE customers SET name = COALESCE(?, name), email = COALESCE(?, email), phone = COALESCE(?, phone) WHERE id = ?`,
-      [name, email, phone, custId]
+      `UPDATE customers SET name = COALESCE(?, name), email = COALESCE(?, email), phone = COALESCE(?, phone), avatar = COALESCE(?, avatar) WHERE id = ?`,
+      [name, email, phone, avatar || null, custId]
     );
 
     if (Array.isArray(addresses)) {
@@ -180,6 +195,12 @@ router.put("/customer/:id", async (req, res) => {
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [custId, a.label || "Home", a.name || name || "Customer", a.address, a.city, a.state, a.pincode, a.phone || phone || "", a.isDefault ? 1 : 0]
         );
+      }
+      const primaryAddr = addresses.find((a) => a.isDefault) || addresses[0];
+      if (primaryAddr && primaryAddr.city) {
+        const newCity = primaryAddr.city;
+        const newLocation = primaryAddr.state ? `${primaryAddr.city}, ${primaryAddr.state}` : primaryAddr.city;
+        await pool.query(`UPDATE customers SET city = ?, location = ? WHERE id = ?`, [newCity, newLocation, custId]);
       }
     }
 

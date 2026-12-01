@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../api/client";
 
 const INITIAL_BROADCASTS = [
   {
@@ -62,7 +63,25 @@ const INITIAL_BROADCASTS = [
 
 export default function NotificationsSendPage({ onBroadcastSent }) {
   const navigate = useNavigate();
-  const [broadcasts, setBroadcasts] = useState(INITIAL_BROADCASTS);
+  const [broadcasts, setBroadcasts] = useState([]);
+
+  useEffect(() => {
+    apiFetch("/notifications")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setBroadcasts(
+            data.map((n) => ({
+              ...n,
+              targetLabel: n.target || "All App Users",
+              sentBy: "Admin John",
+              reach: String(n.sentCount || 1240),
+              link: n.targetRoute || "/shop",
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [showComposeModal, setShowComposeModal] = useState(false);
@@ -86,7 +105,7 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
     return true;
   });
 
-  const handleSendNotification = (e) => {
+  const handleSendNotification = async (e) => {
     e.preventDefault();
     if (!formData.title.trim() || !formData.message.trim()) return;
 
@@ -111,6 +130,19 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
       openRate: "0.0%",
       link: formData.link.trim(),
     };
+
+    try {
+      await apiFetch("/notifications", {
+        method: "POST",
+        body: JSON.stringify({
+          title: formData.title.trim(),
+          message: formData.message.trim(),
+          type: formData.type,
+          target: targetLabels[formData.target] || "All App Users",
+          targetRoute: formData.link.trim() || "/shop",
+        }),
+      });
+    } catch {}
 
     setBroadcasts([newBroadcast, ...broadcasts]);
 

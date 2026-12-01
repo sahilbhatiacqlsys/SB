@@ -1,15 +1,42 @@
 // src/pages/ContactQueriesPage.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { MessageSquare, Send, CheckCircle, User, Mail, Phone, Lock, ChevronRight, X, Clock } from "lucide-react";
+import { apiFetch } from "../api/client";
+import { MessageSquare, Send, CheckCircle, User, Mail, Phone, Lock, ChevronRight, X, Clock, LogIn, Paperclip } from "lucide-react";
+import { readFilesAsAttachments } from "../utils/attachments";
 
 const formatQueryDisplayId = (id) => {
   if (!id) return "";
   return id.startsWith("#") ? id : "#" + id;
 };
 
+const getStatusBadgeStyle = (status) => {
+  if (status === "Resolved") {
+    return {
+      background: "rgba(16, 185, 129, 0.16)",
+      color: "#6ee7b7",
+      border: "1px solid rgba(16, 185, 129, 0.35)",
+    };
+  }
+  if (status === "In Progress" || status === "Replied by Admin") {
+    return {
+      background: "rgba(251, 191, 36, 0.16)",
+      color: "#fde68a",
+      border: "1px solid rgba(251, 191, 36, 0.35)",
+    };
+  }
+  return {
+    background: "rgba(248, 113, 113, 0.16)",
+    color: "#fca5a5",
+    border: "1px solid rgba(248, 113, 113, 0.35)",
+  };
+};
+
 export default function ContactQueriesPage() {
+  const navigate = useNavigate();
   const { queries, submitQuery, replyToQuery, user } = useStore();
+  const [showRegisteredPopup, setShowRegisteredPopup] = useState(false);
 
   const [name, setName] = useState(user?.name || "");
   const [email, setEmail] = useState(user?.email || "");
@@ -22,13 +49,34 @@ export default function ContactQueriesPage() {
 
   // Keep viewing ticket synced dynamically with store queries
   const viewingTicket = queries.find((q) => q.id === viewingTicketId) || null;
+  const chatContainerRef = useRef(null);
+  const [formAttachments, setFormAttachments] = useState([]);
+  const formFileInputRef = useRef(null);
 
-  // Sync if user logs in or user profile changes
+  const handleFormFileChange = async (e) => {
+    const newFiles = await readFilesAsAttachments(e.target.files);
+    if (newFiles.length > 0) {
+      setFormAttachments((prev) => [...prev, ...newFiles]);
+    }
+    e.target.value = "";
+  };
+
+  useEffect(() => {
+    if (viewingTicketId && chatContainerRef.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight;
+    }
+  }, [viewingTicketId, viewingTicket?.messages?.length]);
+
+  // Sync if user logs in, updates profile, or logs out
   useEffect(() => {
     if (user) {
       setName(user.name || "");
       setEmail(user.email || "");
       setPhone(user.phone || "");
+    } else {
+      setName("");
+      setEmail("");
+      setPhone("");
     }
   }, [user]);
 
@@ -72,7 +120,7 @@ export default function ContactQueriesPage() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailStr.trim());
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -102,6 +150,16 @@ export default function ContactQueriesPage() {
         setErrorMsg("Please enter a valid 10-digit phone number.");
         return;
       }
+
+      // Check if this phone number is already registered in MySQL
+      try {
+        const check = await apiFetch(`/auth/check-phone?phone=${encodeURIComponent(digitsOnly)}`);
+        if (check && check.registered) {
+          setErrorMsg("This phone number is already registered. Please login to continue.");
+          setShowRegisteredPopup(true);
+          return;
+        }
+      } catch { }
     }
 
     if (!message.trim()) {
@@ -113,11 +171,13 @@ export default function ContactQueriesPage() {
       name: finalName,
       email: finalEmail,
       phone: finalPhone,
-      message: message.trim()
+      message: message.trim(),
+      attachments: formAttachments
     });
 
     // Clear text boxes after submission (for guest users, clear name, email, phone as well)
     setMessage("");
+    setFormAttachments([]);
     if (!isUserLoggedIn) {
       setName("");
       setEmail("");
@@ -339,6 +399,64 @@ export default function ContactQueriesPage() {
               />
             </div>
 
+            <div>
+              <input
+                ref={formFileInputRef}
+                type="file"
+                multiple
+                accept="image/*,video/*,application/pdf,.pdf"
+                onChange={handleFormFileChange}
+                style={{ display: "none" }}
+              />
+              <button
+                type="button"
+                onClick={() => formFileInputRef.current?.click()}
+                style={{
+                  background: "rgba(255, 255, 255, 0.06)",
+                  border: "1px solid var(--border)",
+                  color: "#cbd5e1",
+                  padding: "0.55rem 0.9rem",
+                  borderRadius: "8px",
+                  fontSize: "0.82rem",
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                }}
+              >
+                <Paperclip size={15} /> Attach Image, Video or PDF
+              </button>
+              {formAttachments.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.6rem" }}>
+                  {formAttachments.map((att, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 9px",
+                        borderRadius: "6px",
+                        background: "rgba(139, 92, 246, 0.18)",
+                        border: "1px solid rgba(139, 92, 246, 0.35)",
+                        color: "#e2e8f0",
+                        fontSize: "0.76rem",
+                      }}
+                    >
+                      {att.name}
+                      <button
+                        type="button"
+                        onClick={() => setFormAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                        style={{ background: "none", border: "none", color: "#fca5a5", cursor: "pointer", padding: 0, display: "flex" }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button type="submit" className="btn-primary" style={{ padding: "0.85rem", marginTop: "0.5rem" }}>
               <Send size={16} /> Send Message
             </button>
@@ -347,7 +465,9 @@ export default function ContactQueriesPage() {
 
         {/* Right Column: Existing Tickets & Responses */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-          <h3 style={{ fontSize: "1.2rem", color: "#fff" }}>Your Support History ({queries.length})</h3>
+          <h3 style={{ fontSize: "1.2rem", color: "#fff", margin: 0 }}>
+            Your Support History{queries.length > 0 ? ` (${queries.length})` : ""}
+          </h3>
 
           {queries.length === 0 ? (
             <div
@@ -371,7 +491,7 @@ export default function ContactQueriesPage() {
                 gap: "0.9rem",
                 maxHeight: "560px",
                 overflowY: "auto",
-                paddingRight: "6px"
+                padding: "6px 6px 6px 2px"
               }}
             >
               {queries.map((q) => {
@@ -381,12 +501,12 @@ export default function ContactQueriesPage() {
                 return (
                   <div
                     key={q.id}
-                    className="glass-card"
                     style={{
                       padding: "1rem 1.25rem",
                       borderRadius: "14px",
+                      background: "rgba(255, 255, 255, 0.03)",
                       border: "1px solid var(--border)",
-                      transition: "all 0.2s ease"
+                      transition: "border-color 0.2s ease, background 0.2s ease"
                     }}
                   >
                     {/* Top Bar: Ticket ID, Status Badge & Date */}
@@ -405,29 +525,13 @@ export default function ContactQueriesPage() {
                           {formatQueryDisplayId(q.id)}
                         </code>
                         <span
-                          className={`badge ${isResolved
-                            ? "badge-emerald"
-                            : q.status === "Replied by Admin"
-                              ? "badge-cyan"
-                              : "badge-purple"
-                            }`}
+                          className="badge"
                           style={{
                             fontSize: "0.72rem",
                             padding: "2px 7px",
                             borderRadius: "5px",
                             fontWeight: 600,
-                            background:
-                              isResolved
-                                ? "rgba(16, 185, 129, 0.15)"
-                                : q.status === "Replied by Admin"
-                                  ? "rgba(6, 182, 212, 0.15)"
-                                  : "rgba(139, 92, 246, 0.15)",
-                            color:
-                              isResolved
-                                ? "#34d399"
-                                : q.status === "Replied by Admin"
-                                  ? "#38bdf8"
-                                  : "#c4b5fd"
+                            ...getStatusBadgeStyle(q.status),
                           }}
                         >
                           {q.status}
@@ -458,8 +562,7 @@ export default function ContactQueriesPage() {
                       <button
                         type="button"
                         onClick={() => {
-                          setViewingTicketId(q.id);
-                          setUserFollowUpText("");
+                          navigate(`/contact/${encodeURIComponent(q.id)}`);
                         }}
                         style={{
                           background: "linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(99, 102, 241, 0.25) 100%)",
@@ -560,35 +663,13 @@ export default function ContactQueriesPage() {
                     {formatQueryDisplayId(viewingTicket.id)}
                   </code>
                   <span
-                    className={`badge ${viewingTicket.status === "Resolved"
-                      ? "badge-emerald"
-                      : viewingTicket.status === "Replied by Admin"
-                        ? "badge-cyan"
-                        : "badge-purple"
-                      }`}
+                    className="badge"
                     style={{
                       fontSize: "0.78rem",
                       padding: "4px 10px",
                       borderRadius: "6px",
                       fontWeight: 600,
-                      background:
-                        viewingTicket.status === "Resolved"
-                          ? "rgba(16, 185, 129, 0.2)"
-                          : viewingTicket.status === "Replied by Admin"
-                            ? "rgba(6, 182, 212, 0.2)"
-                            : "rgba(139, 92, 246, 0.2)",
-                      color:
-                        viewingTicket.status === "Resolved"
-                          ? "#34d399"
-                          : viewingTicket.status === "Replied by Admin"
-                            ? "#38bdf8"
-                            : "#c4b5fd",
-                      border:
-                        viewingTicket.status === "Resolved"
-                          ? "1px solid rgba(16, 185, 129, 0.4)"
-                          : viewingTicket.status === "Replied by Admin"
-                            ? "1px solid rgba(6, 182, 212, 0.4)"
-                            : "1px solid rgba(139, 92, 246, 0.4)"
+                      ...getStatusBadgeStyle(viewingTicket.status),
                     }}
                   >
                     {viewingTicket.status}
@@ -668,7 +749,19 @@ export default function ContactQueriesPage() {
               <span>Conversation &amp; Issue Updates</span>
             </h4>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "1rem", width: "100%", boxSizing: "border-box" }}>
+            <div
+              ref={chatContainerRef}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "1rem",
+                width: "100%",
+                boxSizing: "border-box",
+                maxHeight: "min(320px, 42vh)",
+                overflowY: "auto",
+                paddingRight: "6px"
+              }}
+            >
               {viewingTicket.messages?.map((msg, i) => {
                 const isAdmin = msg.sender === "admin";
                 return (
@@ -845,6 +938,72 @@ export default function ContactQueriesPage() {
                 }}
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Already Registered Phone Number Popup */}
+      {showRegisteredPopup && (
+        <div
+          onClick={() => setShowRegisteredPopup(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(10, 13, 24, 0.72)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1.25rem",
+            zIndex: 1000
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-panel"
+            style={{
+              maxWidth: "420px",
+              width: "100%",
+              padding: "1.75rem",
+              borderRadius: "20px",
+              border: "1px solid rgba(139, 92, 246, 0.45)",
+              textAlign: "center"
+            }}
+          >
+            <div style={{ fontSize: "2.25rem", marginBottom: "0.75rem" }}>🔐</div>
+            <h3 style={{ color: "#fff", fontSize: "1.2rem", marginBottom: "0.5rem" }}>
+              Number Already Registered
+            </h3>
+            <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem", lineHeight: 1.5, marginBottom: "1.5rem" }}>
+              This number is already registered. Please log in to continue.
+            </p>
+            <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center" }}>
+              <button
+                type="button"
+                onClick={() => setShowRegisteredPopup(false)}
+                className="btn-outline"
+                style={{
+                  padding: "0.65rem 1.25rem",
+                  borderRadius: "10px",
+                  background: "rgba(255, 255, 255, 0.06)",
+                  border: "1px solid rgba(139, 92, 246, 0.4)",
+                  color: "#e2e8f0",
+                  fontWeight: 600,
+                  cursor: "pointer"
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/login")}
+                className="btn-primary"
+                style={{ padding: "0.65rem 1.35rem", borderRadius: "10px", display: "inline-flex", alignItems: "center", gap: "6px" }}
+              >
+                <LogIn size={16} /> Go to Login
               </button>
             </div>
           </div>

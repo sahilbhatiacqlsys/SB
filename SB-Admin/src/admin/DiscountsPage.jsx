@@ -226,7 +226,7 @@ export const INITIAL_DISCOUNTS = [
 
 export default function DiscountsPage() {
   const navigate = useNavigate();
-  const [discounts, setDiscounts] = useState(INITIAL_DISCOUNTS);
+  const [discounts, setDiscounts] = useState([]);
 
   useEffect(() => {
     apiFetch("/coupons")

@@ -1,7 +1,9 @@
 // src/pages/CheckoutPage.jsx
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
+import { INDIAN_STATES } from "../data/storeData";
 import { ShieldCheck, CheckCircle2, CreditCard, Banknote, Smartphone, ArrowRight, Lock, Plus, Home, Briefcase, Tag, X, Trash2, AlertTriangle, Edit3 } from "lucide-react";
 import CuteLoader from "../components/CuteLoader";
 import { firePartyPopper } from "../utils/confetti";
@@ -782,13 +784,18 @@ export default function CheckoutPage() {
               {/* State */}
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>State</label>
-                <input
-                  type="text"
-                  placeholder="State (e.g. Delhi, Maharashtra)"
+                <select
                   value={newAddr.state}
                   onChange={(e) => setNewAddr({ ...newAddr, state: e.target.value })}
-                  style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
-                />
+                  style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "#12172a", border: "1px solid var(--border)", color: newAddr.state ? "#fff" : "var(--text-muted)", outline: "none", cursor: "pointer" }}
+                >
+                  <option value="" style={{ background: "#12172a", color: "#94a3b8" }}>Select State / UT</option>
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st} style={{ background: "#12172a", color: "#fff" }}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Modal Buttons */}
@@ -816,7 +823,7 @@ export default function CheckoutPage() {
         </div>
       )}
       {/* Exit Checkout Confirmation Modal (Warning popup on leaving or pressing back) */}
-      {showExitWarningModal && (
+      {showExitWarningModal && createPortal(
         <div
           ref={exitModalContainerRef}
           style={{
@@ -930,7 +937,8 @@ export default function CheckoutPage() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

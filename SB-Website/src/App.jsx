@@ -16,6 +16,7 @@ import OrdersPage from "./pages/OrdersPage";
 import WishlistPage from "./pages/WishlistPage";
 import ProfilePage from "./pages/ProfilePage";
 import ContactQueriesPage from "./pages/ContactQueriesPage";
+import ContactQueryDetailPage from "./pages/ContactQueryDetailPage";
 import LoginPage from "./pages/LoginPage";
 import TermsPage from "./pages/TermsPage";
 
@@ -98,6 +99,7 @@ export default function App() {
               <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/contact" element={<ContactQueriesPage />} />
+              <Route path="/contact/:id" element={<ContactQueryDetailPage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<TermsPage />} />
               <Route path="/about" element={<TermsPage />} />

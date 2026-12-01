@@ -7,8 +7,8 @@ const router = express.Router();
 // GET all categories with subCategories
 router.get("/", async (req, res) => {
   try {
-    const [cats] = await pool.query(`SELECT * FROM categories ORDER BY id ASC`);
-    const [subs] = await pool.query(`SELECT * FROM sub_categories ORDER BY id ASC`);
+    const [cats] = await pool.query(`SELECT * FROM categories ORDER BY sort_order ASC, id ASC`);
+    const [subs] = await pool.query(`SELECT * FROM sub_categories ORDER BY sort_order ASC, id ASC`);
     const subMap = {};
     for (const s of subs) {
       if (!subMap[s.category_id]) subMap[s.category_id] = [];
@@ -73,6 +73,22 @@ router.post("/", async (req, res) => {
   }
 });
 
+// PUT reorder categories
+router.put("/reorder", async (req, res) => {
+  try {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds)) {
+      return res.status(400).json({ error: "orderedIds array is required" });
+    }
+    for (let i = 0; i < orderedIds.length; i++) {
+      await pool.query(`UPDATE categories SET sort_order = ? WHERE id = ?`, [i, orderedIds[i]]);
+    }
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PUT update category
 router.put("/:id", async (req, res) => {
   try {
@@ -88,10 +104,11 @@ router.put("/:id", async (req, res) => {
 
     if (Array.isArray(subCategories)) {
       await pool.query(`DELETE FROM sub_categories WHERE category_id = ?`, [req.params.id]);
-      for (const subName of subCategories) {
+      for (let i = 0; i < subCategories.length; i++) {
+        const subName = subCategories[i];
         if (!subName) continue;
         const subSlug = String(subName).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-        await pool.query(`INSERT INTO sub_categories (category_id, slug, name) VALUES (?, ?, ?)`, [req.params.id, subSlug, subName]);
+        await pool.query(`INSERT INTO sub_categories (category_id, slug, name, sort_order) VALUES (?, ?, ?, ?)`, [req.params.id, subSlug, subName, i]);
       }
     }
 

@@ -277,7 +277,7 @@ function renderMultiFormatText(raw) {
 }
 
 export default function ContentCMSPage() {
-  const [pages, setPages] = useState(INITIAL_PAGES);
+  const [pages, setPages] = useState([]);
 
   useEffect(() => {
     apiFetch("/cms")

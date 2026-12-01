@@ -271,7 +271,7 @@ const formatINR = (num) => "₹" + Math.max(0, Math.round(num)).toLocaleString("
 
 export default function FinancesPage() {
   const navigate = useNavigate();
-  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+  const [transactions, setTransactions] = useState([]);
 
   useEffect(() => {
     apiFetch("/finances")

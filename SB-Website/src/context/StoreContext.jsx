@@ -1,6 +1,6 @@
 // src/context/StoreContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { PRODUCTS as DEFAULT_PRODUCTS, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
+import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
 import { apiFetch } from "../api/client";
 
 const StoreContext = createContext(null);
@@ -25,7 +25,19 @@ function normalizeApiQuery(q) {
   };
 }
 
+function getOrCreateGuestId() {
+  let gid = localStorage.getItem("guest_id") || localStorage.getItem("sb_guest_id");
+  if (!gid) {
+    gid = `GUEST-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+  }
+  localStorage.setItem("guest_id", gid);
+  localStorage.removeItem("sb_guest_id");
+  return gid;
+}
+
 export function StoreProvider({ children }) {
+  const [guestId] = useState(getOrCreateGuestId);
+  const [guestHydrated, setGuestHydrated] = useState(false);
   // Products state (hydrated from live MySQL API, fallback to DEFAULT_PRODUCTS)
   const [products, setProducts] = useState(() => {
     const saved = localStorage.getItem("sb_products");
@@ -39,6 +51,17 @@ export function StoreProvider({ children }) {
   });
 
   const [couponsList, setCouponsList] = useState(ACTIVE_COUPONS);
+  const [cmsPages, setCmsPages] = useState([]);
+  const [liveCategories, setLiveCategories] = useState(() => {
+    const saved = localStorage.getItem("sb_categories");
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) { }
+    }
+    return DEFAULT_CATEGORIES;
+  });
 
   useEffect(() => {
     apiFetch("/products")
@@ -56,34 +79,91 @@ export function StoreProvider({ children }) {
         }
       })
       .catch(() => { });
-  }, []);
 
-  // Cart state: [ { product, quantity, selectedVariant } ] - preloaded with demo items
+    apiFetch("/categories")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const activeFormatted = data
+            .filter((c) => c.status === "active")
+            .map((c) => ({
+              id: c.webId || c.slug,
+              name: c.name,
+              icon: c.icon || "📦",
+              slug: c.slug,
+              subCategories: c.subCategoryObjects || (c.subCategories || []).map((s) => ({
+                id: String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                name: s,
+                slug: String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+              })),
+            }));
+          const nextCats = [{ id: "all", name: "All Products", icon: "✨", slug: "all" }, ...activeFormatted];
+          setLiveCategories(nextCats);
+          localStorage.setItem("sb_categories", JSON.stringify(nextCats));
+        }
+      })
+      .catch(() => { });
+
+    apiFetch("/cms")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setCmsPages(data);
+        }
+      })
+      .catch(() => { });
+
+    // If user already logged in, refresh their live orders and queries from MySQL
+    const savedUserRaw = localStorage.getItem("sb_user");
+    if (savedUserRaw) {
+      try {
+        const u = JSON.parse(savedUserRaw);
+        if (u && (u.id || u.phone)) {
+          const qParam = `customerId=${encodeURIComponent(u.id || "")}&phone=${encodeURIComponent(u.phone || "")}`;
+          apiFetch(`/orders?${qParam}`)
+            .then((ordData) => Array.isArray(ordData) && setOrders(ordData.map(normalizeApiOrder)))
+            .catch(() => { });
+          apiFetch(`/queries?${qParam}`)
+            .then((qData) => Array.isArray(qData) && setQueries(qData.map(normalizeApiQuery)))
+            .catch(() => { });
+        }
+      } catch (e) { }
+      setGuestHydrated(true);
+    } else {
+      // Guest user: hydrate cart, wishlist, and queries from MySQL by persistent guestId
+      apiFetch(`/guest/${encodeURIComponent(guestId)}`)
+        .then((gData) => {
+          if (gData) {
+            if (Array.isArray(gData.cart) && gData.cart.length > 0) setCart(gData.cart);
+            if (Array.isArray(gData.wishlist) && gData.wishlist.length > 0) setWishlist(gData.wishlist);
+            if (Array.isArray(gData.queries) && gData.queries.length > 0) setQueries(gData.queries);
+          }
+        })
+        .catch(() => { })
+        .finally(() => setGuestHydrated(true));
+    }
+  }, [guestId]);
+
+  // Cart state: empty by default unless user manually adds items
   const [cart, setCart] = useState(() => {
     const saved = localStorage.getItem("sb_cart");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) { }
     }
-    // Default demo cart items
-    return [
-      { product: DEFAULT_PRODUCTS[0], quantity: 1, selectedVariant: "Space Gray" }, // Airpods Pro Max
-      { product: DEFAULT_PRODUCTS[1], quantity: 1, selectedVariant: "UK 9" }        // Nike Cyber Carbon Runner
-    ];
+    return [];
   });
 
-  // Wishlist state: array of product IDs - preloaded with demo items
+  // Wishlist state: empty by default unless user manually adds items
   const [wishlist, setWishlist] = useState(() => {
     const saved = localStorage.getItem("sb_wishlist");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       } catch (e) { }
     }
-    return [1, 2, 3]; // Airpods, Nike Runner, Apple Watch
+    return [];
   });
 
   // Applied Coupon state
@@ -95,13 +175,14 @@ export function StoreProvider({ children }) {
     return saved ? JSON.parse(saved) : null;
   });
 
-  // User Orders state (standardized with Admin format #ORD-XXXX)
+  // User Orders state: empty by default unless user logs in or places an order
   const [orders, setOrders] = useState(() => {
+    const savedUser = localStorage.getItem("sb_user");
+    if (!savedUser) return [];
     const saved = localStorage.getItem("sb_orders");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Normalize any legacy SB-ORD- prefix to #ORD-
         const normalized = parsed.map(o => ({
           ...o,
           id: o.id.startsWith("SB-ORD-") ? o.id.replace("SB-ORD-", "#ORD-") : o.id
@@ -109,16 +190,21 @@ export function StoreProvider({ children }) {
         return normalized;
       } catch (e) { }
     }
-    return INITIAL_USER_ORDERS;
+    return [];
   });
 
-  // User Queries state - preloaded with realistic support demo tickets with admin replies
+  // User Queries state: empty by default unless user logs in or manually submits a query
   const [queries, setQueries] = useState(() => {
+    const savedUser = localStorage.getItem("sb_user");
+    if (!savedUser) {
+      localStorage.removeItem("sb_queries");
+      return [];
+    }
     const saved = localStorage.getItem("sb_queries");
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return parsed.map((q) => ({
             ...q,
             id: q.id.startsWith("QRY-") ? "#" + q.id : q.id
@@ -126,7 +212,7 @@ export function StoreProvider({ children }) {
         }
       } catch (e) { }
     }
-    return INITIAL_USER_QUERIES;
+    return [];
   });
 
   // Toast notifications state
@@ -147,21 +233,9 @@ export function StoreProvider({ children }) {
       name: userName,
       phone: cleanPhone,
       email: email.trim() || "",
-      avatar: avatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
+      avatar: avatar || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'><rect width='128' height='128' rx='64' fill='%231e2438'/><circle cx='64' cy='46' r='22' fill='%2394a3b8'/><path d='M24 114c0-22 18-36 40-36s40 14 40 36' fill='%2394a3b8'/></svg>",
       isProfileComplete: Boolean(name.trim() && email.trim()),
-      addresses: [
-        {
-          id: `addr-${Date.now()}`,
-          title: "Home",
-          recipientName: userName,
-          isDefault: true,
-          address: "House / Flat No, Street Area",
-          city: "New Delhi",
-          state: "Delhi",
-          pincode: "110001",
-          phone: cleanPhone
-        }
-      ]
+      addresses: []
     };
     setUser(newUser);
     localStorage.setItem("sb_user", JSON.stringify(newUser));
@@ -213,18 +287,34 @@ export function StoreProvider({ children }) {
 
   const logout = () => {
     setUser(null);
+    setOrders([]);
+    setQueries([]);
     localStorage.removeItem("sb_user");
+    localStorage.removeItem("sb_orders");
+    localStorage.removeItem("sb_queries");
     showToast("Logged out successfully");
   };
 
-  // Sync to local storage
+  // Sync to local storage & MySQL guest persistence
   useEffect(() => {
     localStorage.setItem("sb_cart", JSON.stringify(cart));
-  }, [cart]);
+    if (guestHydrated && !user) {
+      apiFetch(`/guest/${encodeURIComponent(guestId)}/cart`, {
+        method: "PUT",
+        body: JSON.stringify({ items: cart }),
+      }).catch(() => { });
+    }
+  }, [cart, guestHydrated, user, guestId]);
 
   useEffect(() => {
     localStorage.setItem("sb_wishlist", JSON.stringify(wishlist));
-  }, [wishlist]);
+    if (guestHydrated && !user) {
+      apiFetch(`/guest/${encodeURIComponent(guestId)}/wishlist`, {
+        method: "PUT",
+        body: JSON.stringify({ productIds: wishlist }),
+      }).catch(() => { });
+    }
+  }, [wishlist, guestHydrated, user, guestId]);
 
   useEffect(() => {
     localStorage.setItem("sb_orders", JSON.stringify(orders));
@@ -409,7 +499,7 @@ export function StoreProvider({ children }) {
       email: finalEmail,
       phone: formattedPhone,
       subject: finalSubject,
-      status: "In Progress",
+      status: "New",
       date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       messages: [{ sender: "user", text: message, time: "Just now" }]
     };
@@ -421,6 +511,7 @@ export function StoreProvider({ children }) {
       method: "POST",
       body: JSON.stringify({
         customerId: user?.id || null,
+        guestId: user?.id ? null : guestId,
         name: finalName,
         email: finalEmail,
         phone: formattedPhone,
@@ -467,14 +558,44 @@ export function StoreProvider({ children }) {
     }).catch(() => { });
   };
 
+  const updateUserAndSync = (nextUserOrUpdater) => {
+    setUser((prev) => {
+      const nextUser = typeof nextUserOrUpdater === "function" ? nextUserOrUpdater(prev) : nextUserOrUpdater;
+      if (nextUser && nextUser.id) {
+        apiFetch(`/auth/customer/${encodeURIComponent(nextUser.id)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            name: nextUser.name,
+            email: nextUser.email,
+            phone: nextUser.phone,
+            avatar: nextUser.avatar,
+            addresses: (nextUser.addresses || []).map((a) => ({
+              label: a.title || a.label || "Home",
+              name: a.recipientName || a.name || nextUser.name,
+              address: a.address,
+              city: a.city,
+              state: a.state,
+              pincode: a.pincode,
+              phone: a.phone || nextUser.phone,
+              isDefault: Boolean(a.isDefault),
+            })),
+          }),
+        }).catch(() => { });
+      }
+      return nextUser;
+    });
+  };
+
   return (
     <StoreContext.Provider
       value={{
         products,
+        categories: liveCategories,
+        cmsPages,
         cart,
         wishlist,
         user,
-        setUser,
+        setUser: updateUserAndSync,
         loginWithPhone,
         logout,
         orders,

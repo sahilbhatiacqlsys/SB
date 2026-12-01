@@ -139,7 +139,7 @@ const INITIAL_KHATABOOK_TXNS = [
 export default function KhatabookSubpage() {
   const navigate = useNavigate();
 
-  const [transactions, setTransactions] = useState(INITIAL_KHATABOOK_TXNS);
+  const [transactions, setTransactions] = useState([]);
 
   useEffect(() => {
     apiFetch("/khatabook")

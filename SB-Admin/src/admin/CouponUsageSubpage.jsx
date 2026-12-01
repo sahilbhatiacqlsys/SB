@@ -1,13 +1,23 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { INITIAL_DISCOUNTS } from "./DiscountsPage";
+import { apiFetch } from "../api/client";
 
 export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }) {
   const { discountId } = useParams();
   const navigate = useNavigate();
+  const [liveDiscounts, setLiveDiscounts] = useState(discountsList);
+
+  useEffect(() => {
+    apiFetch("/coupons")
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) setLiveDiscounts(data);
+      })
+      .catch(() => { });
+  }, []);
 
   const decodedId = decodeURIComponent(discountId || "");
-  const discount = discountsList.find(
+  const discount = liveDiscounts.find(
     (d) => d.id === decodedId || d.code.toLowerCase() === decodedId.toLowerCase()
   );
 

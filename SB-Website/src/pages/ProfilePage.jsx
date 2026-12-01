@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
+import { INDIAN_STATES } from "../data/storeData";
 import { User, Phone, Mail, MapPin, Plus, Check, Edit3, X, LogIn, LogOut, Home, Briefcase, Tag } from "lucide-react";
 
 export default function ProfilePage() {
@@ -212,6 +213,10 @@ export default function ProfilePage() {
       showToast("New delivery address added! ✨");
     }
 
+    if (updatedAddresses.length === 1) {
+      updatedAddresses = updatedAddresses.map((a) => ({ ...a, isDefault: true }));
+    }
+
     setUser({ ...user, addresses: updatedAddresses });
     setShowAddressModal(false);
     setEditingAddressId(null);
@@ -241,7 +246,10 @@ export default function ProfilePage() {
       alert("You must keep at least one delivery address.");
       return;
     }
-    const updated = (user.addresses || []).filter((a) => a.id !== id);
+    let updated = (user.addresses || []).filter((a) => a.id !== id);
+    if (updated.length === 1) {
+      updated = updated.map((a) => ({ ...a, isDefault: true }));
+    }
     setUser({ ...user, addresses: updated });
     showToast("Address removed");
   };
@@ -865,13 +873,18 @@ export default function ProfilePage() {
               {/* State */}
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}>State</label>
-                <input
-                  type="text"
-                  placeholder="State (e.g. Delhi, Maharashtra)"
+                <select
                   value={newAddr.state}
                   onChange={(e) => setNewAddr({ ...newAddr, state: e.target.value })}
-                  style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "rgba(255, 255, 255, 0.05)", border: "1px solid var(--border)", color: "#fff", outline: "none" }}
-                />
+                  style={{ width: "100%", padding: "0.75rem 1rem", borderRadius: "10px", background: "#12172a", border: "1px solid var(--border)", color: newAddr.state ? "#fff" : "var(--text-muted)", outline: "none", cursor: "pointer" }}
+                >
+                  <option value="" style={{ background: "#12172a", color: "#94a3b8" }}>Select State / UT</option>
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st} style={{ background: "#12172a", color: "#fff" }}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Modal Buttons */}

@@ -2,11 +2,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { CATEGORIES } from "../data/storeData";
 import { ShoppingBag, Heart, User, Search, Package, Menu, X, Sparkles, ChevronDown, LogIn, LogOut, Settings } from "lucide-react";
 
 export default function Navbar() {
-  const { cart, wishlist, user, logout } = useStore();
+  const { cart, wishlist, user, logout, categories: CATEGORIES } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -91,6 +90,16 @@ export default function Navbar() {
 
   return (
     <>
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 60,
+          width: "100%",
+        }}
+      >
       {/* Top Notification Bar for Store Promotions */}
       <div
         className="promo-top-bar"
@@ -130,8 +139,7 @@ export default function Navbar() {
       {/* Main Glassmorphic Navigation Bar */}
       <header
         style={{
-          position: "sticky",
-          top: 0,
+          position: "relative",
           zIndex: 50,
           background: isScrolled ? "rgba(10, 13, 24, 0.96)" : "rgba(10, 13, 24, 0.88)",
           backdropFilter: "blur(18px)",
@@ -271,7 +279,6 @@ export default function Navbar() {
                       }}
                       onClick={() => setActiveDropdown(null)}
                     >
-                      <span>{cat.icon}</span>
                       <span>{cat.name}</span>
                     </Link>
 
@@ -310,43 +317,24 @@ export default function Navbar() {
                     <div
                       style={{
                         position: "absolute",
-                        top: "calc(100% + 4px)",
+                        top: "calc(100% + 6px)",
                         left: 0,
-                        minWidth: "230px",
-                        background: "rgba(15, 20, 36, 0.98)",
-                        backdropFilter: "blur(24px)",
-                        border: "1px solid rgba(139, 92, 246, 0.35)",
-                        boxShadow: "0 16px 40px rgba(0,0,0,0.6), 0 0 25px rgba(139, 92, 246, 0.2)",
-                        borderRadius: "14px",
-                        padding: "0.55rem",
+                        width: "max-content",
+                        minWidth: "100%",
+                        background: "rgba(13, 17, 30, 0.98)",
+                        backdropFilter: "blur(20px)",
+                        WebkitBackdropFilter: "blur(20px)",
+                        border: "1px solid rgba(148, 163, 184, 0.18)",
+                        boxShadow: "0 18px 42px rgba(0, 0, 0, 0.55)",
+                        borderRadius: "12px",
+                        padding: "0.45rem",
                         display: "flex",
                         flexDirection: "column",
-                        gap: "3px",
+                        gap: "2px",
                         zIndex: 100,
                         animation: "fadeInDown 0.16s ease"
                       }}
                     >
-                      <Link
-                        to={`/shop?category=${cat.id}`}
-                        onClick={() => setActiveDropdown(null)}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          padding: "0.5rem 0.8rem",
-                          borderRadius: "6px",
-                          color: "#fff",
-                          fontSize: "0.82rem",
-                          fontWeight: 700,
-                          background: "rgba(139, 92, 246, 0.15)",
-                          textDecoration: "none",
-                          marginBottom: "4px"
-                        }}
-                      >
-                        <span>All {cat.name}</span>
-                        <span style={{ fontSize: "0.75rem", color: "#a78bfa" }}>→</span>
-                      </Link>
-
                       {cat.subCategories.map((sub) => (
                         <Link
                           key={sub.id}
@@ -355,25 +343,28 @@ export default function Navbar() {
                           style={{
                             display: "flex",
                             alignItems: "center",
-                            gap: "8px",
-                            padding: "0.5rem 0.8rem",
-                            borderRadius: "6px",
-                            color: "var(--text-secondary)",
-                            fontSize: "0.82rem",
-                            fontWeight: 600,
+                            justifyContent: "space-between",
+                            padding: "0.55rem 0.85rem",
+                            borderRadius: "8px",
+                            color: "#cbd5e1",
+                            fontSize: "0.84rem",
+                            fontWeight: 500,
+                            letterSpacing: "0.15px",
                             textDecoration: "none",
+                            whiteSpace: "nowrap",
                             transition: "all 0.15s ease"
                           }}
                           onMouseEnter={(e) => {
-                            e.currentTarget.style.color = "#38bdf8";
-                            e.currentTarget.style.background = "rgba(6, 182, 212, 0.12)";
+                            e.currentTarget.style.color = "#ffffff";
+                            e.currentTarget.style.background = "rgba(139, 92, 246, 0.14)";
+                            e.currentTarget.style.paddingLeft = "1.05rem";
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.color = "var(--text-secondary)";
+                            e.currentTarget.style.color = "#cbd5e1";
                             e.currentTarget.style.background = "transparent";
+                            e.currentTarget.style.paddingLeft = "0.85rem";
                           }}
                         >
-                          <span style={{ width: "5px", height: "5px", borderRadius: "50%", background: "#a78bfa" }} />
                           <span>{sub.name}</span>
                         </Link>
                       ))}
@@ -869,7 +860,7 @@ export default function Navbar() {
                         onClick={() => setMobileMenuOpen(false)}
                         style={{ color: "var(--text-secondary)", fontSize: "0.92rem", textDecoration: "none", display: "flex", alignItems: "center", gap: "8px" }}
                       >
-                        <span>{cat.icon}</span> {cat.name}
+                        {cat.name}
                       </Link>
                       {hasSubs && (
                         <button
@@ -904,7 +895,7 @@ export default function Navbar() {
                             onClick={() => setMobileMenuOpen(false)}
                             style={{ color: "var(--text-muted)", fontSize: "0.82rem", textDecoration: "none" }}
                           >
-                            • {sub.name}
+                            {sub.name}
                           </Link>
                         ))}
                       </div>
@@ -953,6 +944,10 @@ export default function Navbar() {
           </div>
         )}
       </header>
+      </div>
+
+      {/* Spacer for fixed top bar */}
+      <div style={{ height: isScrolled ? "94px" : "104px" }} />
 
       {/* Backdrop overlay for mobile menu */}
       {mobileMenuOpen && (

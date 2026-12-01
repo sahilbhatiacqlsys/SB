@@ -112,13 +112,12 @@ export default function OrdersPage() {
                       <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "3px" }}>
                         <strong style={{ color: "#fff", fontSize: "1.05rem" }}>{order.id}</strong>
                         <span
-                          className={`badge ${
-                            order.status === "Delivered"
-                              ? "badge-emerald"
-                              : order.status === "Shipped"
+                          className={`badge ${order.status === "Delivered"
+                            ? "badge-emerald"
+                            : order.status === "Shipped"
                               ? "badge-cyan"
                               : "badge-purple"
-                          }`}
+                            }`}
                         >
                           {order.status}
                         </span>

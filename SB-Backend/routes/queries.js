@@ -4,13 +4,26 @@ const { getTodayFormatted, logActivity } = require("../utils/helpers");
 
 const router = express.Router();
 
+// Ensure attachments column exists on query_messages
+pool.query(`ALTER TABLE query_messages ADD COLUMN attachments LONGTEXT NULL`).catch(() => {});
+
+function parseAttachments(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function formatQueryRow(q, messages = []) {
   const webStatus =
     q.status === "resolved"
       ? "Resolved"
-      : q.reply || messages.some((m) => m.sender === "admin")
-      ? "Replied by Admin"
-      : "In Progress";
+      : q.status === "in_progress"
+      ? "In Progress"
+      : "New";
 
   return {
     id: q.id,
@@ -36,6 +49,7 @@ function formatQueryRow(q, messages = []) {
       sender: m.sender,
       text: m.text,
       time: m.time_label || "Just now",
+      attachments: parseAttachments(m.attachments),
     })),
   };
 }
@@ -85,8 +99,9 @@ router.get("/", async (req, res) => {
 // POST submit new query (Website)
 router.post("/", async (req, res) => {
   try {
-    const { customerId, name, email, phone, subject, message, orderId, category } = req.body;
-    if (!message) return res.status(400).json({ error: "Message is required" });
+    const { customerId, guestId, name, email, phone, subject, message, orderId, category, attachments } = req.body;
+    const safeAttachments = Array.isArray(attachments) ? attachments : [];
+    if (!message && safeAttachments.length === 0) return res.status(400).json({ error: "Message or attachment is required" });
 
     const id = `#QRY-${Math.floor(110 + Math.random() * 880)}`;
     const { webDateLabel } = getTodayFormatted();
@@ -94,14 +109,14 @@ router.post("/", async (req, res) => {
     const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
     await pool.query(
-      `INSERT INTO queries (id, customer_id, customer_name, customer_email, customer_phone, subject, message, date_label, status, priority, category, order_id, reply)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', 'medium', ?, ?, '')`,
-      [id, customerId || null, name || "Guest User", email || "", phone || "", finalSubject, message, webDateLabel, category || "General Inquiry", orderId || ""]
+      `INSERT INTO queries (id, customer_id, guest_id, customer_name, customer_email, customer_phone, subject, message, date_label, status, priority, category, order_id, reply)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', 'medium', ?, ?, '')`,
+      [id, customerId || null, guestId || null, name || "Guest User", email || "", phone || "", finalSubject, message, webDateLabel, category || "General Inquiry", orderId || ""]
     );
 
     await pool.query(
-      `INSERT INTO query_messages (query_id, sender, text, time_label) VALUES (?, 'user', ?, ?)`,
-      [id, message, timeLabel]
+      `INSERT INTO query_messages (query_id, sender, text, time_label, attachments) VALUES (?, 'user', ?, ?, ?)`,
+      [id, message || "", timeLabel, safeAttachments.length ? JSON.stringify(safeAttachments) : null]
     );
 
     const [created] = await pool.query(`SELECT * FROM queries WHERE id = ?`, [id]);
@@ -120,16 +135,17 @@ router.post("/:id/reply", async (req, res) => {
     const [rows] = await pool.query(`SELECT * FROM queries WHERE id = ?`, [queryId]);
     if (rows.length === 0) return res.status(404).json({ error: "Query not found" });
 
-    const { sender = "admin", text, status } = req.body;
-    if (!text) return res.status(400).json({ error: "Reply text is required" });
+    const { sender = "admin", text, status, attachments } = req.body;
+    const safeAttachments = Array.isArray(attachments) ? attachments : [];
+    if (!text && safeAttachments.length === 0) return res.status(400).json({ error: "Reply text or attachment is required" });
     const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
     await pool.query(
-      `INSERT INTO query_messages (query_id, sender, text, time_label) VALUES (?, ?, ?, ?)`,
-      [queryId, sender, text, timeLabel]
+      `INSERT INTO query_messages (query_id, sender, text, time_label, attachments) VALUES (?, ?, ?, ?, ?)`,
+      [queryId, sender, text || "", timeLabel, safeAttachments.length ? JSON.stringify(safeAttachments) : null]
     );
 
-    const nextStatus = status || (sender === "admin" ? "resolved" : "in_progress");
+    const nextStatus = sender === "admin" ? (status || "in_progress") : "in_progress";
     if (sender === "admin") {
       await pool.query(`UPDATE queries SET reply = ?, status = ? WHERE id = ?`, [text, nextStatus, queryId]);
     } else {

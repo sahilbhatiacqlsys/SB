@@ -7,7 +7,7 @@ import { CATEGORIES } from "../data/storeData";
 import { ArrowRight, Sparkles, Zap, Shield, Flame, Gift, Star, CheckCircle2, ChevronRight, Layers } from "lucide-react";
 
 export default function HomePage() {
-  const { products } = useStore();
+  const { products, categories: CATEGORIES } = useStore();
   const navigate = useNavigate();
   const [selectedCat, setSelectedCat] = useState("all");
 
@@ -366,8 +366,8 @@ export default function HomePage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            gap: "1.2rem",
+            gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))",
+            gap: "0.85rem",
             marginBottom: "1.5rem"
           }}
         >
@@ -380,97 +380,39 @@ export default function HomePage() {
                 key={cat.id}
                 onClick={() => setSelectedCat(cat.id)}
                 style={{
-                  padding: "1.35rem 1.25rem",
-                  borderRadius: "18px",
+                  padding: "0.85rem 1rem",
+                  borderRadius: "14px",
                   background: isSelected
                     ? "linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(37, 99, 235, 0.22) 100%)"
                     : "rgba(255, 255, 255, 0.03)",
-                  border: isSelected ? "2px solid var(--accent-purple-light)" : "1px solid var(--border)",
-                  boxShadow: isSelected ? "0 10px 25px rgba(139, 92, 246, 0.25)" : "none",
+                  border: isSelected ? "1.5px solid var(--accent-purple-light)" : "1px solid var(--border)",
+                  boxShadow: isSelected ? "0 8px 20px rgba(139, 92, 246, 0.22)" : "none",
                   cursor: "pointer",
-                  transition: "background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease",
+                  transition: "background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease",
                   display: "flex",
                   flexDirection: "column",
                   justifyContent: "space-between",
-                  gap: "12px",
+                  gap: "10px",
                   position: "relative"
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: "2rem" }}>{cat.icon}</span>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                  <h4 style={{ color: "#fff", fontSize: "0.92rem", fontWeight: 700, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {cat.name}
+                  </h4>
                   <span
                     style={{
-                      fontSize: "0.75rem",
+                      fontSize: "0.7rem",
                       fontWeight: 700,
                       color: isSelected ? "#c4b5fd" : "var(--text-muted)",
                       background: isSelected ? "rgba(139, 92, 246, 0.3)" : "rgba(255, 255, 255, 0.06)",
-                      padding: "3px 8px",
-                      borderRadius: "6px"
-                    }}
-                  >
-                    {count} items
-                  </span>
-                </div>
-
-                <div>
-                  <h4 style={{ color: "#fff", fontSize: "1.05rem", fontWeight: 700, marginBottom: "4px" }}>
-                    {cat.name}
-                  </h4>
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.78rem", lineHeight: 1.4, minHeight: "2.2rem" }}>
-                    {cat.id === "all"
-                      ? "Explore complete collection across all gear"
-                      : cat.subCategories
-                        ? cat.subCategories.map((s) => s.name).slice(0, 2).join(", ") + " & more"
-                        : "Flagship series"}
-                  </p>
-                </div>
-
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingTop: "10px",
-                    marginTop: "4px"
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: "0.8rem",
-                      fontWeight: 600,
-                      color: isSelected ? "#38bdf8" : "var(--text-secondary)"
-                    }}
-                  >
-                    {isSelected ? "● Filter Active" : "Click to Filter"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (cat.id === "all") {
-                        navigate("/shop");
-                      } else {
-                        navigate(`/shop?category=${cat.id}`);
-                      }
-                    }}
-                    style={{
-                      background: "rgba(255, 255, 255, 0.08)",
-                      border: "none",
-                      color: "#fff",
-                      fontSize: "0.75rem",
-                      fontWeight: 600,
-                      padding: "4px 8px",
+                      padding: "2px 7px",
                       borderRadius: "6px",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "3px",
-                      cursor: "pointer"
+                      flexShrink: 0
                     }}
-                    title={`Open full ${cat.name} page`}
                   >
-                    <span>Open</span>
-                    <ArrowRight size={12} />
-                  </button>
+                    {count}
+                  </span>
                 </div>
               </div>
             );

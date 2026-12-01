@@ -32,25 +32,15 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
 
   const cust = currentCustomer || customer;
 
-  // Retrieve customer's matching orders from global ordersList or customer's fallback list
+  // Retrieve customer's matching orders from global ordersList (no dummy fallback for new users)
   const customerOrders = React.useMemo(() => {
     if (!ordersList || ordersList.length === 0) return [];
-    const directMatches = ordersList.filter(o => {
+    return ordersList.filter(o => {
+      const matchId = o.customerId && cust.id && o.customerId === cust.id;
       const matchName = o.customer && cust.name && o.customer.toLowerCase().trim() === cust.name.toLowerCase().trim();
       const matchEmail = o.email && cust.email && o.email.toLowerCase().trim() === cust.email.toLowerCase().trim();
-      return matchName || matchEmail;
+      return matchId || matchName || matchEmail;
     });
-
-    if (directMatches.length > 0) return directMatches;
-
-    // If no direct name match, provide realistic orders mapped from ordersList with valid IDs
-    return ordersList.slice(0, Math.min(cust.ordersCount || 3, 5)).map((sampleOrder, idx) => ({
-      ...sampleOrder,
-      id: sampleOrder.id,
-      customer: cust.name,
-      email: cust.email,
-      date: idx === 0 ? "Yesterday" : idx === 1 ? "14 Oct, 2026" : "28 Sep, 2026",
-    }));
   }, [ordersList, cust]);
 
   const handleToggleArchive = () => {
@@ -117,6 +107,29 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
             <span className="status-dot" />
             {cust.status.toUpperCase()}
           </span>
+
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{
+              color: cust.status === "inactive" ? "#34d399" : "#f87171",
+              borderColor: cust.status === "inactive" ? "rgba(52, 211, 153, 0.3)" : "rgba(248, 113, 113, 0.3)",
+              background: cust.status === "inactive" ? "rgba(52, 211, 153, 0.08)" : "rgba(248, 113, 113, 0.08)",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+            }}
+            onClick={() => {
+              const nextStatus = cust.status === "inactive" ? "active" : "inactive";
+              const updated = { ...cust, status: nextStatus };
+              setCurrentCustomer(updated);
+              if (onArchiveCustomer) onArchiveCustomer(updated);
+            }}
+          >
+            <span>{cust.status === "inactive" ? "🟢" : "🟡"}</span>
+            <span>{cust.status === "inactive" ? "Set Active" : "Set Inactive"}</span>
+          </button>
 
           <button
             type="button"

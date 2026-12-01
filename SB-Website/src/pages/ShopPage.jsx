@@ -7,7 +7,7 @@ import { CATEGORIES } from "../data/storeData";
 import { Search, ArrowUpDown, X, ChevronDown } from "lucide-react";
 
 export default function ShopPage() {
-  const { products } = useStore();
+  const { products, categories: CATEGORIES } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const activeCategory = searchParams.get("category") || "all";
@@ -215,7 +215,6 @@ export default function ShopPage() {
                       transition: "all 0.2s ease"
                     }}
                   >
-                    <span>{cat.icon}</span>
                     <span>{cat.name}</span>
                     {hasSubs && (
                       <ChevronDown

@@ -253,3 +253,22 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   category VARCHAR(60) DEFAULT 'system',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS guest_cart_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  guest_id VARCHAR(64) NOT NULL,
+  product_id INT NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  selected_variant VARCHAR(100) DEFAULT '',
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_guest_cart (guest_id)
+);
+
+CREATE TABLE IF NOT EXISTS guest_wishlist_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  guest_id VARCHAR(64) NOT NULL,
+  product_id INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_guest_wish (guest_id, product_id),
+  INDEX idx_guest_wish (guest_id)
+);

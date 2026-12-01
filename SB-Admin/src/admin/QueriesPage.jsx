@@ -110,7 +110,7 @@ const formatQueryDisplayId = (id) => {
 
 export default function QueriesPage() {
   const navigate = useNavigate();
-  const [queries, setQueries] = useState(INITIAL_QUERIES);
+  const [queries, setQueries] = useState([]);
 
   useEffect(() => {
     apiFetch("/queries")
@@ -499,7 +499,7 @@ export default function QueriesPage() {
                         type="button"
                         className="order-view-details-btn"
                         title="View and reply to query"
-                        onClick={() => navigate(`/queries/${q.id}`)}
+                        onClick={() => navigate(`/queries/${encodeURIComponent(q.id)}`)}
                       >
                         <span>💬</span>
                         <span>{q.status === "resolved" ? "View" : "Reply"}</span>
