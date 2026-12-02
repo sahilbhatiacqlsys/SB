@@ -1473,9 +1473,11 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
     );
   }
 
+  const [previewIdx, setPreviewIdx] = useState(null);
+
   const mediaList = product.mediaFiles && product.mediaFiles.length > 0
     ? product.mediaFiles
-    : product.img && product.img.startsWith("http")
+    : product.img && (product.img.startsWith("http") || product.img.startsWith("data:"))
       ? [{ type: "image", url: product.img, name: product.name }]
       : [];
 
@@ -1595,7 +1597,7 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
                 flexShrink: 0,
               }}
             >
-              {product.img && product.img.startsWith("http") ? (
+              {product.img && (product.img.startsWith("http") || product.img.startsWith("data:")) ? (
                 <img src={product.img} alt={product.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
               ) : (
                 product.img || "🛍️"
@@ -1607,7 +1609,7 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
               </h2>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", background: "rgba(255, 255, 255, 0.04)", padding: "2px 8px", borderRadius: "6px" }}>
-                  📂 {product.category || "Uncategorized"}
+                  📂 {product.category || "Uncategorized"}{product.subCategory ? ` › ${product.subCategory}` : ""}
                 </span>
                 <span className={`status-badge status-${product.status}`}>
                   <span className="status-dot" />
@@ -1698,12 +1700,14 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
                 <span style={{ fontSize: "0.76rem", color: "#fbbf24", fontWeight: 700 }}>CUSTOMER RATING</span>
-                <span style={{ fontSize: "0.74rem", color: "var(--purple-light)", fontWeight: 600 }}>View All →</span>
+                {(product.reviewsCount || 0) > 0 && (
+                  <span style={{ fontSize: "0.74rem", color: "var(--purple-light)", fontWeight: 600 }}>View All →</span>
+                )}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                 <span style={{ color: "#fbbf24", fontSize: "1.1rem" }}>★</span>
                 <span style={{ fontSize: "1.2rem", fontWeight: 800, color: "#fff" }}>
-                  {product.rating || "5.0"}
+                  {Number(product.rating || 0).toFixed(1)}
                 </span>
                 <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
                   ({product.reviewsCount || 0} reviews)
@@ -1728,6 +1732,8 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
             {mediaList.map((media, idx) => (
               <div
                 key={idx}
+                onClick={() => setPreviewIdx(idx)}
+                title="Click to preview"
                 style={{
                   borderRadius: "10px",
                   overflow: "hidden",
@@ -1735,6 +1741,7 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
                   background: "rgba(255, 255, 255, 0.03)",
                   position: "relative",
                   aspectRatio: "1",
+                  cursor: "pointer",
                 }}
               >
                 {media.type === "video" ? (
@@ -1777,6 +1784,125 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
           </div>
         )}
       </div>
+
+      {previewIdx !== null && mediaList[previewIdx] && (
+        <div
+          onClick={() => setPreviewIdx(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.6)",
+            backdropFilter: "blur(6px)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1.5rem",
+          }}
+        >
+          {mediaList.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPreviewIdx((prev) => (prev - 1 + mediaList.length) % mediaList.length);
+              }}
+              style={{
+                position: "absolute",
+                left: "20px",
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(0, 0, 0, 0.65)",
+                color: "#fff",
+                fontSize: "1.5rem",
+                cursor: "pointer",
+                zIndex: 3,
+                display: "grid",
+                placeItems: "center",
+              }}
+              title="Previous"
+            >
+              ‹
+            </button>
+          )}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "relative",
+              maxWidth: "85vw",
+              maxHeight: "88vh",
+              borderRadius: "12px",
+              overflow: "hidden",
+              background: "#0d0f17",
+              border: "1px solid var(--border)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewIdx(null)}
+              style={{
+                position: "absolute",
+                top: "10px",
+                right: "10px",
+                width: "32px",
+                height: "32px",
+                borderRadius: "50%",
+                border: "none",
+                background: "rgba(0, 0, 0, 0.75)",
+                color: "#fff",
+                fontSize: "1.1rem",
+                cursor: "pointer",
+                zIndex: 2,
+              }}
+            >
+              ×
+            </button>
+            {mediaList[previewIdx].type === "video" ? (
+              <video
+                src={mediaList[previewIdx].url}
+                controls
+                autoPlay
+                style={{ maxWidth: "85vw", maxHeight: "85vh", display: "block" }}
+              />
+            ) : (
+              <img
+                src={mediaList[previewIdx].url}
+                alt={mediaList[previewIdx].name || "Preview"}
+                style={{ maxWidth: "85vw", maxHeight: "85vh", objectFit: "contain", display: "block" }}
+              />
+            )}
+          </div>
+          {mediaList.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setPreviewIdx((prev) => (prev + 1) % mediaList.length);
+              }}
+              style={{
+                position: "absolute",
+                right: "20px",
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(0, 0, 0, 0.65)",
+                color: "#fff",
+                fontSize: "1.5rem",
+                cursor: "pointer",
+                zIndex: 3,
+                display: "grid",
+                placeItems: "center",
+              }}
+              title="Next"
+            >
+              ›
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -2288,7 +2414,7 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
 }
 
 /* ═══════════════════ Product Form Subpage Component (Add / Edit) ═══════════════════ */
-function ProductFormSubpage({ productsList, onSaveProduct }) {
+function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }) {
   const { productId } = useParams();
   const navigate = useNavigate();
   const isEditing = Boolean(productId);
@@ -2300,36 +2426,39 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
 
   const [name, setName] = useState(existingProduct ? existingProduct.name : "");
   const [category, setCategory] = useState(existingProduct ? existingProduct.category : "");
+  const [subCategory, setSubCategory] = useState(existingProduct?.subCategory || "");
   const [description, setDescription] = useState(existingProduct ? (existingProduct.description || "") : "");
-  const [actualPrice, setActualPrice] = useState(existingProduct ? (existingProduct.price || "").replace(/[^0-9.]/g, "") : "");
-  const [cutPrice, setCutPrice] = useState(existingProduct ? (existingProduct.sellPrice || "").replace(/[^0-9.]/g, "") : "");
+  const [actualPrice, setActualPrice] = useState(existingProduct ? String(existingProduct.price || "").replace(/[^0-9.]/g, "") : "");
+  const [cutPrice, setCutPrice] = useState(existingProduct ? String(existingProduct.sellPrice || "").replace(/[^0-9.]/g, "") : "");
   const [stock, setStock] = useState(existingProduct ? String(existingProduct.stock) : "");
   const [status, setStatus] = useState(existingProduct ? existingProduct.status : "");
   const [mediaFiles, setMediaFiles] = useState(
     existingProduct?.mediaFiles
       ? existingProduct.mediaFiles
-      : existingProduct?.img && existingProduct.img.startsWith("http")
+      : existingProduct?.img && (existingProduct.img.startsWith("http") || existingProduct.img.startsWith("data:"))
         ? [{ type: "image", url: existingProduct.img, name: "Product Image" }]
         : []
   );
   const [formError, setFormError] = useState("");
   const [errors, setErrors] = useState({});
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [draggedMediaIdx, setDraggedMediaIdx] = useState(null);
 
   // Sync if editing and product changes
   useEffect(() => {
     if (isEditing && existingProduct) {
       setName(existingProduct.name);
       setCategory(existingProduct.category);
+      setSubCategory(existingProduct.subCategory || "");
       setDescription(existingProduct.description || "");
-      setActualPrice((existingProduct.price || "").replace(/[^0-9.]/g, ""));
-      setCutPrice((existingProduct.sellPrice || "").replace(/[^0-9.]/g, ""));
+      setActualPrice(String(existingProduct.price || "").replace(/[^0-9.]/g, ""));
+      setCutPrice(String(existingProduct.sellPrice || "").replace(/[^0-9.]/g, ""));
       setStock(String(existingProduct.stock));
       setStatus(existingProduct.status);
       setMediaFiles(
         existingProduct.mediaFiles
           ? existingProduct.mediaFiles
-          : existingProduct.img && existingProduct.img.startsWith("http")
+          : existingProduct.img && (existingProduct.img.startsWith("http") || existingProduct.img.startsWith("data:"))
             ? [{ type: "image", url: existingProduct.img, name: "Product Image" }]
             : []
       );
@@ -2357,8 +2486,8 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
 
-    if (mediaFiles.length + files.length > 10) {
-      setErrors(prev => ({ ...prev, media: `Maximum 10 images or videos allowed. You already have ${mediaFiles.length}.` }));
+    if (mediaFiles.length + files.length > 15) {
+      setErrors(prev => ({ ...prev, media: `Maximum 15 images or videos allowed. You already have ${mediaFiles.length}.` }));
       return;
     }
 
@@ -2412,15 +2541,22 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
       newErrors.category = "Category is required";
     }
     if (mediaFiles.length === 0) {
-      newErrors.media = "Product Image or Video is required (at least 1 image or video, max 10)";
-    } else if (mediaFiles.length > 10) {
-      newErrors.media = "Maximum 10 images or videos allowed";
+      newErrors.media = "Product Image or Video is required (at least 1 image or video, max 15)";
+    } else if (mediaFiles.length > 15) {
+      newErrors.media = "Maximum 15 images or videos allowed";
     }
     if (!description.trim()) {
       newErrors.description = "Product Description is required";
     }
     if (!actualPrice.trim()) {
       newErrors.actualPrice = "Actual Price is required";
+    }
+    if (cutPrice.trim() && actualPrice.trim()) {
+      const numActual = Number(actualPrice);
+      const numCut = Number(cutPrice);
+      if (!isNaN(numActual) && !isNaN(numCut) && numActual > numCut) {
+        newErrors.actualPrice = "Actual Price cannot be greater than Cut Price";
+      }
     }
     if (!stock.trim()) {
       newErrors.stock = "Stock Quantity is required";
@@ -2464,6 +2600,7 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
       id: isEditing ? existingProduct.id : Date.now(),
       name: name.trim(),
       category,
+      subCategory,
       description: description.trim(),
       sku: isEditing ? existingProduct.sku : `#KMI${Math.floor(100000 + Math.random() * 900000)}`,
       date: isEditing ? existingProduct.date : new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
@@ -2471,7 +2608,7 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
       sellPrice: formattedCutPrice,
       stock: numericStock,
       status: computedStatus,
-      rating: isEditing ? (existingProduct?.rating ?? 5.0) : 5.0,
+      rating: isEditing ? (existingProduct?.rating ?? 0) : 0,
       reviewsCount: isEditing ? (existingProduct?.reviewsCount ?? 0) : 0,
       img: computedImg,
       mediaFiles: mediaFiles,
@@ -2610,6 +2747,7 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
             className={errors.category ? "input-error" : ""}
             onChange={e => {
               setCategory(e.target.value);
+              setSubCategory("");
               if (errors.category) setErrors(prev => ({ ...prev, category: "" }));
             }}
             style={{
@@ -2625,18 +2763,56 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
             <option value="" style={{ background: "#161922", color: "var(--text-muted)" }}>
               -- Select Category --
             </option>
-            <option value="Electric Product" style={{ background: "#161922", color: "#fff" }}>Electric Product</option>
-            <option value="Shoes Product" style={{ background: "#161922", color: "#fff" }}>Shoes Product</option>
-            <option value="Apparel & Clothing" style={{ background: "#161922", color: "#fff" }}>Apparel &amp; Clothing</option>
-            <option value="Accessories" style={{ background: "#161922", color: "#fff" }}>Accessories</option>
-            <option value="Home & Living" style={{ background: "#161922", color: "#fff" }}>Home &amp; Living</option>
+            {categoriesList
+              .filter(c => c.status === "active" || c.name === category)
+              .map(c => (
+                <option key={c.id} value={c.name} style={{ background: "#161922", color: "#fff" }}>
+                  {c.name}
+                </option>
+              ))}
           </select>
           <div className="field-error-slot">
             {errors.category && <span className="field-error-text">⚠️ {errors.category}</span>}
           </div>
         </div>
 
-        {/* Product Media (Images / Videos - Compulsory, Max 10) */}
+        {/* Sub-Category (Optional, shown if selected category has sub-categories) */}
+        {(() => {
+          const selectedCatObj = categoriesList.find(c => c.name === category);
+          const subCats = selectedCatObj?.subCategories || [];
+          if (subCats.length === 0 && !subCategory) return null;
+          return (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
+              <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                Sub-Category <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>(Optional)</span>
+              </label>
+              <select
+                value={subCategory}
+                onChange={e => setSubCategory(e.target.value)}
+                style={{
+                  background: "var(--bg-input, #1e2230)",
+                  color: subCategory ? "#fff" : "var(--text-muted)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "8px",
+                  padding: "0.75rem 1rem",
+                  fontSize: "0.92rem",
+                  cursor: "pointer",
+                }}
+              >
+                <option value="" style={{ background: "#161922", color: "var(--text-muted)" }}>
+                  -- Select Sub-Category (Optional) --
+                </option>
+                {subCats.map((sc, idx) => (
+                  <option key={idx} value={sc} style={{ background: "#161922", color: "#fff" }}>
+                    {sc}
+                  </option>
+                ))}
+              </select>
+            </div>
+          );
+        })()}
+
+        {/* Product Media (Images / Videos - Compulsory, Max 15) */}
         <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
@@ -2688,7 +2864,7 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
                 Click to browse or drag &amp; drop images / videos
               </div>
               <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                Supports PNG, JPG, WEBP, MP4, MOV, WEBM (Max 10 files)
+                Supports PNG, JPG, WEBP, MP4, MOV, WEBM (Max 15 files)
               </div>
             </label>
           )}
@@ -2706,6 +2882,21 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
               {mediaFiles.map((m, idx) => (
                 <div
                   key={m.id || idx}
+                  draggable
+                  onDragStart={() => setDraggedMediaIdx(idx)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (draggedMediaIdx === null || draggedMediaIdx === idx) return;
+                    setMediaFiles((prev) => {
+                      const next = [...prev];
+                      const [moved] = next.splice(draggedMediaIdx, 1);
+                      next.splice(idx, 0, moved);
+                      return next;
+                    });
+                    setDraggedMediaIdx(null);
+                  }}
+                  onDragEnd={() => setDraggedMediaIdx(null)}
+                  title="Drag to reorder (first item is Cover)"
                   style={{
                     position: "relative",
                     borderRadius: "8px",
@@ -2716,6 +2907,9 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
+                    cursor: "grab",
+                    opacity: draggedMediaIdx === idx ? 0.5 : 1,
+                    transition: "opacity 0.15s ease",
                   }}
                 >
                   {/* Primary Cover Badge on 1st item */}
@@ -2887,7 +3081,7 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
               <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
                 Cut Price (₹)
               </label>
-              <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Optional strikethrough price</span>
+              <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Optional MRP / Original Price</span>
             </div>
             <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
               <span style={{ position: "absolute", left: "1rem", color: "var(--text-muted)", fontWeight: 600, fontSize: "0.95rem" }}>
@@ -2899,19 +3093,25 @@ function ProductFormSubpage({ productsList, onSaveProduct }) {
                 step="any"
                 placeholder="e.g. 10600 (Optional)"
                 value={cutPrice}
-                onChange={e => setCutPrice(e.target.value)}
+                className={errors.cutPrice ? "input-error" : ""}
+                onChange={e => {
+                  setCutPrice(e.target.value);
+                  if (errors.cutPrice) setErrors(prev => ({ ...prev, cutPrice: "" }));
+                }}
                 style={{
                   width: "100%",
                   background: "var(--bg-input, #1e2230)",
                   color: "#fff",
-                  border: "1px solid var(--border)",
+                  border: errors.cutPrice ? "1px solid #ef4444" : "1px solid var(--border)",
                   borderRadius: "8px",
                   padding: "0.75rem 1rem 0.75rem 2.2rem",
                   fontSize: "0.92rem",
                 }}
               />
             </div>
-            <div className="field-error-slot" />
+            <div className="field-error-slot">
+              {errors.cutPrice && <span className="field-error-text">⚠️ {errors.cutPrice}</span>}
+            </div>
           </div>
         </div>
 
@@ -3041,6 +3241,7 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
   const [formError, setFormError] = useState("");
   const [errors, setErrors] = useState({});
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [draggedMediaIdx, setDraggedMediaIdx] = useState(null);
 
   useEffect(() => {
     if (isEditing && existingCategory) {
@@ -3626,6 +3827,7 @@ export default function AdminPanel() {
 
   // Notifications State
   const [notifications, setNotifications] = useState([]);
+  const [queriesList, setQueriesList] = useState([]);
 
   // Hydrate core Admin datasets from live MySQL backend
   useEffect(() => {
@@ -3633,6 +3835,7 @@ export default function AdminPanel() {
     apiFetch("/categories").then((d) => Array.isArray(d) && setCategoriesList(d)).catch(() => { });
     apiFetch("/customers").then((d) => Array.isArray(d) && setCustomersList(d)).catch(() => { });
     apiFetch("/orders").then((d) => Array.isArray(d) && setOrdersList(d)).catch(() => { });
+    apiFetch("/queries").then((d) => Array.isArray(d) && setQueriesList(d)).catch(() => { });
     apiFetch("/notifications").then((d) => Array.isArray(d) && setNotifications(d)).catch(() => { });
     apiFetch("/activity-logs").then((d) => {
       if (Array.isArray(d) && d.length > 0) {
@@ -4107,8 +4310,8 @@ export default function AdminPanel() {
           const updatedReviews = (p.reviews || []).filter(r => r.id !== reviewId);
           const newReviewsCount = updatedReviews.length;
           const newAvgRating = newReviewsCount > 0
-            ? Number((updatedReviews.reduce((acc, r) => acc + Number(r.rating || 5), 0) / newReviewsCount).toFixed(1))
-            : 5.0;
+            ? Number((updatedReviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / newReviewsCount).toFixed(1))
+            : 0;
           return {
             ...p,
             reviews: updatedReviews,
@@ -4272,12 +4475,12 @@ export default function AdminPanel() {
               let badgeCount = item.badge;
               let badgeColor = undefined;
               if (item.id === "orders") {
-                badgeCount = (ordersList || ALL_ORDERS).filter(o => o.status === "new" || o.status === "order placed").length || 3;
+                badgeCount = (ordersList || []).filter(o => o.status === "new" || o.status === "order placed").length;
               } else if (item.id === "queries") {
-                badgeCount = INITIAL_QUERIES.filter(q => q.status === "new" || q.status === "in_progress").length || 2;
+                badgeCount = queriesList.filter(q => q.status === "new" || q.status === "in_progress").length;
                 badgeColor = "#38bdf8";
               } else if (item.id === "notifications-send") {
-                badgeCount = unreadNotifCount > 0 ? unreadNotifCount : 1;
+                badgeCount = unreadNotifCount;
                 badgeColor = "#e879f9";
               }
 
@@ -6138,21 +6341,32 @@ export default function AdminPanel() {
                                       p.img || "🛍️"
                                     )}
                                   </div>
-                                  <div style={{ textAlign: "left" }}>
-                                    <div className="product-name">{p.name}</div>
-                                    <div className="product-category">{p.category}</div>
+                                  <div style={{ textAlign: "left", minWidth: 0 }}>
+                                    <div
+                                      className="product-name"
+                                      title={p.name}
+                                      style={{
+                                        maxWidth: "360px",
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      {p.name}
+                                    </div>
+                                    <div className="product-category">{p.category}{p.subCategory ? ` • ${p.subCategory}` : ""}</div>
                                   </div>
                                 </div>
                               </td>
-                              <td style={{ textAlign: "center" }}>
+                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <div className="id-main">{p.sku}</div>
                                 <div className="id-date">{p.date}</div>
                               </td>
-                              <td style={{ textAlign: "center" }}>
+                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <div className="price-main">{p.price}</div>
                                 <div className="price-sub">{p.sellPrice}</div>
                               </td>
-                              <td style={{ textAlign: "center" }}>
+                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <div
                                   style={{
                                     display: "inline-flex",
@@ -6166,16 +6380,16 @@ export default function AdminPanel() {
                                     fontWeight: 700,
                                     fontSize: "0.82rem",
                                   }}
-                                  title={`${p.rating || "5.0"} out of 5 (${p.reviewsCount || 0} reviews)`}
+                                  title={`${Number(p.rating || 0).toFixed(1)} out of 5 (${p.reviewsCount || 0} reviews)`}
                                 >
                                   <span>★</span>
-                                  <span>{p.rating || "5.0"}</span>
+                                  <span>{Number(p.rating || 0).toFixed(1)}</span>
                                   <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 500 }}>
                                     ({p.reviewsCount || 0})
                                   </span>
                                 </div>
                               </td>
-                              <td style={{ textAlign: "center" }}>
+                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <span
                                   style={{
                                     fontWeight: 700,
@@ -6186,13 +6400,13 @@ export default function AdminPanel() {
                                   {p.stock}
                                 </span>
                               </td>
-                              <td style={{ textAlign: "center" }}>
+                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <span className={`status-badge status-${p.status}`} style={{ margin: "0 auto" }}>
                                   <span className="status-dot" />
                                   {statusLabel(p.status)}
                                 </span>
                               </td>
-                              <td style={{ textAlign: "center" }}>
+                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <button
                                   type="button"
                                   className="order-view-details-btn"
@@ -7307,6 +7521,7 @@ export default function AdminPanel() {
               element={
                 <ProductFormSubpage
                   productsList={productsList}
+                  categoriesList={categoriesList}
                   onSaveProduct={handleSaveProduct}
                 />
               }
@@ -7316,6 +7531,7 @@ export default function AdminPanel() {
               element={
                 <ProductFormSubpage
                   productsList={productsList}
+                  categoriesList={categoriesList}
                   onSaveProduct={handleSaveProduct}
                 />
               }

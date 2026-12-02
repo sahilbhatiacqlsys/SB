@@ -66,8 +66,8 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     apiFetch("/products")
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setProducts(data);
+        if (Array.isArray(data)) {
+          setProducts(data.filter((p) => p.status === "active"));
         }
       })
       .catch(() => { });
@@ -262,6 +262,34 @@ export function StoreProvider({ children }) {
           setUser(syncedUser);
           localStorage.setItem("sb_user", JSON.stringify(syncedUser));
 
+          // Restore user's saved cart & wishlist and merge with any guest items
+          const uKey = res.user.id || cleanPhone;
+          try {
+            const savedUserCart = JSON.parse(localStorage.getItem(`sb_user_cart_${uKey}`) || "[]");
+            if (Array.isArray(savedUserCart) && savedUserCart.length > 0) {
+              setCart((prev) => {
+                const merged = [...savedUserCart];
+                prev.forEach((item) => {
+                  const idx = merged.findIndex(
+                    (m) => m.id === item.id && m.selectedVariant === item.selectedVariant
+                  );
+                  if (idx >= 0) {
+                    merged[idx] = { ...merged[idx], quantity: merged[idx].quantity + item.quantity };
+                  } else {
+                    merged.push(item);
+                  }
+                });
+                return merged;
+              });
+            }
+          } catch { }
+          try {
+            const savedUserWishlist = JSON.parse(localStorage.getItem(`sb_user_wishlist_${uKey}`) || "[]");
+            if (Array.isArray(savedUserWishlist) && savedUserWishlist.length > 0) {
+              setWishlist((prev) => Array.from(new Set([...savedUserWishlist, ...prev])));
+            }
+          } catch { }
+
           // Fetch customer's live orders and queries from MySQL
           apiFetch(`/orders?customerId=${encodeURIComponent(res.user.id)}&phone=${encodeURIComponent(cleanPhone)}`)
             .then((ordData) => {
@@ -287,9 +315,13 @@ export function StoreProvider({ children }) {
 
   const logout = () => {
     setUser(null);
+    setCart([]);
+    setWishlist([]);
     setOrders([]);
     setQueries([]);
     localStorage.removeItem("sb_user");
+    localStorage.removeItem("sb_cart");
+    localStorage.removeItem("sb_wishlist");
     localStorage.removeItem("sb_orders");
     localStorage.removeItem("sb_queries");
     showToast("Logged out successfully");
@@ -298,7 +330,10 @@ export function StoreProvider({ children }) {
   // Sync to local storage & MySQL guest persistence
   useEffect(() => {
     localStorage.setItem("sb_cart", JSON.stringify(cart));
-    if (guestHydrated && !user) {
+    const uKey = user?.id || user?.phone;
+    if (uKey) {
+      localStorage.setItem(`sb_user_cart_${uKey}`, JSON.stringify(cart));
+    } else if (guestHydrated && !user) {
       apiFetch(`/guest/${encodeURIComponent(guestId)}/cart`, {
         method: "PUT",
         body: JSON.stringify({ items: cart }),
@@ -308,7 +343,10 @@ export function StoreProvider({ children }) {
 
   useEffect(() => {
     localStorage.setItem("sb_wishlist", JSON.stringify(wishlist));
-    if (guestHydrated && !user) {
+    const uKey = user?.id || user?.phone;
+    if (uKey) {
+      localStorage.setItem(`sb_user_wishlist_${uKey}`, JSON.stringify(wishlist));
+    } else if (guestHydrated && !user) {
       apiFetch(`/guest/${encodeURIComponent(guestId)}/wishlist`, {
         method: "PUT",
         body: JSON.stringify({ productIds: wishlist }),

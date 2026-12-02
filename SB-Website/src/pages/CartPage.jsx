@@ -140,7 +140,7 @@ export default function CartPage() {
               {/* Item Info */}
               <div style={{ flex: 1, minWidth: "140px" }}>
                 <span style={{ fontSize: "0.75rem", color: "var(--accent-purple-light)", fontWeight: 700 }}>
-                  {item.product.category}
+                  {item.product.category}{item.product.subCategory ? ` › ${item.product.subCategory}` : ""}
                 </span>
                 <Link
                   to={`/product/${item.product.id}`}

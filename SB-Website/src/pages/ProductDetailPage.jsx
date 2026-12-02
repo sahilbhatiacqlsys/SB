@@ -1,5 +1,6 @@
 // src/pages/ProductDetailPage.jsx
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import ProductCard from "../components/ProductCard";
@@ -15,7 +16,17 @@ export default function ProductDetailPage() {
   const isWishlisted = wishlist.includes(product.id);
 
   const [quantity, setQuantity] = useState(1);
+  const [activeMediaIdx, setActiveMediaIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("features"); // 'features', 'specs', 'reviews'
+
+  const mediaList =
+    Array.isArray(product?.mediaFiles) && product.mediaFiles.length > 0
+      ? product.mediaFiles
+      : product?.img
+        ? [{ type: "image", url: product.img, name: product.name }]
+        : [];
+  const activeMedia = mediaList[activeMediaIdx] || mediaList[0];
   const [selectedColor, setSelectedColor] = useState("Midnight Titanium");
 
   const colors = ["Midnight Titanium", "Cyber Silver", "Deep Violet"];
@@ -69,18 +80,36 @@ export default function ProductDetailPage() {
               boxShadow: "0 20px 45px rgba(0, 0, 0, 0.6), var(--shadow-glow)"
             }}
           >
-            <img
-              src={product.img}
-              alt={product.name}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                transition: "transform 0.5s ease"
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.05)")}
-              onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
-            />
+            {activeMedia?.type === "video" ? (
+              <video
+                src={activeMedia.url}
+                controls
+                onClick={() => setLightboxOpen(true)}
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  background: "#000",
+                  cursor: "pointer",
+                }}
+              />
+            ) : (
+              <img
+                src={activeMedia?.url || product.img}
+                alt={product.name}
+                onClick={() => setLightboxOpen(true)}
+                title="Click to view full image"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  transition: "transform 0.5s ease",
+                  cursor: "pointer",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.05)")}
+                onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+              />
+            )}
 
             {/* Badges */}
             <div style={{ position: "absolute", top: "18px", left: "18px", display: "flex", gap: "8px" }}>
@@ -114,6 +143,35 @@ export default function ProductDetailPage() {
               <Heart size={22} fill={isWishlisted ? "#f43f5e" : "none"} />
             </button>
           </div>
+          {mediaList.length > 1 && (
+            <div style={{ display: "flex", gap: "10px", marginTop: "12px", overflowX: "auto", paddingBottom: "4px" }}>
+              {mediaList.map((m, idx) => (
+                <button
+                  key={m.id || idx}
+                  type="button"
+                  onClick={() => setActiveMediaIdx(idx)}
+                  style={{
+                    width: "68px",
+                    height: "68px",
+                    flexShrink: 0,
+                    borderRadius: "12px",
+                    overflow: "hidden",
+                    padding: 0,
+                    cursor: "pointer",
+                    border: idx === activeMediaIdx ? "2px solid #8b5cf6" : "1px solid var(--border)",
+                    background: "#0d0f17",
+                    opacity: idx === activeMediaIdx ? 1 : 0.7,
+                  }}
+                >
+                  {m.type === "video" ? (
+                    <video src={m.url} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <img src={m.url} alt={m.name || `thumb-${idx}`} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Right Product Buy Box */}
@@ -121,7 +179,7 @@ export default function ProductDetailPage() {
           {/* Category & Rating */}
           <div style={{ display: "flex", alignItems: "center", gap: "1rem", marginBottom: "0.6rem" }}>
             <span style={{ color: "var(--accent-purple-light)", fontWeight: 700, fontSize: "0.85rem", textTransform: "uppercase" }}>
-              {product.category}
+              {product.category}{product.subCategory ? ` › ${product.subCategory}` : ""}
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: "4px", color: "#fbbf24", fontSize: "0.88rem" }}>
               <Star size={16} fill="#fbbf24" />
@@ -367,6 +425,126 @@ export default function ProductDetailPage() {
           ))}
         </div>
       </div>
+
+      {lightboxOpen && activeMedia && createPortal(
+        <div
+          onClick={() => setLightboxOpen(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0, 0, 0, 0.7)",
+            backdropFilter: "blur(6px)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1.5rem",
+          }}
+        >
+          {mediaList.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveMediaIdx((prev) => (prev - 1 + mediaList.length) % mediaList.length);
+              }}
+              style={{
+                position: "absolute",
+                left: "20px",
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(0, 0, 0, 0.65)",
+                color: "#fff",
+                fontSize: "1.5rem",
+                cursor: "pointer",
+                zIndex: 3,
+                display: "grid",
+                placeItems: "center",
+              }}
+              title="Previous"
+            >
+              ‹
+            </button>
+          )}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: "relative",
+              maxWidth: "85vw",
+              maxHeight: "88vh",
+              borderRadius: "12px",
+              overflow: "hidden",
+              background: "#0d0f17",
+              border: "1px solid var(--border)",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxOpen(false)}
+              style={{
+                position: "absolute",
+                top: "10px",
+                right: "10px",
+                width: "32px",
+                height: "32px",
+                borderRadius: "50%",
+                border: "none",
+                background: "rgba(0, 0, 0, 0.75)",
+                color: "#fff",
+                fontSize: "1.1rem",
+                cursor: "pointer",
+                zIndex: 2,
+              }}
+            >
+              ×
+            </button>
+            {activeMedia.type === "video" ? (
+              <video
+                src={activeMedia.url}
+                controls
+                autoPlay
+                style={{ maxWidth: "85vw", maxHeight: "85vh", display: "block" }}
+              />
+            ) : (
+              <img
+                src={activeMedia.url}
+                alt={activeMedia.name || product.name}
+                style={{ maxWidth: "85vw", maxHeight: "85vh", objectFit: "contain", display: "block" }}
+              />
+            )}
+          </div>
+          {mediaList.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveMediaIdx((prev) => (prev + 1) % mediaList.length);
+              }}
+              style={{
+                position: "absolute",
+                right: "20px",
+                width: "44px",
+                height: "44px",
+                borderRadius: "50%",
+                border: "1px solid rgba(255,255,255,0.2)",
+                background: "rgba(0, 0, 0, 0.65)",
+                color: "#fff",
+                fontSize: "1.5rem",
+                cursor: "pointer",
+                zIndex: 3,
+                display: "grid",
+                placeItems: "center",
+              }}
+              title="Next"
+            >
+              ›
+            </button>
+          )}
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

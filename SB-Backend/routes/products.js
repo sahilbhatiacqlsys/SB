@@ -4,6 +4,22 @@ const { formatINR, getTodayFormatted, logActivity } = require("../utils/helpers"
 
 const router = express.Router();
 
+// Ensure media_files and sub_category columns exist on products
+pool.query(`ALTER TABLE products ADD COLUMN media_files LONGTEXT NULL`).catch(() => { });
+pool.query(`ALTER TABLE products ADD COLUMN sub_category VARCHAR(255) NULL`).catch(() => { });
+
+function parseMediaFiles(raw, fallbackImg) {
+  if (raw) {
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    } catch { }
+  }
+  return fallbackImg && String(fallbackImg).startsWith("http")
+    ? [{ type: "image", url: fallbackImg, name: "Product Image" }]
+    : [];
+}
+
 function formatProductRow(p, reviews = []) {
   let features = [];
   try {
@@ -14,12 +30,14 @@ function formatProductRow(p, reviews = []) {
 
   const priceNum = Number(p.price) || 0;
   const costNum = Number(p.cost_price) || Math.round(priceNum * 0.78);
-  const origNum = Number(p.original_price) || Math.round(priceNum * 1.25);
+  const origNum = Number(p.original_price) || 0;
 
   return {
     id: p.id,
     name: p.name,
     category: p.category,
+    subCategory: p.sub_category || "",
+    subCategorySlug: p.sub_category ? String(p.sub_category).toLowerCase().replace(/[^a-z0-9]+/g, "-") : "",
     categorySlug: p.category_slug || "",
     sku: p.sku,
     date: p.date_label || "Jan 01, 2024",
@@ -29,13 +47,16 @@ function formatProductRow(p, reviews = []) {
     costPrice: costNum,
     // Admin display fields
     adminCostPrice: `${formatINR(costNum)}.00`,
-    sellPrice: `Sell Price ${formatINR(priceNum)}.00`,
+    sellPrice: origNum > 0 ? `Sell Price ${formatINR(origNum)}.00` : "",
     stock: p.stock,
     status: p.status,
     badge: p.badge || "",
     img: p.img || "",
-    rating: Number(p.rating) || 4.8,
-    reviewsCount: p.reviews_count || reviews.length,
+    mediaFiles: parseMediaFiles(p.media_files, p.img),
+    rating: reviews.length > 0
+      ? Number((reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length).toFixed(1))
+      : 0,
+    reviewsCount: reviews.length || Number(p.reviews_count) || 0,
     description: p.description || "",
     features,
     reviews: reviews.map((r) => ({
@@ -84,15 +105,18 @@ router.post("/", async (req, res) => {
     const {
       name,
       category,
+      subCategory,
       categorySlug,
       sku,
       costPrice,
       price,
       originalPrice,
+      sellPrice,
       stock,
       status,
       badge,
       img,
+      mediaFiles,
       description,
       features,
     } = req.body;
@@ -104,15 +128,19 @@ router.post("/", async (req, res) => {
     const { dateLabel } = getTodayFormatted();
     const numericPrice = Number(String(price).replace(/[^0-9.]/g, "")) || 0;
     const numericCost = Number(String(costPrice || Math.round(numericPrice * 0.78)).replace(/[^0-9.]/g, "")) || 0;
-    const numericOrig = Number(String(originalPrice || Math.round(numericPrice * 1.25)).replace(/[^0-9.]/g, "")) || 0;
+    const rawOrig = originalPrice !== undefined ? originalPrice : sellPrice;
+    const numericOrig = rawOrig !== undefined && String(rawOrig).trim() !== ""
+      ? (Number(String(rawOrig).replace(/[^0-9.]/g, "")) || 0)
+      : 0;
     const derivedSlug = categorySlug || (category || "").toLowerCase().split(" ")[0];
 
     const [result] = await pool.query(
-      `INSERT INTO products (name, category, category_slug, sku, cost_price, price, original_price, stock, status, badge, img, rating, reviews_count, description, features, date_label)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.8, 0, ?, ?, ?)`,
+      `INSERT INTO products (name, category, sub_category, category_slug, sku, cost_price, price, original_price, stock, status, badge, img, media_files, rating, reviews_count, description, features, date_label)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
       [
         name,
         category || "Electric Product",
+        subCategory || "",
         derivedSlug,
         sku || `#KMI${Math.floor(100000 + Math.random() * 899999)}`,
         numericCost,
@@ -122,6 +150,7 @@ router.post("/", async (req, res) => {
         status || "active",
         badge || "New",
         img || "",
+        JSON.stringify(Array.isArray(mediaFiles) ? mediaFiles : []),
         description || "",
         JSON.stringify(Array.isArray(features) ? features : []),
         dateLabel,
@@ -146,29 +175,36 @@ router.put("/:id", async (req, res) => {
     const {
       name,
       category,
+      subCategory,
       categorySlug,
       sku,
       costPrice,
       price,
       originalPrice,
+      sellPrice,
       stock,
       status,
       badge,
       img,
+      mediaFiles,
       description,
       features,
     } = req.body;
 
     const numericPrice = price !== undefined ? Number(String(price).replace(/[^0-9.]/g, "")) : Number(p.price);
     const numericCost = costPrice !== undefined ? Number(String(costPrice).replace(/[^0-9.]/g, "")) : Number(p.cost_price);
-    const numericOrig = originalPrice !== undefined ? Number(String(originalPrice).replace(/[^0-9.]/g, "")) : Number(p.original_price);
+    const rawOrig = originalPrice !== undefined ? originalPrice : sellPrice;
+    const numericOrig = rawOrig !== undefined
+      ? (String(rawOrig).trim() === "" ? 0 : (Number(String(rawOrig).replace(/[^0-9.]/g, "")) || 0))
+      : Number(p.original_price);
 
     await pool.query(
-      `UPDATE products SET name = ?, category = ?, category_slug = ?, sku = ?, cost_price = ?, price = ?, original_price = ?, stock = ?, status = ?, badge = ?, img = ?, description = ?, features = ?
+      `UPDATE products SET name = ?, category = ?, sub_category = ?, category_slug = ?, sku = ?, cost_price = ?, price = ?, original_price = ?, stock = ?, status = ?, badge = ?, img = ?, media_files = ?, description = ?, features = ?
        WHERE id = ?`,
       [
         name ?? p.name,
         category ?? p.category,
+        subCategory !== undefined ? subCategory : (p.sub_category || ""),
         categorySlug ?? p.category_slug,
         sku ?? p.sku,
         numericCost,
@@ -178,6 +214,7 @@ router.put("/:id", async (req, res) => {
         status ?? p.status,
         badge ?? p.badge,
         img ?? p.img,
+        mediaFiles !== undefined ? JSON.stringify(Array.isArray(mediaFiles) ? mediaFiles : []) : (typeof p.media_files === "string" ? p.media_files : JSON.stringify(p.media_files || [])),
         description ?? p.description,
         features !== undefined ? JSON.stringify(features) : (typeof p.features === "string" ? p.features : JSON.stringify(p.features || [])),
         req.params.id,

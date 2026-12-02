@@ -164,7 +164,7 @@ export default function ProductCard({ product }) {
             }}
           >
             <span style={{ color: "var(--accent-purple-light)", fontWeight: 600 }}>
-              {product.category}
+              {product.category}{product.subCategory ? ` › ${product.subCategory}` : ""}
             </span>
             <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24" }}>
               <Star size={13} fill="#fbbf24" />

@@ -41,7 +41,8 @@ export default function ShopPage() {
       if (activeSubCategory) {
         const matchesSub =
           p.subCategorySlug === activeSubCategory ||
-          p.subCategory === activeSubCategory;
+          p.subCategory === activeSubCategory ||
+          (p.subCategory && p.subCategory.toLowerCase().replace(/[^a-z0-9]+/g, "-") === activeSubCategory);
         if (!matchesSub) return false;
       }
 
