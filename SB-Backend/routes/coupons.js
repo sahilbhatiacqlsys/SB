@@ -4,6 +4,9 @@ const { formatINR, logActivity } = require("../utils/helpers");
 
 const router = express.Router();
 
+// Ensure show_in_cart column exists on existing databases
+pool.query(`ALTER TABLE coupons ADD COLUMN show_in_cart TINYINT(1) NOT NULL DEFAULT 1`).catch(() => {});
+
 function formatCouponRow(c, redemptions = []) {
   return {
     id: c.id,
@@ -19,6 +22,7 @@ function formatCouponRow(c, redemptions = []) {
     startDate: c.start_date,
     endDate: c.end_date,
     status: c.status,
+    showInCart: c.show_in_cart === undefined ? true : Boolean(c.show_in_cart),
     // Website checkout compatibility fields
     discount: c.type === "percentage" ? Number(c.discount_value) / 100 : Number(c.discount_value),
     isFixed: c.type === "fixed",
@@ -83,7 +87,7 @@ router.post("/validate", async (req, res) => {
 // POST create coupon (Admin)
 router.post("/", async (req, res) => {
   try {
-    const { code, title, type, value, minPurchase, usageLimit, startDate, endDate, status } = req.body;
+    const { code, title, type, value, minPurchase, usageLimit, startDate, endDate, status, showInCart } = req.body;
     if (!code || !title) return res.status(400).json({ error: "Code and title are required" });
 
     const id = `DISC-${Math.floor(108 + Math.random() * 890)}`;
@@ -91,11 +95,12 @@ router.post("/", async (req, res) => {
     const numericVal = Number(String(value || 0).replace(/[^0-9.]/g, "")) || 0;
     const numericMin = Number(String(minPurchase || 0).replace(/[^0-9.]/g, "")) || 0;
     const valueLabel = type === "shipping" ? "Free Ship" : type === "fixed" ? formatINR(numericVal) : `${numericVal}%`;
+    const showInCartFlag = showInCart === undefined ? 1 : (showInCart ? 1 : 0);
 
     await pool.query(
-      `INSERT INTO coupons (id, code, title, type, value_label, discount_value, min_purchase, usage_count, usage_limit, start_date, end_date, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
-      [id, cleanCode, title, type || "percentage", valueLabel, numericVal, numericMin, Number(usageLimit) || 100, startDate || "Today", endDate || "31 Dec, 2026", status || "active"]
+      `INSERT INTO coupons (id, code, title, type, value_label, discount_value, min_purchase, usage_count, usage_limit, start_date, end_date, status, show_in_cart)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+      [id, cleanCode, title, type || "percentage", valueLabel, numericVal, numericMin, Number(usageLimit) || 100, startDate || "Today", endDate || "31 Dec, 2026", status || "active", showInCartFlag]
     );
 
     const [created] = await pool.query(`SELECT * FROM coupons WHERE id = ?`, [id]);
@@ -113,13 +118,41 @@ router.put("/:id", async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: "Coupon not found" });
     const c = rows[0];
 
-    const { status, title, usageLimit } = req.body;
+    const { code, status, title, type, value, minPurchase, usageLimit, startDate, endDate, showInCart } = req.body;
+    const nextCode = code !== undefined ? code.trim().toUpperCase() : c.code;
+    const nextType = type !== undefined ? type : c.type;
+    const nextDiscountVal = value !== undefined
+      ? (Number(String(value || 0).replace(/[^0-9.]/g, "")) || 0)
+      : Number(c.discount_value);
+    const nextMinPurchase = minPurchase !== undefined
+      ? (Number(String(minPurchase || 0).replace(/[^0-9.]/g, "")) || 0)
+      : Number(c.min_purchase);
+    const nextValueLabel = (type !== undefined || value !== undefined)
+      ? (nextType === "shipping" ? "Free Ship" : nextType === "fixed" ? formatINR(nextDiscountVal) : `${nextDiscountVal}%`)
+      : c.value_label;
+    const nextShowInCart = showInCart !== undefined ? (showInCart ? 1 : 0) : (c.show_in_cart ?? 1);
+
     await pool.query(
-      `UPDATE coupons SET status = ?, title = ?, usage_limit = ? WHERE id = ?`,
-      [status ?? c.status, title ?? c.title, usageLimit !== undefined ? Number(usageLimit) : c.usage_limit, req.params.id]
+      `UPDATE coupons
+       SET code = ?, status = ?, title = ?, type = ?, value_label = ?, discount_value = ?, min_purchase = ?, usage_limit = ?, start_date = ?, end_date = ?, show_in_cart = ?
+       WHERE id = ?`,
+      [
+        nextCode,
+        status ?? c.status,
+        title ?? c.title,
+        nextType,
+        nextValueLabel,
+        nextDiscountVal,
+        nextMinPurchase,
+        usageLimit !== undefined ? Number(usageLimit) : c.usage_limit,
+        startDate ?? c.start_date,
+        endDate ?? c.end_date,
+        nextShowInCart,
+        req.params.id,
+      ]
     );
     const [updated] = await pool.query(`SELECT * FROM coupons WHERE id = ?`, [req.params.id]);
-    await logActivity("Coupon Updated", "Admin (John Doe)", c.code, `Updated status to ${status ?? c.status}`, "discounts");
+    await logActivity("Coupon Updated", "Admin (John Doe)", nextCode, `Updated coupon (${status ?? c.status})`, "discounts");
     res.json(formatCouponRow(updated[0], []));
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -1,12 +1,13 @@
 // src/pages/ProfilePage.jsx
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { INDIAN_STATES } from "../data/storeData";
 import { User, Phone, Mail, MapPin, Plus, Check, Edit3, X, LogIn, LogOut, Home, Briefcase, Tag } from "lucide-react";
 
 export default function ProfilePage() {
-  const { user, setUser, logout, showToast } = useStore();
+  const { user } = useStore();
 
   if (!user) {
     return (
@@ -36,6 +37,12 @@ export default function ProfilePage() {
       </div>
     );
   }
+
+  return <ProfileContent />;
+}
+
+function ProfileContent() {
+  const { user, setUser, logout, showToast } = useStore();
 
   // Profile Edit State
   const [isEditing, setIsEditing] = useState(false);
@@ -235,7 +242,7 @@ export default function ProfilePage() {
   const handleSetDefaultAddress = (id) => {
     const updated = (user.addresses || []).map((a) => ({
       ...a,
-      isDefault: a.id === id
+      isDefault: String(a.id) === String(id)
     }));
     setUser({ ...user, addresses: updated });
     showToast("Default address updated");
@@ -247,8 +254,8 @@ export default function ProfilePage() {
       return;
     }
     let updated = (user.addresses || []).filter((a) => a.id !== id);
-    if (updated.length === 1) {
-      updated = updated.map((a) => ({ ...a, isDefault: true }));
+    if (updated.length === 1 || !updated.some((a) => a.isDefault)) {
+      updated = updated.map((a, idx) => (idx === 0 ? { ...a, isDefault: true } : a));
     }
     setUser({ ...user, addresses: updated });
     showToast("Address removed");
@@ -674,7 +681,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Add Address Modal with Home / Office / Others Tabs */}
-      {showAddressModal && (
+      {showAddressModal && createPortal(
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddressModal(false);
@@ -682,12 +689,13 @@ export default function ProfilePage() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(10, 14, 26, 0.45)",
-            backdropFilter: "blur(4px)",
-            WebkitBackdropFilter: "blur(4px)",
-            display: "grid",
-            placeItems: "center",
-            zIndex: 1000,
+            background: "rgba(10, 14, 26, 0.55)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 2000,
             padding: "1.5rem",
             animation: "fadeIn 0.2s ease"
           }}
@@ -909,7 +917,8 @@ export default function ProfilePage() {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { INITIAL_CUSTOMERS } from "./CustomersPage";
+import { formatCurrencyString } from "../utils/currency";
 
-export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOMERS, ordersList = [], onArchiveCustomer }) {
+export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOMERS, ordersList = [], onArchiveCustomer, isLoading = false }) {
   const { customerId } = useParams();
   const navigate = useNavigate();
 
@@ -15,7 +16,28 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
   const [currentCustomer, setCurrentCustomer] = useState(customer);
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
 
-  if (!customer && !currentCustomer) {
+  const cust = currentCustomer || customer;
+
+  // Retrieve customer's matching orders from global ordersList (no dummy fallback for new users)
+  const customerOrders = React.useMemo(() => {
+    if (!cust || !ordersList || ordersList.length === 0) return [];
+    return ordersList.filter(o => {
+      const matchId = o.customerId && cust.id && o.customerId === cust.id;
+      const matchName = o.customer && cust.name && o.customer.toLowerCase().trim() === cust.name.toLowerCase().trim();
+      const matchEmail = o.email && cust.email && o.email.toLowerCase().trim() === cust.email.toLowerCase().trim();
+      return matchId || matchName || matchEmail;
+    });
+  }, [ordersList, cust]);
+
+  if (isLoading && !cust) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading customer details...
+      </div>
+    );
+  }
+
+  if (!cust) {
     return (
       <div style={{ padding: "3rem 1.5rem", textAlign: "center" }}>
         <div style={{ fontSize: "3rem", marginBottom: "1rem" }}>👥</div>
@@ -29,19 +51,6 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
       </div>
     );
   }
-
-  const cust = currentCustomer || customer;
-
-  // Retrieve customer's matching orders from global ordersList (no dummy fallback for new users)
-  const customerOrders = React.useMemo(() => {
-    if (!ordersList || ordersList.length === 0) return [];
-    return ordersList.filter(o => {
-      const matchId = o.customerId && cust.id && o.customerId === cust.id;
-      const matchName = o.customer && cust.name && o.customer.toLowerCase().trim() === cust.name.toLowerCase().trim();
-      const matchEmail = o.email && cust.email && o.email.toLowerCase().trim() === cust.email.toLowerCase().trim();
-      return matchId || matchName || matchEmail;
-    });
-  }, [ordersList, cust]);
 
   const handleToggleArchive = () => {
     const newStatus = cust.status === "archived" ? "active" : "archived";
@@ -197,7 +206,7 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
               <span>LIFETIME SPENT</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{cust.totalSpent}</div>
+          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{formatCurrencyString(cust.totalSpent)}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>Net revenue contributed</div>
         </div>
 
@@ -369,7 +378,7 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
                           {ord.items || "E-Commerce Purchased Item"}
                         </td>
                         <td style={{ textAlign: "right", fontWeight: 700, color: "#fff" }}>
-                          {ord.amount}
+                          {formatCurrencyString(ord.amount)}
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <span

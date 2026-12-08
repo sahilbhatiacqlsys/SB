@@ -1,6 +1,7 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { formatINR, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
 
 const formatDisplayDate = (isoStr) => {
   if (!isoStr) return "";
@@ -9,8 +10,23 @@ const formatDisplayDate = (isoStr) => {
   return `${dd}-${mm}-${yyyy}`;
 };
 
+const parseToIsoDate = (dateStr) => {
+  if (!dateStr) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const parsed = new Date(dateStr);
+  if (!isNaN(parsed.getTime())) {
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dd = String(parsed.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  }
+  return "";
+};
+
 export default function CreateDiscountSubpage({ onSaveDiscount }) {
   const navigate = useNavigate();
+  const { discountId } = useParams();
+  const isEditing = Boolean(discountId);
 
   // Nothing is selected by default
   const [code, setCode] = useState("");
@@ -22,6 +38,34 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [status, setStatus] = useState(""); // empty by default
+  const [showInCart, setShowInCart] = useState(true);
+
+  useEffect(() => {
+    if (!isEditing) return;
+    apiFetch("/coupons")
+      .then((list) => {
+        if (!Array.isArray(list)) return;
+        const found = list.find((c) => String(c.id) === String(discountId));
+        if (!found) return;
+        setCode(found.code || "");
+        setTitle(found.title || found.label || "");
+        setType(found.type || "percentage");
+        const rawVal = found.discountValue !== undefined
+          ? String(found.discountValue)
+          : String(found.value || "").replace(/[^0-9.]/g, "");
+        setValue(found.type === "shipping" ? "" : rawVal);
+        const rawMin = found.numericMinPurchase !== undefined
+          ? String(found.numericMinPurchase)
+          : String(found.minPurchase || "").replace(/[^0-9.]/g, "");
+        setMinPurchase(rawMin && Number(rawMin) > 0 ? rawMin : "");
+        setUsageLimit(found.usageLimit !== undefined ? String(found.usageLimit) : "");
+        setStartDate(parseToIsoDate(found.startDate));
+        setEndDate(parseToIsoDate(found.endDate));
+        setStatus(found.status || "active");
+        setShowInCart(found.showInCart === undefined ? true : Boolean(found.showInCart));
+      })
+      .catch(() => {});
+  }, [isEditing, discountId]);
 
   const [formError, setFormError] = useState("");
   const [errors, setErrors] = useState({});
@@ -113,13 +157,11 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
       type === "percentage"
         ? `${value.replace(/[^0-9.]/g, "")}%`
         : type === "fixed"
-        ? `₹${value.replace(/[^0-9.]/g, "")}`
+        ? formatINR(value)
         : "Free Ship";
 
     const formattedMinPurchase = minPurchase.trim()
-      ? minPurchase.startsWith("₹")
-        ? minPurchase.trim()
-        : `₹${minPurchase.trim()}`
+      ? formatINR(minPurchase)
       : "₹0";
 
     const formatDisplayDate = (dStr, fallback) => {
@@ -140,8 +182,8 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
       return dStr;
     };
 
-    const newDiscount = {
-      id: `DISC-${Date.now()}`,
+    const discountPayload = {
+      id: isEditing ? discountId : `DISC-${Date.now()}`,
       code: code.trim().toUpperCase(),
       title: title.trim(),
       type,
@@ -152,16 +194,17 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
       startDate: formatDisplayDate(startDate, "Today"),
       endDate: formatDisplayDate(endDate, "Ongoing"),
       status,
+      showInCart,
       redemptions: [],
     };
 
-    apiFetch("/coupons", {
-      method: "POST",
-      body: JSON.stringify(newDiscount),
+    apiFetch(isEditing ? `/coupons/${encodeURIComponent(discountId)}` : "/coupons", {
+      method: isEditing ? "PUT" : "POST",
+      body: JSON.stringify(discountPayload),
     }).catch(() => {});
 
     if (onSaveDiscount) {
-      onSaveDiscount(newDiscount);
+      onSaveDiscount(discountPayload);
     }
 
     setSaveSuccess(true);
@@ -195,7 +238,7 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
           <div>
             <h1 className="page-title" style={{ margin: 0, display: "flex", alignItems: "center", gap: "0.6rem" }}>
               <span>🏷️</span>
-              <span>Create Promotional Discount</span>
+              <span>{isEditing ? "Edit Promotional Discount" : "Create Promotional Discount"}</span>
             </h1>
             <p className="page-subtitle" style={{ margin: "0.25rem 0 0" }}>
               Configure promo voucher code, discount rate, minimum order threshold, and redemption limits
@@ -230,7 +273,7 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
               gap: "8px",
             }}
           >
-            <span>✓</span> Promotional discount created successfully! Returning to discounts list...
+            <span>✓</span> Promotional discount {isEditing ? "updated" : "created"} successfully! Returning to discounts list...
           </div>
         )}
 
@@ -246,7 +289,7 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
                   value={code}
                   className={errors.code ? "input-error" : ""}
                   onChange={(e) => {
-                    setCode(e.target.value.toUpperCase());
+                    setCode(e.target.value.toUpperCase().replace(/\s+/g, ""));
                     if (errors.code) setErrors(prev => ({ ...prev, code: "" }));
                   }}
                   style={{
@@ -297,10 +340,10 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
 
           {/* Campaign Title */}
           <div className="form-field-group" style={{ marginTop: "0.5rem" }}>
-            <label>Campaign Title / Public Description <span style={{ color: "#ef4444" }}>*</span></label>
+            <label>Campaign Title / Coupon Use (Shown to customer after applying) <span style={{ color: "#ef4444" }}>*</span></label>
             <input
               type="text"
-              placeholder="e.g. Diwali Weekend Mega Flash Offer"
+              placeholder="e.g. 15% OFF Sitewide Festive Discount"
               value={title}
               className={errors.title ? "input-error" : ""}
               onChange={(e) => {
@@ -347,10 +390,7 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
                   // If shipping waiver, do not edit
                   if (type === "shipping") return;
 
-                  // Numeric validation: only allow numbers and at most one decimal point
-                  const cleaned = raw.replace(/[^0-9.]/g, "");
-                  const parts = cleaned.split(".");
-                  const validVal = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : cleaned;
+                  const validVal = sanitizeDecimalInput(raw);
 
                   // For percentage, cap numeric value at 100
                   if (type === "percentage" && validVal !== "") {
@@ -365,6 +405,9 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
                   setValue(validVal);
                   if (errors.value) setErrors(prev => ({ ...prev, value: "" }));
                 }}
+                onBlur={() => {
+                  if (type === "fixed" && value) setValue(formatDecimalOnBlur(value));
+                }}
               />
               <div className="field-error-slot">
                 {errors.value && <span className="field-error-text">⚠️ {errors.value}</span>}
@@ -376,16 +419,14 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
               <input
                 type="text"
                 inputMode="decimal"
-                placeholder="e.g. 1499"
+                placeholder="e.g. 1499.00"
                 value={minPurchase}
                 onChange={(e) => {
-                  const raw = e.target.value;
-                  // Numeric validation: only allow digits and at most one decimal point
-                  const cleaned = raw.replace(/[^0-9.]/g, "");
-                  const parts = cleaned.split(".");
-                  const validVal = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : cleaned;
-                  setMinPurchase(validVal);
+                  setMinPurchase(sanitizeDecimalInput(e.target.value));
                   setFormError("");
+                }}
+                onBlur={() => {
+                  if (minPurchase) setMinPurchase(formatDecimalOnBlur(minPurchase));
                 }}
               />
             </div>
@@ -487,6 +528,62 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
             </div>
           </div>
 
+          {/* Visible on Cart Page Toggle */}
+          <div
+            style={{
+              marginTop: "1rem",
+              padding: "0.9rem 1.1rem",
+              borderRadius: "10px",
+              background: "rgba(255, 255, 255, 0.03)",
+              border: "1px solid var(--border)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "1rem",
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.9rem" }}>
+                Visible on Cart Page (Available Store Coupons)
+              </div>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "2px" }}>
+                When enabled, this coupon appears as a 1-click suggestion pill below the promo input on the Cart page.
+              </div>
+            </div>
+            <label style={{ display: "inline-flex", alignItems: "center", cursor: "pointer", position: "relative" }}>
+              <input
+                type="checkbox"
+                checked={showInCart}
+                onChange={(e) => setShowInCart(e.target.checked)}
+                style={{ display: "none" }}
+              />
+              <span
+                style={{
+                  width: "46px",
+                  height: "24px",
+                  borderRadius: "999px",
+                  background: showInCart ? "#8b5cf6" : "rgba(255,255,255,0.14)",
+                  position: "relative",
+                  transition: "background 0.2s ease",
+                  display: "inline-block",
+                }}
+              >
+                <span
+                  style={{
+                    position: "absolute",
+                    top: "3px",
+                    left: showInCart ? "25px" : "3px",
+                    width: "18px",
+                    height: "18px",
+                    borderRadius: "50%",
+                    background: "#fff",
+                    transition: "left 0.2s ease",
+                  }}
+                />
+              </span>
+            </label>
+          </div>
+
           {/* Live Coupon Preview (Only rendered when user enters details) */}
           {(code || title || type) && (
             <div
@@ -517,11 +614,11 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
                     {type === "percentage"
                       ? `${value || "0"}% OFF`
                       : type === "fixed"
-                      ? `₹${value || "0"} OFF`
+                      ? `${formatINR(value || 0)} OFF`
                       : type === "shipping"
                       ? "Free Shipping"
                       : "Unset"}
-                    {minPurchase ? ` • Min: ₹${minPurchase.replace(/[^0-9]/g, "")}` : ""}
+                    {minPurchase ? ` • Min: ${formatINR(minPurchase)}` : ""}
                   </div>
                 </div>
               </div>
@@ -562,7 +659,7 @@ export default function CreateDiscountSubpage({ onSaveDiscount }) {
                 cursor: dateError ? "not-allowed" : "pointer",
               }}
             >
-              🚀 Launch Discount
+              {isEditing ? "💾 Save Changes" : "🚀 Launch Discount"}
             </button>
           </div>
         </form>

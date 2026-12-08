@@ -14,13 +14,8 @@ export default function LoginPage() {
 
   // Redirect destination after login (e.g., checkout or profile)
   const queryParams = new URLSearchParams(location.search);
-  const redirectTarget = queryParams.get("redirect") || "/";
-
-  useEffect(() => {
-    if (user) {
-      navigate(redirectTarget, { replace: true });
-    }
-  }, [user, navigate, redirectTarget]);
+  const rawRedirect = queryParams.get("redirect") || "/";
+  const redirectTarget = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/";
 
   // Step 1: Phone input | Step 2: OTP verification | Step 3: Mandatory Name & Email onboarding
   const [step, setStep] = useState(1);
@@ -31,73 +26,13 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Pop-up Modal State
-  const [showWarningModal, setShowWarningModal] = useState(false);
-  const [pendingTarget, setPendingTarget] = useState("/");
-
   const otpInputsRef = useRef([]);
-  const cardContainerRef = useRef(null);
-  const modalContainerRef = useRef(null);
 
-  // Lock background scroll when warning modal is open
   useEffect(() => {
-    if (showWarningModal) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
+    if (user && step !== 3) {
+      navigate(redirectTarget, { replace: true });
     }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [showWarningModal]);
-
-  // Intercept any click outside the login card when user is on the login page
-  useEffect(() => {
-    const handleGlobalClickCapture = (e) => {
-      // Allow clicks inside the active login card or inside the warning modal
-      if (
-        (cardContainerRef.current && cardContainerRef.current.contains(e.target)) ||
-        (modalContainerRef.current && modalContainerRef.current.contains(e.target))
-      ) {
-        return;
-      }
-
-      // Check if user clicked on any link or button outside (e.g. Navbar categories, Track Orders, Logo, Footer links)
-      const clickedElement = e.target.closest("a, button");
-      if (clickedElement) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        // Detect destination route
-        let destination = clickedElement.getAttribute("href");
-        if (!destination) {
-          // If a button or something without href was clicked, default to previous/home
-          destination = "/";
-        }
-        setPendingTarget(destination);
-        setShowWarningModal(true);
-      }
-    };
-
-    window.addEventListener("click", handleGlobalClickCapture, true);
-    return () => {
-      window.removeEventListener("click", handleGlobalClickCapture, true);
-    };
-  }, []);
-
-  // Intercept browser Back button on login page
-  useEffect(() => {
-    window.history.pushState(null, "", window.location.href);
-    const handlePopState = () => {
-      window.history.pushState(null, "", window.location.href);
-      setPendingTarget(redirectTarget || "/");
-      setShowWarningModal(true);
-    };
-    window.addEventListener("popstate", handlePopState);
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-    };
-  }, [redirectTarget]);
+  }, [user, step, navigate, redirectTarget]);
 
   // Auto-focus next OTP digit input
   const handleOtpChange = (index, value) => {
@@ -207,28 +142,6 @@ export default function LoginPage() {
     }, 500);
   };
 
-  // Modal Action 1: Discard Login & Navigate to the page user clicked on
-  const handleDiscardAndRedirect = () => {
-    setShowWarningModal(false);
-    logout(); // Ensure user is not logged in
-    if (pendingTarget.startsWith("http")) {
-      window.location.href = pendingTarget;
-    } else {
-      navigate(pendingTarget);
-    }
-  };
-
-  // Modal Action 2: Stay on login page to complete details
-  const handleStayOnPage = () => {
-    setShowWarningModal(false);
-  };
-
-  // If already logged in with complete profile, redirect right away
-  if (user && user.isProfileComplete && step !== 3) {
-    navigate(redirectTarget);
-    return null;
-  }
-
   return (
     <div
       className="animate-fade-in"
@@ -242,7 +155,6 @@ export default function LoginPage() {
       }}
     >
       <div
-        ref={cardContainerRef}
         className="glass-panel"
         style={{
           width: "100%",
@@ -659,127 +571,6 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Pop-up Modal shown whenever user clicks anywhere outside on login page */}
-      {showWarningModal && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              handleStayOnPage();
-            }
-          }}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(10, 14, 26, 0.65)",
-            backdropFilter: "blur(6px)",
-            WebkitBackdropFilter: "blur(6px)",
-            display: "grid",
-            placeItems: "center",
-            zIndex: 99999,
-            padding: "1.5rem"
-          }}
-        >
-          <div
-            ref={modalContainerRef}
-            className="glass-panel"
-            style={{
-              width: "100%",
-              maxWidth: "400px",
-              borderRadius: "20px",
-              padding: "1.75rem 1.5rem",
-              background: "linear-gradient(145deg, #131b2e 0%, #1a233a 100%)",
-              border: "1px solid rgba(244, 63, 94, 0.4)",
-              boxShadow: "0 25px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(244, 63, 94, 0.2)",
-              textAlign: "center",
-              animation: "fadeInDown 0.2s ease"
-            }}
-          >
-            <div
-              style={{
-                width: "48px",
-                height: "48px",
-                borderRadius: "50%",
-                background: "rgba(244, 63, 94, 0.15)",
-                border: "1px solid rgba(244, 63, 94, 0.35)",
-                display: "grid",
-                placeItems: "center",
-                color: "#fb7185",
-                margin: "0 auto 0.9rem"
-              }}
-            >
-              <AlertTriangle size={24} />
-            </div>
-
-            <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "0.4rem", fontWeight: 700 }}>
-              Leave without logging in?
-            </h3>
-            <p style={{ color: "#94a3b8", fontSize: "0.85rem", lineHeight: 1.5, marginBottom: "1.4rem" }}>
-              Your details won't be saved if you leave now. Would you like to stay and finish, or continue anyway?
-            </p>
-
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              {/* Option 1: Leave / Discard */}
-              <button
-                type="button"
-                onClick={handleDiscardAndRedirect}
-                style={{
-                  flex: 1,
-                  background: "rgba(255, 255, 255, 0.06)",
-                  border: "1px solid rgba(255, 255, 255, 0.12)",
-                  color: "#cbd5e1",
-                  padding: "0.6rem 0.85rem",
-                  borderRadius: "10px",
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  transition: "all 0.2s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "rgba(244, 63, 94, 0.15)";
-                  e.currentTarget.style.borderColor = "rgba(244, 63, 94, 0.35)";
-                  e.currentTarget.style.color = "#f87171";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "rgba(255, 255, 255, 0.06)";
-                  e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.12)";
-                  e.currentTarget.style.color = "#cbd5e1";
-                }}
-              >
-                Leave Page
-              </button>
-
-              {/* Option 2: Stay & Complete */}
-              <button
-                type="button"
-                onClick={handleStayOnPage}
-                style={{
-                  flex: 1,
-                  background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                  border: "none",
-                  color: "#fff",
-                  padding: "0.6rem 0.85rem",
-                  borderRadius: "10px",
-                  fontSize: "0.82rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  boxShadow: "0 2px 10px rgba(16, 185, 129, 0.3)",
-                  transition: "all 0.2s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.opacity = "0.92";
-                  e.currentTarget.style.transform = "translateY(-1px)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.opacity = "1";
-                  e.currentTarget.style.transform = "translateY(0)";
-                }}
-              >
-                Stay &amp; Complete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

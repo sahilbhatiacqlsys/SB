@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { Heart, ShoppingBag, Star, Zap } from "lucide-react";
 import { fireMiniSparkles } from "../utils/confetti";
+import { formatINR } from "../utils/currency";
 
 export default function ProductCard({ product }) {
   const { wishlist, toggleWishlist, addToCart } = useStore();
@@ -159,14 +160,24 @@ export default function ProductCard({ product }) {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              gap: "8px",
               marginBottom: "0.45rem",
               fontSize: "0.78rem"
             }}
           >
-            <span style={{ color: "var(--accent-purple-light)", fontWeight: 600 }}>
+            <span
+              title={`${product.category}${product.subCategory ? ` › ${product.subCategory}` : ""}`}
+              style={{
+                color: "var(--accent-purple-light)",
+                fontWeight: 600,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
               {product.category}{product.subCategory ? ` › ${product.subCategory}` : ""}
             </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24", flexShrink: 0 }}>
               <Star size={13} fill="#fbbf24" />
               <span style={{ fontWeight: 700, color: "#fff" }}>{product.rating}</span>
               <span style={{ color: "var(--text-muted)" }}>({product.reviewsCount})</span>
@@ -176,8 +187,14 @@ export default function ProductCard({ product }) {
           {/* Product Title */}
           <Link
             to={`/product/${product.id}`}
+            title={product.name}
             style={{
-              display: "block",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              minHeight: "2.7em",
               fontSize: "1.02rem",
               fontWeight: 700,
               color: "#fff",
@@ -203,7 +220,7 @@ export default function ProductCard({ product }) {
                 fontFamily: "var(--font-display)"
               }}
             >
-              ₹{product.price.toLocaleString("en-IN")}
+              {formatINR(product.price)}
             </span>
             {product.originalPrice && (
               <span
@@ -213,7 +230,7 @@ export default function ProductCard({ product }) {
                   textDecoration: "line-through"
                 }}
               >
-                ₹{product.originalPrice.toLocaleString("en-IN")}
+                {formatINR(product.originalPrice)}
               </span>
             )}
           </div>

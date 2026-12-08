@@ -110,13 +110,18 @@ CREATE TABLE IF NOT EXISTS orders (
   subtotal DECIMAL(12,2) DEFAULT 0.00,
   discount DECIMAL(12,2) DEFAULT 0.00,
   shipping DECIMAL(12,2) DEFAULT 0.00,
+  coupon_code VARCHAR(64) DEFAULT NULL,
   payment_type VARCHAR(20) DEFAULT 'Paid',
   payment_method VARCHAR(80),
   status VARCHAR(40) DEFAULT 'order placed',
   shipping_method VARCHAR(120) DEFAULT '',
   tracking_number VARCHAR(80) DEFAULT '',
+  tracking_url TEXT DEFAULT NULL,
+  show_shipping_to_customer TINYINT(1) NOT NULL DEFAULT 1,
+  show_tracking_to_customer TINYINT(1) NOT NULL DEFAULT 1,
   estimated_delivery VARCHAR(60) DEFAULT '',
   shipping_address JSON,
+  status_history JSON,
   order_date DATE,
   time_label VARCHAR(60),
   rating INT DEFAULT NULL,
@@ -148,6 +153,7 @@ CREATE TABLE IF NOT EXISTS coupons (
   start_date VARCHAR(40),
   end_date VARCHAR(40),
   status ENUM('active', 'scheduled', 'expired', 'inactive') DEFAULT 'active',
+  show_in_cart TINYINT(1) NOT NULL DEFAULT 1,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

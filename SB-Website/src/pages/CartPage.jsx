@@ -1,14 +1,17 @@
 // src/pages/CartPage.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { Trash2, Plus, Minus, ArrowRight, ShieldCheck, Tag, ShoppingBag, Sparkles } from "lucide-react";
 import { firePartyPopper } from "../utils/confetti";
 import CuteLoader from "../components/CuteLoader";
+import { formatINR } from "../utils/currency";
 
 export default function CartPage() {
   const {
     cart,
+    products,
+    productsLoading,
     removeFromCart,
     updateQuantity,
     cartSubtotal,
@@ -16,6 +19,8 @@ export default function CartPage() {
     shippingCost,
     cartTotal,
     appliedCoupon,
+    couponsList,
+    refreshStoreCatalog,
     applyCouponCode,
     removeCoupon
   } = useStore();
@@ -24,6 +29,10 @@ export default function CartPage() {
   const [couponInput, setCouponInput] = useState("");
   const [couponError, setCouponError] = useState("");
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+
+  useEffect(() => {
+    if (refreshStoreCatalog) refreshStoreCatalog();
+  }, []);
 
   const handleApplyCoupon = (e) => {
     e.preventDefault();
@@ -44,6 +53,7 @@ export default function CartPage() {
   };
 
   const handleQuickApply = (code) => {
+    setCouponError("");
     setIsApplyingCoupon(true);
     setTimeout(() => {
       const res = applyCouponCode(code);
@@ -51,6 +61,7 @@ export default function CartPage() {
       if (!res.success) {
         setCouponError(res.message);
       } else {
+        setCouponError("");
         firePartyPopper();
       }
     }, 400);
@@ -110,9 +121,9 @@ export default function CartPage() {
       >
         {/* Left Column: Cart Items List */}
         <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-          {cart.map((item) => (
+          {cart.filter((item) => item?.product?.id).map((item) => (
             <div
-              key={item.product.id}
+              key={`${item.product.id}-${item.selectedVariant || ""}`}
               className="glass-panel cart-item-card"
               style={{
                 borderRadius: "18px",
@@ -124,17 +135,37 @@ export default function CartPage() {
             >
               {/* Product Thumbnail */}
               <Link to={`/product/${item.product.id}`}>
-                <img
-                  src={item.product.img}
-                  alt={item.product.name}
-                  style={{
-                    width: "90px",
-                    height: "90px",
-                    borderRadius: "14px",
-                    objectFit: "cover",
-                    border: "1px solid var(--border)"
-                  }}
-                />
+                {(() => {
+                  const thumbSrc = item.product.img || products.find((p) => String(p.id) === String(item.product.id))?.img || "";
+                  return thumbSrc ? (
+                    <img
+                      src={thumbSrc}
+                      alt={item.product.name}
+                      style={{
+                        width: "90px",
+                        height: "90px",
+                        borderRadius: "14px",
+                        objectFit: "cover",
+                        border: "1px solid var(--border)"
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "90px",
+                        height: "90px",
+                        borderRadius: "14px",
+                        background: "rgba(255, 255, 255, 0.05)",
+                        border: "1px solid var(--border)",
+                        display: "grid",
+                        placeItems: "center",
+                        color: "var(--text-muted)"
+                      }}
+                    >
+                      <ShoppingBag size={24} />
+                    </div>
+                  );
+                })()}
               </Link>
 
               {/* Item Info */}
@@ -144,11 +175,18 @@ export default function CartPage() {
                 </span>
                 <Link
                   to={`/product/${item.product.id}`}
+                  title={item.product.name}
                   style={{
-                    display: "block",
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    overflowWrap: "anywhere",
                     fontWeight: 700,
                     color: "#fff",
                     fontSize: "1.05rem",
+                    lineHeight: 1.35,
                     marginBottom: "4px"
                   }}
                 >
@@ -160,7 +198,7 @@ export default function CartPage() {
                   </div>
                 )}
                 <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "#fff" }}>
-                  ₹{(item.product.price * item.quantity).toLocaleString("en-IN")}
+                  {formatINR(item.product.price * item.quantity)}
                 </div>
               </div>
 
@@ -187,7 +225,7 @@ export default function CartPage() {
                 >
                   <button
                     type="button"
-                    onClick={() => updateQuantity(item.product.id, -1)}
+                    onClick={() => updateQuantity(item.product.id, -1, item.selectedVariant || "")}
                     style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
                   >
                     <Minus size={14} />
@@ -197,7 +235,7 @@ export default function CartPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => updateQuantity(item.product.id, 1)}
+                    onClick={() => updateQuantity(item.product.id, 1, item.selectedVariant || "")}
                     style={{ width: "30px", height: "30px", color: "#fff", display: "grid", placeItems: "center" }}
                   >
                     <Plus size={14} />
@@ -207,7 +245,7 @@ export default function CartPage() {
                 {/* Delete Item */}
                 <button
                   type="button"
-                  onClick={() => removeFromCart(item.product.id)}
+                  onClick={() => removeFromCart(item.product.id, item.selectedVariant || "")}
                   style={{
                     width: "38px",
                     height: "38px",
@@ -270,11 +308,16 @@ export default function CartPage() {
                   <div style={{ fontWeight: 800, color: "#34d399", fontSize: "0.95rem" }}>
                     ✓ {appliedCoupon.code} Applied
                   </div>
-                  <div style={{ fontSize: "0.78rem", color: "#cbd5e1" }}>{appliedCoupon.label}</div>
+                  <div style={{ fontSize: "0.78rem", color: "#cbd5e1", marginTop: "2px" }}>
+                    {appliedCoupon.label || appliedCoupon.title || "Promotional discount active"}
+                  </div>
                 </div>
                 <button
                   type="button"
-                  onClick={removeCoupon}
+                  onClick={() => {
+                    setCouponError("");
+                    removeCoupon();
+                  }}
                   style={{
                     color: "#f87171",
                     fontSize: "0.82rem",
@@ -293,7 +336,7 @@ export default function CartPage() {
                   placeholder="Enter code (e.g. CYBER25)"
                   value={couponInput}
                   onChange={(e) => {
-                    setCouponInput(e.target.value.toUpperCase());
+                    setCouponInput(e.target.value.toUpperCase().replace(/\s+/g, ""));
                     if (couponError) setCouponError("");
                   }}
                   style={{
@@ -327,32 +370,58 @@ export default function CartPage() {
             )}
 
             {/* Quick 1-click apply suggestion pills */}
-            <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
-              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
-                Available Store Coupons:
-              </span>
-              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                {["CYBER25", "FESTIVE15", "FLAT500"].map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => handleQuickApply(code)}
-                    style={{
-                      padding: "4px 8px",
-                      borderRadius: "6px",
-                      background: "rgba(139, 92, 246, 0.12)",
-                      border: "1px dashed rgba(139, 92, 246, 0.4)",
-                      color: "#a78bfa",
-                      fontSize: "0.75rem",
-                      fontWeight: 700,
-                      cursor: "pointer"
-                    }}
-                  >
-                    + {code}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {(() => {
+              const visibleCoupons = (couponsList || []).filter(
+                (c) => c && c.status !== "inactive" && c.status !== "expired" && c.showInCart !== false
+              );
+              if (visibleCoupons.length === 0) return null;
+              return (
+                <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
+                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "block", marginBottom: "6px" }}>
+                    Available Store Coupons:
+                  </span>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    {visibleCoupons.map((c) => {
+                      const code = c.code.toUpperCase();
+                      const isApplied = appliedCoupon?.code?.toUpperCase() === code;
+                      const benefitText = c.freeShipping || c.type === "shipping"
+                        ? "Free Delivery"
+                        : c.isFixed || c.type === "fixed"
+                        ? `${formatINR(c.discount ?? c.discountValue ?? 0)} OFF`
+                        : `${Math.round((c.discount <= 1 ? c.discount * 100 : c.discount) || 0)}% OFF`;
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          disabled={isApplied}
+                          title={c.label || c.title || benefitText}
+                          onClick={() => handleQuickApply(code)}
+                          style={{
+                            padding: "5px 10px",
+                            borderRadius: "6px",
+                            background: isApplied ? "rgba(16, 185, 129, 0.18)" : "rgba(139, 92, 246, 0.12)",
+                            border: isApplied ? "1.5px solid #34d399" : "1px dashed rgba(139, 92, 246, 0.4)",
+                            color: isApplied ? "#34d399" : "#a78bfa",
+                            fontSize: "0.75rem",
+                            fontWeight: 700,
+                            cursor: isApplied ? "default" : "pointer",
+                            transition: "all 0.2s ease",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px"
+                          }}
+                        >
+                          <span>{isApplied ? `✓ ${code}` : `+ ${code}`}</span>
+                          <span style={{ opacity: 0.8, fontWeight: 600, fontSize: "0.7rem", color: isApplied ? "#6ee7b7" : "#cbd5e1" }}>
+                            ({benefitText})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Price Calculation Card */}
@@ -362,20 +431,39 @@ export default function CartPage() {
             <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", fontSize: "0.95rem" }}>
               <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
                 <span>Subtotal ({cart.length} items)</span>
-                <span style={{ color: "#fff", fontWeight: 600 }}>₹{cartSubtotal.toLocaleString("en-IN")}</span>
+                <span style={{ color: "#fff", fontWeight: 600 }}>{formatINR(cartSubtotal)}</span>
               </div>
 
-              {discountAmount > 0 && (
-                <div style={{ display: "flex", justifyContent: "space-between", color: "#34d399", fontWeight: 600 }}>
-                  <span>Promotional Discount</span>
-                  <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+              {(appliedCoupon || discountAmount > 0) && (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                    <span>Coupon Applied:</span>
+                    {appliedCoupon?.code && (
+                      <span
+                        style={{
+                          fontSize: "0.72rem",
+                          fontWeight: 700,
+                          color: "#c084fc",
+                          background: "rgba(139, 92, 246, 0.16)",
+                          border: "1px solid rgba(139, 92, 246, 0.35)",
+                          padding: "1px 6px",
+                          borderRadius: "6px",
+                        }}
+                      >
+                        {appliedCoupon.code}
+                      </span>
+                    )}
+                  </span>
+                  <span style={{ color: "#34d399", fontWeight: 700 }}>
+                    {discountAmount > 0 ? `-${formatINR(discountAmount)}` : "FREE SHIP"}
+                  </span>
                 </div>
               )}
 
               <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
                 <span>Insured Express Shipping</span>
-                <span style={{ color: shippingCost === 0 ? "#34d399" : "#fff", fontWeight: 600 }}>
-                  {shippingCost === 0 ? "FREE" : `₹${shippingCost}`}
+                <span style={{ color: productsLoading ? "var(--text-muted)" : shippingCost === 0 ? "#34d399" : "#fff", fontWeight: 600 }}>
+                  {productsLoading ? "Calculating..." : shippingCost === 0 ? "FREE" : formatINR(shippingCost)}
                 </span>
               </div>
 
@@ -394,7 +482,7 @@ export default function CartPage() {
                   <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Inclusive of all GST taxes</div>
                 </div>
                 <div style={{ fontSize: "1.6rem", fontWeight: 900, color: "#a78bfa", fontFamily: "var(--font-display)" }}>
-                  ₹{cartTotal.toLocaleString("en-IN")}
+                  {formatINR(cartTotal)}
                 </div>
               </div>
             </div>

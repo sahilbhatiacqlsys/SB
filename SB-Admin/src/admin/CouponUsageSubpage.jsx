@@ -2,24 +2,35 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { INITIAL_DISCOUNTS } from "./DiscountsPage";
 import { apiFetch } from "../api/client";
+import { formatCurrencyString } from "../utils/currency";
 
 export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }) {
   const { discountId } = useParams();
   const navigate = useNavigate();
   const [liveDiscounts, setLiveDiscounts] = useState(discountsList);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     apiFetch("/coupons")
       .then((data) => {
         if (Array.isArray(data) && data.length > 0) setLiveDiscounts(data);
       })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => setLoading(false));
   }, []);
 
   const decodedId = decodeURIComponent(discountId || "");
   const discount = liveDiscounts.find(
     (d) => d.id === decodedId || d.code.toLowerCase() === decodedId.toLowerCase()
   );
+
+  if (loading && !discount) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading coupon details...
+      </div>
+    );
+  }
 
   if (!discount) {
     return (
@@ -210,14 +221,25 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
                       <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
                         <span style={{ fontSize: "1.35rem" }}>{r.productImg || "📦"}</span>
                         <div>
-                          <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.88rem" }}>
+                          <div
+                            title={r.productName}
+                            style={{
+                              fontWeight: 600,
+                              color: "#fff",
+                              fontSize: "0.88rem",
+                              maxWidth: "240px",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap"
+                            }}
+                          >
                             {r.productName}
                           </div>
                         </div>
                       </div>
                     </td>
                     <td style={{ textAlign: "center", color: "var(--text-muted)", textDecoration: "line-through", fontSize: "0.85rem" }}>
-                      {r.productPrice}
+                      {formatCurrencyString(r.productPrice)}
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <span
@@ -230,11 +252,11 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
                           fontSize: "0.85rem",
                         }}
                       >
-                        -{r.discountSaved}
+                        -{formatCurrencyString(r.discountSaved)}
                       </span>
                     </td>
                     <td style={{ textAlign: "center", fontWeight: 700, color: "#fff", fontSize: "0.95rem" }}>
-                      {r.finalAmount}
+                      {formatCurrencyString(r.finalAmount)}
                     </td>
                   </tr>
                 ))}

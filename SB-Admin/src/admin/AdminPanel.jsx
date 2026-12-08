@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, NavLink } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { formatINR, formatCurrencyString, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
 import "./admin.css";
 import "./pages.css";
 import CustomersPage, { INITIAL_CUSTOMERS } from "./CustomersPage";
@@ -834,31 +835,45 @@ const ORDER_STATUS_CONFIG = {
   "out of delivery": { label: "Out of Delivery", color: "#fbbf24", bg: "rgba(251, 191, 36, 0.12)" },
   "delivered": { label: "Delivered", color: "#34d399", bg: "rgba(52, 211, 153, 0.12)" },
   "cancel": { label: "Cancelled", color: "#f87171", bg: "rgba(248, 113, 113, 0.12)" },
+  "replace": { label: "Replacement Requested", color: "#c084fc", bg: "rgba(192, 132, 252, 0.14)" },
+  "replacement started": { label: "Replacement Started", color: "#a78bfa", bg: "rgba(167, 139, 250, 0.14)" },
+  "replacement accepted": { label: "Replacement Accepted", color: "#34d399", bg: "rgba(52, 211, 153, 0.14)" },
+  "replacement rejected": { label: "Replacement Rejected", color: "#f87171", bg: "rgba(248, 113, 113, 0.14)" },
+  "replacement completed": { label: "Replacement Completed", color: "#38bdf8", bg: "rgba(56, 189, 248, 0.14)" },
+  "return requested": { label: "Return Requested", color: "#fb923c", bg: "rgba(251, 146, 60, 0.14)" },
   "return": { label: "Return Started", color: "#fb923c", bg: "rgba(251, 146, 60, 0.12)" },
+  "return accepted": { label: "Return Accepted", color: "#34d399", bg: "rgba(52, 211, 153, 0.14)" },
+  "return rejected": { label: "Return Rejected", color: "#f87171", bg: "rgba(248, 113, 113, 0.14)" },
   "refund": { label: "Return Completed", color: "#e879f9", bg: "rgba(232, 121, 249, 0.12)" },
 };
 
 const ORDER_STATUS_LIST = [
-  "new",
-  "packed",
   "order placed",
   "shipped",
   "out of delivery",
   "delivered",
   "cancel",
+  "return requested",
   "return",
+  "return accepted",
+  "return rejected",
   "refund",
+  "replace",
+  "replacement started",
+  "replacement accepted",
+  "replacement rejected",
+  "replacement completed",
 ];
 
 const ALL_ORDERS = [
   { id: "#ORD-9821", customer: "Sahil Bhatia", phone: "+91 98765 43210", email: "sahil@example.com", items: "Airpods Pro Max 2024 (x1)", amount: "₹7,499", paymentType: "Paid", paymentMethod: "UPI (PhonePe)", status: "shipped", shippingMethod: "BlueDart Express", trackingNumber: "BD99281903IN", date: "2026-10-28", time: "Yesterday, 02:30 PM", rating: 5, ratingComment: "The soundstage is breathtaking! Super fast delivery." },
   { id: "#ORD-9740", customer: "Sahil Bhatia", phone: "+91 98765 43210", email: "sahil@example.com", items: "Nike Cyber Carbon Runner (x1)", amount: "₹9,010", paymentType: "Paid", paymentMethod: "Credit Card (Razorpay)", status: "delivered", shippingMethod: "Delhivery Surface", trackingNumber: "DLH88710283", date: "2026-10-14", time: "Oct 14, 2026, 11:20 AM", rating: 5, ratingComment: "Shaved 2 minutes off my 10k! The snap from the carbon plate is real." },
-  { id: "#ORD-9924", customer: "Kabir Malhotra", phone: "+91 98711 55443", email: "kabir.m@example.com", items: "MacBook Air M3 (x1)", amount: "₹1,14,900", paymentType: "Paid", paymentMethod: "UPI (PhonePe)", status: "new", shippingMethod: "", trackingNumber: "", date: "2026-10-27", time: "Just now, 03:25 PM", rating: null, ratingComment: "" },
+  { id: "#ORD-9924", customer: "Kabir Malhotra", phone: "+91 98711 55443", email: "kabir.m@example.com", items: "MacBook Air M3 (x1)", amount: "₹1,14,900", paymentType: "Paid", paymentMethod: "UPI (PhonePe)", status: "order placed", shippingMethod: "", trackingNumber: "", date: "2026-10-27", time: "Just now, 03:25 PM", rating: null, ratingComment: "" },
   { id: "#ORD-9923", customer: "Priyanka Roy", phone: "+91 98310 99887", email: "priyanka.roy@example.com", items: "Sony WH-1000XM5 (x1)", amount: "₹29,990", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 03:15 PM", rating: null, ratingComment: "" },
   { id: "#ORD-9922", customer: "Rohan Kapoor", phone: "+91 98101 22334", email: "rohan.k@example.com", items: "Apple iPad Air M2 (x1)", amount: "₹59,900", paymentType: "Paid", paymentMethod: "Credit Card (HDFC)", status: "order placed", shippingMethod: "Pending Courier Assignment", trackingNumber: "TRK-PENDING", date: "2026-10-27", time: "Just now, 02:40 PM", rating: null, ratingComment: "" },
   { id: "#ORD-9921", customer: "Sophia Taylor", phone: "+91 98765 43210", email: "sophia@example.com", items: "Airpods Pro Max (x1)", amount: "₹45,540", paymentType: "Paid", paymentMethod: "UPI (Google Pay)", status: "delivered", shippingMethod: "Express Delivery (BlueDart)", trackingNumber: "BD-98214-IN", date: "2026-10-27", time: "Today, 11:20 AM", rating: 5, ratingComment: "Exceptional audio clarity and lightning fast delivery!" },
   { id: "#ORD-9920", customer: "Marcus Vance", phone: "+91 98234 56789", email: "marcus@example.com", items: "Nike Air Zoom (x2)", amount: "₹26,800", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "out of delivery", shippingMethod: "Delhivery Surface", trackingNumber: "DL-44821-X", date: "2026-10-27", time: "Today, 09:45 AM", rating: null, ratingComment: "" },
-  { id: "#ORD-9919", customer: "Elena Rostova", phone: "+91 97112 34567", email: "elena@example.com", items: "Leather Backpack (x1)", amount: "₹15,400", paymentType: "Paid", paymentMethod: "Debit Card (ICICI)", status: "packed", shippingMethod: "", trackingNumber: "", date: "2026-10-26", time: "Yesterday, 04:15 PM", rating: null, ratingComment: "" },
+  { id: "#ORD-9919", customer: "Elena Rostova", phone: "+91 97112 34567", email: "elena@example.com", items: "Leather Backpack (x1)", amount: "₹15,400", paymentType: "Paid", paymentMethod: "Debit Card (ICICI)", status: "order placed", shippingMethod: "", trackingNumber: "", date: "2026-10-26", time: "Yesterday, 04:15 PM", rating: null, ratingComment: "" },
   { id: "#ORD-9918", customer: "David Kim", phone: "+91 96554 12345", email: "david@example.com", items: "Smart Watch Ultra", amount: "₹67,900", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "cancel", shippingMethod: "Standard Air", trackingNumber: "SA-88310-C", date: "2026-10-25", time: "Oct 25, 2026", rating: null, ratingComment: "" },
   { id: "#ORD-9917", customer: "Ananya Sharma", phone: "+91 98450 98765", email: "ananya@example.com", items: "Running Shoes (x1)", amount: "₹12,490", paymentType: "COD", paymentMethod: "Cash on Delivery", status: "delivered", shippingMethod: "BlueDart Express", trackingNumber: "BD-55923-IN", date: "2026-10-24", time: "Oct 24, 2026", rating: 5, ratingComment: "Perfect fit and very comfortable during long runs." },
   { id: "#ORD-9916", customer: "Liam Johnson", phone: "+91 99887 65432", email: "liam@example.com", items: "Wireless Charger (x2)", amount: "₹8,900", paymentType: "Paid", paymentMethod: "UPI (Paytm)", status: "shipped", shippingMethod: "FedEx Standard", trackingNumber: "FX-30219-B", date: "2026-10-20", time: "Oct 20, 2026", rating: null, ratingComment: "" },
@@ -954,7 +969,7 @@ const ORDERS_STATS_BY_PERIOD = {
 };
 
 /* ═══════════════════ Order Details Subpage Component ═══════════════════ */
-function OrderDetailsSubpage({ ordersList, updateOrderField }) {
+function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }) {
   const { orderId } = useParams();
   const navigate = useNavigate();
 
@@ -965,22 +980,73 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
   );
 
   // Local draft state for fulfillment fields so changes are only applied upon clicking Submit
-  const [statusVal, setStatusVal] = useState(order ? order.status : "new");
+  const getTodayIsoDate = () => {
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const toIsoDateInput = (val) => {
+    if (!val) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+    const ddmmyyyy = String(val).match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (ddmmyyyy) return `${ddmmyyyy[3]}-${ddmmyyyy[2]}-${ddmmyyyy[1]}`;
+    const parsed = new Date(val);
+    if (Number.isNaN(parsed.getTime())) return "";
+    const yyyy = parsed.getFullYear();
+    const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+    const dd = String(parsed.getDate()).padStart(2, "0");
+    return `${yyyy}-${mm}-${dd}`;
+  };
+
+  const formatEstimatedDateLabel = (isoStr) => {
+    if (!isoStr) return "";
+    const [yyyy, mm, dd] = isoStr.split("-");
+    if (!yyyy || !mm || !dd) return isoStr;
+    return `${dd}-${mm}-${yyyy}`;
+  };
+
+  const [statusVal, setStatusVal] = useState(order ? order.status : "order placed");
   const [shippingVal, setShippingVal] = useState(order ? (order.shippingMethod || "") : "");
   const [trackingVal, setTrackingVal] = useState(order ? (order.trackingNumber || "") : "");
+  const [trackingUrlVal, setTrackingUrlVal] = useState(order ? (order.trackingUrl || "") : "");
+  const [showShippingToCustomerVal, setShowShippingToCustomerVal] = useState(
+    order ? (order.showShippingToCustomer !== false) : true
+  );
+  const [showTrackingToCustomerVal, setShowTrackingToCustomerVal] = useState(
+    order ? (order.showTrackingToCustomer !== false) : true
+  );
+  const [estimatedDeliveryVal, setEstimatedDeliveryVal] = useState(
+    order ? toIsoDateInput(order.estimatedDelivery) : ""
+  );
+  const [statusNoteVal, setStatusNoteVal] = useState("");
   const [formError, setFormError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Sync state if order changes
+  // Sync state if order or its live status changes
   useEffect(() => {
     if (order) {
       setStatusVal(order.status);
       setShippingVal(order.shippingMethod || "");
       setTrackingVal(order.trackingNumber || "");
+      setTrackingUrlVal(order.trackingUrl || "");
+      setShowShippingToCustomerVal(order.showShippingToCustomer !== false);
+      setShowTrackingToCustomerVal(order.showTrackingToCustomer !== false);
+      setEstimatedDeliveryVal(toIsoDateInput(order.estimatedDelivery));
       setFormError("");
       setSaveSuccess(false);
     }
-  }, [order?.id]);
+  }, [order?.id, order?.status]);
+
+  if (isLoading && !order) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading order details...
+      </div>
+    );
+  }
 
   if (!order) {
     return (
@@ -1003,15 +1069,40 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
     bg: "rgba(167, 139, 250, 0.12)",
   };
 
-  const isExempt = statusVal === "new" || statusVal === "packed";
+  const isExempt = statusVal === "new" || statusVal === "packed" || statusVal === "order placed" || statusVal === "cancel";
 
   const handleStatusChange = (newStatus) => {
     setStatusVal(newStatus);
     setFormError("");
     setSaveSuccess(false);
-    if (newStatus === "new" || newStatus === "packed") {
+    if (newStatus === "new" || newStatus === "packed" || newStatus === "order placed" || newStatus === "cancel") {
       setShippingVal("");
       setTrackingVal("");
+      setTrackingUrlVal("");
+    }
+  };
+
+  const normalizeTrackingUrl = (val) => {
+    const trimmed = String(val || "").trim();
+    if (!trimmed) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return trimmed;
+    return `https://${trimmed}`;
+  };
+
+  const isValidTrackingUrl = (val) => {
+    const trimmed = String(val || "").trim();
+    if (!trimmed) return true;
+    if (/\s/.test(trimmed)) return false;
+    try {
+      const parsed = new URL(normalizeTrackingUrl(trimmed));
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+      const host = parsed.hostname || "";
+      if (host === "localhost") return true;
+      const parts = host.split(".");
+      return parts.length >= 2 && parts.every(Boolean) && parts[parts.length - 1].length >= 2;
+    } catch {
+      return false;
     }
   };
 
@@ -1027,17 +1118,29 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
         setFormError(`Shipping Method is compulsory for status "${statusLabel}". Please enter the shipping method to update status.`);
         return;
       }
-      if (!trackingVal.trim()) {
-        const statusLabel = ORDER_STATUS_CONFIG[statusVal]?.label || statusVal;
-        setFormError(`Tracking Number is compulsory for status "${statusLabel}". Please enter the tracking number to update status.`);
+      if (trackingUrlVal.trim() && !isValidTrackingUrl(trackingUrlVal)) {
+        setFormError("Please enter a valid Tracking Order Link (e.g. www.bluedart.com or https://track.bluedart.com/...).");
         return;
       }
     }
 
-    // Apply updates to the order
-    updateOrderField(order.id, "status", statusVal);
-    updateOrderField(order.id, "shippingMethod", isExempt ? "" : shippingVal.trim());
-    updateOrderField(order.id, "trackingNumber", isExempt ? "" : trackingVal.trim());
+    if (estimatedDeliveryVal && estimatedDeliveryVal < getTodayIsoDate()) {
+      setFormError("Estimated delivery date cannot be before today. Please select today or a future date.");
+      return;
+    }
+
+    // Apply all updates atomically in a single request
+    updateOrderField(order.id, {
+      status: statusVal,
+      shippingMethod: isExempt ? "" : shippingVal.trim(),
+      trackingNumber: isExempt ? "" : trackingVal.trim().toUpperCase().replace(/[^A-Z0-9]/g, ""),
+      trackingUrl: isExempt ? "" : normalizeTrackingUrl(trackingUrlVal),
+      showShippingToCustomer: showShippingToCustomerVal,
+      showTrackingToCustomer: showTrackingToCustomerVal,
+      estimatedDelivery: estimatedDeliveryVal ? formatEstimatedDateLabel(estimatedDeliveryVal) : "",
+      ...(statusNoteVal.trim() ? { note: statusNoteVal.trim() } : {}),
+    });
+    setStatusNoteVal("");
 
     setSaveSuccess(true);
     setTimeout(() => {
@@ -1124,21 +1227,50 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
         <div className="stat-card" style={{ padding: "1.25rem", display: "flex", flexDirection: "column", gap: "0.8rem" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--border-color)", paddingBottom: "0.6rem" }}>
             <span style={{ fontWeight: 600, color: "var(--text-secondary)", fontSize: "0.88rem" }}>👤 Customer Information</span>
-            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Verified Account</span>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+              {order.customerId ? "Verified Account" : "Guest Checkout"}
+            </span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-            <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#fff" }}>{order.customer}</div>
+            <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#fff" }}>
+              {order.customer || order.shippingAddress?.recipientName || order.shippingAddress?.name || "Customer"}
+            </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.9rem", color: "var(--purple-light)", fontWeight: 600 }}>
               <span>📞 Phone:</span>
-              <span style={{ userSelect: "all" }}>{order.phone || "+91 98765 43210"}</span>
+              <span style={{ userSelect: "all" }}>{order.phone || order.shippingAddress?.phone || "—"}</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "0.85rem", color: "var(--text-muted)" }}>
               <span>✉️ Email:</span>
-              <span style={{ userSelect: "all" }}>{order.email}</span>
+              <span style={{ userSelect: "all" }}>{order.email || "—"}</span>
             </div>
-            <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.25rem" }}>
-              📍 <strong>Delivery Address:</strong><br />
-              Plot #42, Tech City Road, HSR Sector 2, Bengaluru, Karnataka, 560102
+            <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.25rem", lineHeight: 1.5 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "2px" }}>
+                <span>📍 <strong>Delivery Address:</strong></span>
+                {(order.shippingAddress?.title || order.shippingAddress?.label || order.shippingAddress?.addressType) && (
+                  <span
+                    style={{
+                      fontSize: "0.7rem",
+                      fontWeight: 700,
+                      color: "#c084fc",
+                      background: "rgba(139, 92, 246, 0.16)",
+                      border: "1px solid rgba(139, 92, 246, 0.35)",
+                      padding: "1px 6px",
+                      borderRadius: "6px",
+                    }}
+                  >
+                    {order.shippingAddress.title || order.shippingAddress.label || order.shippingAddress.addressType}
+                  </span>
+                )}
+              </div>
+              {(() => {
+                const addr = order.shippingAddress;
+                if (!addr) return "No delivery address provided";
+                if (typeof addr === "string") return addr;
+                const formatted = [addr.address, addr.city, addr.state, addr.pincode]
+                  .filter(Boolean)
+                  .join(", ");
+                return formatted || "No delivery address provided";
+              })()}
             </div>
           </div>
         </div>
@@ -1165,24 +1297,94 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
                 {order.paymentMethod || (order.paymentType === "COD" ? "Cash on Delivery" : "Online Prepaid")}
               </span>
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Ordered Items:</span>
-              <span style={{ color: "#fff", fontWeight: 600, fontSize: "0.9rem" }}>{order.items}</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
+              <span style={{ color: "var(--text-muted)", fontSize: "0.85rem", flexShrink: 0 }}>Ordered Items:</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-end", minWidth: 0, flex: 1 }}>
+                {String(order.items || "")
+                  .split(/(?<=\(x\d+\)),\s*/)
+                  .filter(Boolean)
+                  .map((entry, idx) => {
+                    const match = entry.match(/^(.*?)\s*\(x(\d+)\)\s*$/);
+                    const itemName = match ? match[1].trim() : entry.trim();
+                    const itemQty = match ? match[2] : null;
+                    return (
+                      <div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px", maxWidth: "100%" }}>
+                        <span
+                          title={itemName}
+                          style={{
+                            color: "#fff",
+                            fontWeight: 600,
+                            fontSize: "0.88rem",
+                            maxWidth: "280px",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {itemName}
+                        </span>
+                        {itemQty && (
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              fontWeight: 700,
+                              color: "#a78bfa",
+                              background: "rgba(139, 92, 246, 0.16)",
+                              border: "1px solid rgba(139, 92, 246, 0.35)",
+                              padding: "1px 6px",
+                              borderRadius: "6px",
+                              flexShrink: 0,
+                            }}
+                          >
+                            × {itemQty}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Subtotal:</span>
-              <span style={{ color: "#fff" }}>{order.amount}</span>
+              <span style={{ color: "#fff" }}>{formatCurrencyString(order.subtotal ?? order.amount)}</span>
             </div>
+            {(order.couponCode || Number(order.discount || 0) > 0) && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                <span style={{ color: "var(--text-muted)", fontSize: "0.85rem", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <span>Coupon Applied:</span>
+                  {order.couponCode && (
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        color: "#c084fc",
+                        background: "rgba(139, 92, 246, 0.16)",
+                        border: "1px solid rgba(139, 92, 246, 0.35)",
+                        padding: "1px 6px",
+                        borderRadius: "6px",
+                      }}
+                    >
+                      {order.couponCode}
+                    </span>
+                  )}
+                </span>
+                <span style={{ color: "#34d399", fontWeight: 700 }}>
+                  -{formatCurrencyString(order.discount || 0)}
+                </span>
+              </div>
+            )}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Shipping Fee:</span>
-              <span style={{ color: "#34d399", fontWeight: 600 }}>FREE</span>
+              <span style={{ color: Number(order.shipping || 0) > 0 ? "#fff" : "#34d399", fontWeight: 600 }}>
+                {Number(order.shipping || 0) > 0 ? formatCurrencyString(order.shipping) : "FREE"}
+              </span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px dashed var(--border-color)", paddingTop: "0.5rem", marginTop: "0.25rem" }}>
               <span style={{ color: "var(--text-primary)", fontWeight: 700, fontSize: "1rem" }}>
                 {order.paymentType === "COD" ? "Payable on Delivery:" : "Total Paid:"}
               </span>
               <span style={{ color: "var(--purple-light)", fontWeight: 800, fontSize: "1.2rem" }}>
-                {order.amount} <span style={{ fontSize: "0.85rem", fontWeight: 600, color: order.paymentType === "COD" ? "#f59e0b" : "#34d399" }}>({order.paymentType || "Paid"})</span>
+                {formatCurrencyString(order.amount)} <span style={{ fontSize: "0.85rem", fontWeight: 600, color: order.paymentType === "COD" ? "#f59e0b" : "#34d399" }}>({order.paymentType || "Paid"})</span>
               </span>
             </div>
           </div>
@@ -1318,8 +1520,9 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
             gap: "1.25rem",
+            alignItems: "start",
           }}
         >
           {/* Order Status Select */}
@@ -1380,13 +1583,34 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
                 opacity: isExempt ? 0.6 : 1,
               }}
             />
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "0.76rem",
+                color: isExempt ? "var(--text-muted)" : "var(--text-secondary)",
+                cursor: isExempt ? "not-allowed" : "pointer",
+                opacity: isExempt ? 0.6 : 1,
+                marginTop: "2px",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={showShippingToCustomerVal}
+                disabled={isExempt}
+                onChange={(e) => setShowShippingToCustomerVal(e.target.checked)}
+                style={{ accentColor: "#8b5cf6", cursor: isExempt ? "not-allowed" : "pointer" }}
+              />
+              <span>Display to customer</span>
+            </label>
           </div>
 
           {/* Tracking Number Input */}
           <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-                Tracking Number: {!isExempt && <span style={{ color: "#ef4444" }}>*</span>}
+                Tracking Number: <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 400 }}>(Optional)</span>
               </label>
               {isExempt && (
                 <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontStyle: "italic" }}>
@@ -1397,16 +1621,16 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
             <input
               type="text"
               value={trackingVal}
-              placeholder={isExempt ? "Available once shipped" : "e.g. BD-98214-IN"}
+              placeholder={isExempt ? "Available once shipped" : "e.g. BD98214IN"}
               disabled={isExempt}
               onChange={(e) => {
-                setTrackingVal(e.target.value);
+                setTrackingVal(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""));
                 setFormError("");
               }}
               style={{
                 background: isExempt ? "rgba(255, 255, 255, 0.03)" : "var(--bg-input, #1e2230)",
                 color: isExempt ? "var(--text-muted)" : "#fff",
-                border: formError && !isExempt && !trackingVal.trim() ? "1px solid #ef4444" : "1px solid var(--border-color, #2d3348)",
+                border: "1px solid var(--border-color, #2d3348)",
                 borderRadius: "8px",
                 padding: "0.6rem 0.8rem",
                 fontSize: "0.88rem",
@@ -1415,8 +1639,138 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
                 opacity: isExempt ? 0.6 : 1,
               }}
             />
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "0.76rem",
+                color: isExempt ? "var(--text-muted)" : "var(--text-secondary)",
+                cursor: isExempt ? "not-allowed" : "pointer",
+                opacity: isExempt ? 0.6 : 1,
+                marginTop: "2px",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={showTrackingToCustomerVal}
+                disabled={isExempt}
+                onChange={(e) => setShowTrackingToCustomerVal(e.target.checked)}
+                style={{ accentColor: "#8b5cf6", cursor: isExempt ? "not-allowed" : "pointer" }}
+              />
+              <span>Display to customer</span>
+            </label>
+          </div>
+
+          {/* Tracking Order Link Input (Editable after shipped, same as Shipping & Tracking) */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                Tracking Order Link: <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 400 }}>(Optional)</span>
+              </label>
+              {isExempt && (
+                <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontStyle: "italic" }}>
+                  🔒 Locked in {ORDER_STATUS_CONFIG[statusVal]?.label || statusVal}
+                </span>
+              )}
+            </div>
+            <input
+              type="text"
+              value={trackingUrlVal}
+              placeholder={isExempt ? "Available once shipped" : "e.g. https://track.carrier.com/..."}
+              disabled={isExempt}
+              onChange={(e) => {
+                setTrackingUrlVal(e.target.value);
+                setFormError("");
+              }}
+              style={{
+                background: isExempt ? "rgba(255, 255, 255, 0.03)" : "var(--bg-input, #1e2230)",
+                color: isExempt ? "var(--text-muted)" : "#fff",
+                border:
+                  !isExempt && trackingUrlVal.trim() && !isValidTrackingUrl(trackingUrlVal)
+                    ? "1px solid #ef4444"
+                    : "1px solid var(--border-color, #2d3348)",
+                borderRadius: "8px",
+                padding: "0.6rem 0.8rem",
+                fontSize: "0.88rem",
+                cursor: isExempt ? "not-allowed" : "text",
+                opacity: isExempt ? 0.6 : 1,
+              }}
+            />
+          </div>
+
+          {/* Estimated Delivery Date Input (Optional, Today/Future Only) */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                Estimated Delivery Date: <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 400 }}>(Optional)</span>
+              </label>
+              {estimatedDeliveryVal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEstimatedDeliveryVal("");
+                    setFormError("");
+                  }}
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "var(--text-muted)",
+                    fontSize: "0.72rem",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="custom-form-date-field">
+              <span className={`date-field-display-text ${!estimatedDeliveryVal ? "placeholder" : ""}`}>
+                {estimatedDeliveryVal ? formatEstimatedDateLabel(estimatedDeliveryVal) : "dd-mm-yyyy"}
+              </span>
+              <input
+                type="date"
+                value={estimatedDeliveryVal}
+                min={getTodayIsoDate()}
+                className={formError && estimatedDeliveryVal && estimatedDeliveryVal < getTodayIsoDate() ? "input-error" : ""}
+                onClick={(e) => {
+                  if (typeof e.target.showPicker === "function") {
+                    try { e.target.showPicker(); } catch { }
+                  }
+                }}
+                onChange={(e) => {
+                  setEstimatedDeliveryVal(e.target.value);
+                  setFormError("");
+                }}
+              />
+            </div>
           </div>
         </div>
+
+        {/* Optional Note for Return / Replacement Status */}
+        {(statusVal.includes("return") || statusVal.includes("replace") || statusVal === "refund") && (
+          <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+            <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+              Return / Replacement Note: <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 400 }}>(Optional — visible in Tracking History)</span>
+            </label>
+            <textarea
+              rows={2}
+              value={statusNoteVal}
+              onChange={(e) => setStatusNoteVal(e.target.value)}
+              placeholder="e.g., Pickup scheduled, replacement approved, rejection reason..."
+              style={{
+                background: "var(--bg-input, #1e2230)",
+                color: "#fff",
+                border: "1px solid var(--border-color, #2d3348)",
+                borderRadius: "8px",
+                padding: "0.6rem 0.8rem",
+                fontSize: "0.86rem",
+                resize: "vertical",
+              }}
+            />
+          </div>
+        )}
 
         {/* Submit Button Section */}
         <div
@@ -1447,16 +1801,84 @@ function OrderDetailsSubpage({ ordersList, updateOrderField }) {
           </button>
         </div>
       </form>
+
+      {/* Order Tracking History (Date & Time) */}
+      {Array.isArray(order.statusHistory) && order.statusHistory.length > 0 && (
+        <div className="stat-card" style={{ padding: "1.25rem", marginTop: "1.5rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border-color)", paddingBottom: "0.6rem", marginBottom: "0.9rem" }}>
+            <span style={{ fontWeight: 700, color: "#fff", fontSize: "0.95rem" }}>🕒 Tracking History</span>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{order.statusHistory.length} updates</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+            {order.statusHistory.map((entry, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "3px",
+                  fontSize: "0.84rem",
+                  paddingLeft: "10px",
+                  borderLeft: idx === order.statusHistory.length - 1 ? "2px solid #34d399" : "2px solid rgba(139, 92, 246, 0.45)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+                  <span style={{ color: "#fff", fontWeight: 600 }}>{entry.label || entry.status}</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>
+                    {entry.dateTime || (entry.timestamp ? new Date(entry.timestamp).toLocaleString("en-IN") : "")}
+                  </span>
+                </div>
+                {entry.note && (
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>
+                    Note: {entry.note}
+                  </div>
+                )}
+                {Array.isArray(entry.attachments) && entry.attachments.length > 0 && (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
+                    {entry.attachments.map((att, aIdx) =>
+                      att.type === "video" ? (
+                        <video
+                          key={aIdx}
+                          src={att.dataUrl}
+                          controls
+                          style={{ width: "120px", height: "78px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
+                        />
+                      ) : (
+                        <a key={aIdx} href={att.dataUrl} target="_blank" rel="noopener noreferrer">
+                          <img
+                            src={att.dataUrl}
+                            alt={att.name || "Attachment"}
+                            style={{ width: "68px", height: "68px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
+                          />
+                        </a>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 /* ═══════════════════ Product Details Subpage Component ═══════════════════ */
-function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
+function ProductDetailsSubpage({ productsList, onArchiveProduct, isLoading = false }) {
   const { productId } = useParams();
   const navigate = useNavigate();
+  const [previewIdx, setPreviewIdx] = useState(null);
 
   const product = productsList.find(p => String(p.id) === String(productId));
+
+  if (isLoading && !product) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading product details...
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -1472,8 +1894,6 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
       </div>
     );
   }
-
-  const [previewIdx, setPreviewIdx] = useState(null);
 
   const mediaList = product.mediaFiles && product.mediaFiles.length > 0
     ? product.mediaFiles
@@ -1649,14 +2069,14 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
             <div style={{ background: "rgba(255, 255, 255, 0.02)", padding: "12px", borderRadius: "10px", border: "1px solid var(--border-color)" }}>
               <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "4px" }}>ACTUAL PRICE</div>
               <div style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--purple-light)" }}>
-                {product.price || "₹0.00"}
+                {formatCurrencyString(product.price || "₹0")}
               </div>
             </div>
 
             <div style={{ background: "rgba(255, 255, 255, 0.02)", padding: "12px", borderRadius: "10px", border: "1px solid var(--border-color)" }}>
               <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "4px" }}>SELL / CUT PRICE</div>
               <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                {product.sellPrice || "—"}
+                {product.sellPrice ? formatCurrencyString(product.sellPrice) : "—"}
               </div>
             </div>
 
@@ -1715,6 +2135,103 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
               </div>
             </div>
           </div>
+
+          {Array.isArray(product.features) && product.features.length > 0 && (
+            <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid var(--border-color)" }}>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "0.6rem", fontWeight: 700 }}>
+                KEY HIGHLIGHTS ({product.features.length})
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                {product.features.map((f, idx) => (
+                  <span
+                    key={`${f}-${idx}`}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "0.35rem 0.75rem",
+                      borderRadius: "8px",
+                      background: "rgba(56, 189, 248, 0.1)",
+                      border: "1px solid rgba(56, 189, 248, 0.3)",
+                      fontSize: "0.82rem",
+                      color: "#7dd3fc",
+                      fontWeight: 600,
+                    }}
+                  >
+                    • {f}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {Array.isArray(product.highlights) && product.highlights.length > 0 && (
+            <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid var(--border-color)" }}>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "0.6rem", fontWeight: 700 }}>
+                DELIVERY & ASSURANCE HIGHLIGHTS ({product.highlights.length})
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                {product.highlights.map((h, idx) => (
+                  <span
+                    key={`${h}-${idx}`}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "0.35rem 0.75rem",
+                      borderRadius: "8px",
+                      background: "rgba(52, 211, 153, 0.1)",
+                      border: "1px solid rgba(52, 211, 153, 0.3)",
+                      fontSize: "0.82rem",
+                      color: "#34d399",
+                      fontWeight: 600,
+                    }}
+                  >
+                    ✓ {h}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {Array.isArray(product.colorVariants) && product.colorVariants.length > 0 && (
+            <div style={{ marginTop: "1rem", paddingTop: "1rem", borderTop: "1px solid var(--border-color)" }}>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginBottom: "0.6rem", fontWeight: 700 }}>
+                COLOR VARIANTS ({product.colorVariants.length})
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                {product.colorVariants.map((v, idx) => (
+                  <span
+                    key={`${v.color}-${idx}`}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "0.35rem 0.75rem",
+                      borderRadius: "8px",
+                      background: "rgba(139, 92, 246, 0.12)",
+                      border: "1px solid rgba(139, 92, 246, 0.3)",
+                      fontSize: "0.82rem",
+                      color: "#fff",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>{v.color}</span>
+                    {Number(v.price) > 0 && (
+                      <>
+                        <span style={{ color: "var(--text-muted)" }}>•</span>
+                        <span style={{ color: "#c4b5fd" }}>{formatINR(v.price)}</span>
+                      </>
+                    )}
+                    <span style={{ color: "var(--text-muted)" }}>•</span>
+                    <span style={{ color: Number(v.stock) === 0 ? "#f87171" : "#34d399" }}>
+                      {v.stock} units
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1908,14 +2425,29 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct }) {
 }
 
 /* ═══════════════════ Product Customer Reviews Subpage Component ═══════════════════ */
-function ProductReviewsSubpage({ productsList, onDeleteReview }) {
+function ProductReviewsSubpage({ productsList, onDeleteReview, onAddReviews, isLoading = false }) {
   const { productId } = useParams();
   const navigate = useNavigate();
   const [filterStar, setFilterStar] = useState("all");
   const [searchReview, setSearchReview] = useState("");
   const [reviewToDelete, setReviewToDelete] = useState(null);
+  const [reviewMediaPreview, setReviewMediaPreview] = useState(null);
+  const [showCustomReviewToggle, setShowCustomReviewToggle] = useState(false);
+  const [newReviews, setNewReviews] = useState([
+    { customerName: "", rating: "5", comment: "", attachments: [] },
+  ]);
+  const [customReviewError, setCustomReviewError] = useState("");
+  const [customReviewSaved, setCustomReviewSaved] = useState(false);
 
   const product = productsList.find(p => String(p.id) === String(productId));
+
+  if (isLoading && !product) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading product reviews...
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -2090,7 +2622,7 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
             <div style={{ position: "relative", minWidth: "220px", flex: 1, display: "flex", alignItems: "center" }}>
               <input
                 type="text"
-                placeholder="Search reviews by customer name, email, or keyword..."
+                placeholder="Search reviews by customer name or keyword..."
                 value={searchReview}
                 onChange={e => setSearchReview(e.target.value)}
                 style={{
@@ -2167,6 +2699,353 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
             Showing <strong>{filteredReviews.length}</strong> of <strong>{reviewsList.length}</strong> reviews
           </div>
         </div>
+      </div>
+
+      {/* Custom Rating & Reviews Toggle Card */}
+      <div
+        className="stat-card"
+        style={{
+          padding: "1.1rem 1.35rem",
+          marginBottom: "1.25rem",
+          border: "1px solid var(--border-color)",
+          display: "flex",
+          flexDirection: "column",
+          gap: "0.85rem",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+          <div>
+            <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#fff" }}>
+              Add Custom Rating & Reviews <span style={{ fontSize: "0.76rem", fontWeight: 500, color: "var(--text-muted)" }}>(Optional)</span>
+            </div>
+            <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
+              Toggle on to add custom customer ratings, optional comments, and image/video attachments.
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showCustomReviewToggle}
+            onClick={() => {
+              const next = !showCustomReviewToggle;
+              setShowCustomReviewToggle(next);
+              if (!next) {
+                setCustomReviewError("");
+                setCustomReviewSaved(false);
+              }
+            }}
+            style={{
+              width: "48px",
+              height: "26px",
+              borderRadius: "999px",
+              border: "1px solid rgba(255,255,255,0.15)",
+              background: showCustomReviewToggle ? "var(--purple, #8b5cf6)" : "rgba(255, 255, 255, 0.12)",
+              position: "relative",
+              cursor: "pointer",
+              transition: "background 0.2s ease",
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                position: "absolute",
+                top: "2px",
+                left: showCustomReviewToggle ? "23px" : "3px",
+                width: "20px",
+                height: "20px",
+                borderRadius: "50%",
+                background: "#fff",
+                transition: "left 0.2s ease",
+              }}
+            />
+          </button>
+        </div>
+
+        {showCustomReviewToggle && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.9rem", paddingTop: "0.6rem", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+            {newReviews.map((rev, idx) => (
+              <div
+                key={idx}
+                style={{
+                  background: "rgba(255, 255, 255, 0.025)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  borderRadius: "10px",
+                  padding: "0.9rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.75rem",
+                }}
+              >
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 120px auto", gap: "0.75rem", alignItems: "center" }}>
+                  <input
+                    type="text"
+                    placeholder="Reviewer Name (e.g. Rahul Verma)"
+                    value={rev.customerName}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewReviews((prev) => prev.map((r, i) => (i === idx ? { ...r, customerName: val } : r)));
+                      if (customReviewError) setCustomReviewError("");
+                    }}
+                    style={{
+                      background: "var(--bg-input, #1e2230)",
+                      color: "#fff",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      padding: "0.65rem 0.9rem",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Rating (1-5)"
+                    value={rev.rating}
+                    onChange={(e) => {
+                      const cleaned = e.target.value.replace(/[^1-5]/g, "").slice(0, 1);
+                      setNewReviews((prev) => prev.map((r, i) => (i === idx ? { ...r, rating: cleaned } : r)));
+                      if (customReviewError) setCustomReviewError("");
+                    }}
+                    style={{
+                      background: "var(--bg-input, #1e2230)",
+                      color: "#fff",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      padding: "0.65rem 0.9rem",
+                      fontSize: "0.9rem",
+                      textAlign: "center",
+                    }}
+                  />
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                    {idx === newReviews.length - 1 && (
+                      <button
+                        type="button"
+                        title="Add another review"
+                        onClick={() =>
+                          setNewReviews((prev) => [...prev, { customerName: "", rating: "5", comment: "", attachments: [] }])
+                        }
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          borderRadius: "8px",
+                          background: "rgba(139, 92, 246, 0.2)",
+                          border: "1px solid rgba(139, 92, 246, 0.45)",
+                          color: "#c4b5fd",
+                          fontSize: "1.2rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "inline-grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        +
+                      </button>
+                    )}
+                    {newReviews.length > 1 && (
+                      <button
+                        type="button"
+                        title="Remove review"
+                        onClick={() => setNewReviews((prev) => prev.filter((_, i) => i !== idx))}
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          borderRadius: "8px",
+                          background: "rgba(239, 68, 68, 0.14)",
+                          border: "1px solid rgba(239, 68, 68, 0.35)",
+                          color: "#f87171",
+                          fontSize: "0.95rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "inline-grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <input
+                  type="text"
+                  placeholder="Review comment (Optional)"
+                  value={rev.comment}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setNewReviews((prev) => prev.map((r, i) => (i === idx ? { ...r, comment: val } : r)));
+                  }}
+                  style={{
+                    width: "100%",
+                    background: "var(--bg-input, #1e2230)",
+                    color: "#fff",
+                    border: "1px solid var(--border)",
+                    borderRadius: "8px",
+                    padding: "0.65rem 0.9rem",
+                    fontSize: "0.9rem",
+                  }}
+                />
+
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                  <label
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "0.45rem 0.85rem",
+                      borderRadius: "8px",
+                      background: "rgba(56, 189, 248, 0.12)",
+                      border: "1px solid rgba(56, 189, 248, 0.35)",
+                      color: "#7dd3fc",
+                      fontSize: "0.8rem",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span>📎 Attach Image / Video (Optional)</span>
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      multiple
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files || []);
+                        files.forEach((file) => {
+                          const isVideo =
+                            file.type.startsWith("video/") || /\.(mp4|webm|ogg|mov|avi|mkv)$/i.test(file.name);
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === "string") {
+                              setNewReviews((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? {
+                                      ...r,
+                                      attachments: [
+                                        ...(r.attachments || []),
+                                        { type: isVideo ? "video" : "image", url: reader.result, name: file.name },
+                                      ],
+                                    }
+                                    : r
+                                )
+                              );
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        });
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+
+                  {Array.isArray(rev.attachments) && rev.attachments.length > 0 && (
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                      {rev.attachments.map((att, aIdx) => (
+                        <div
+                          key={aIdx}
+                          style={{
+                            position: "relative",
+                            width: "48px",
+                            height: "48px",
+                            borderRadius: "8px",
+                            overflow: "hidden",
+                            border: "1px solid var(--border)",
+                            background: "#0f172a",
+                            display: "grid",
+                            placeItems: "center",
+                          }}
+                        >
+                          {att.type === "video" ? (
+                            <video src={att.url} style={{ width: "100%", height: "100%", objectFit: "cover" }} muted />
+                          ) : (
+                            <img src={att.url} alt={att.name || "attachment"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          )}
+                          <button
+                            type="button"
+                            title="Remove attachment"
+                            onClick={() =>
+                              setNewReviews((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? { ...r, attachments: (r.attachments || []).filter((_, j) => j !== aIdx) }
+                                    : r
+                                )
+                              )
+                            }
+                            style={{
+                              position: "absolute",
+                              top: "2px",
+                              right: "2px",
+                              width: "16px",
+                              height: "16px",
+                              borderRadius: "50%",
+                              border: "none",
+                              background: "rgba(239, 68, 68, 0.9)",
+                              color: "#fff",
+                              fontSize: "0.65rem",
+                              lineHeight: 1,
+                              cursor: "pointer",
+                              display: "grid",
+                              placeItems: "center",
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {customReviewError && (
+              <div style={{ color: "#f87171", fontSize: "0.84rem", fontWeight: 600 }}>
+                ⚠️ {customReviewError}
+              </div>
+            )}
+            {customReviewSaved && (
+              <div style={{ color: "#34d399", fontSize: "0.84rem", fontWeight: 600 }}>
+                ✓ Reviews added successfully!
+              </div>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.65rem" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const hasInvalid = newReviews.some(
+                    (r) =>
+                      !r.customerName.trim() ||
+                      isNaN(parseInt(r.rating, 10)) ||
+                      parseInt(r.rating, 10) < 1 ||
+                      parseInt(r.rating, 10) > 5
+                  );
+                  if (newReviews.length === 0 || hasInvalid) {
+                    setCustomReviewError("Each review must have a reviewer name and rating (1–5).");
+                    return;
+                  }
+                  const todayLabel = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                  const prepared = newReviews.map((r, i) => ({
+                    id: `REV-${product.id}-${Date.now()}-${i}`,
+                    customerName: r.customerName.trim(),
+                    user: r.customerName.trim(),
+                    rating: Math.min(5, Math.max(1, parseInt(r.rating, 10) || 5)),
+                    date: todayLabel,
+                    comment: r.comment.trim(),
+                    attachments: Array.isArray(r.attachments) ? r.attachments : [],
+                  }));
+                  if (onAddReviews) onAddReviews(product.id, prepared);
+                  setNewReviews([{ customerName: "", rating: "5", comment: "", attachments: [] }]);
+                  setCustomReviewError("");
+                  setCustomReviewSaved(true);
+                  setTimeout(() => setCustomReviewSaved(false), 3000);
+                }}
+              >
+                Save Reviews
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Customer Reviews Feed */}
@@ -2292,10 +3171,212 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
               >
                 {rev.comment ? `“${rev.comment}”` : "No written comment provided with this rating."}
               </div>
+
+              {Array.isArray(rev.attachments) && rev.attachments.length > 0 && (
+                <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
+                  {rev.attachments.map((att, aIdx) =>
+                    att.type === "video" ? (
+                      <button
+                        key={aIdx}
+                        type="button"
+                        onClick={() => setReviewMediaPreview({ list: rev.attachments, idx: aIdx })}
+                        title="Click to play video"
+                        style={{
+                          position: "relative",
+                          width: "110px",
+                          height: "76px",
+                          borderRadius: "8px",
+                          overflow: "hidden",
+                          border: "1px solid var(--border-color)",
+                          padding: 0,
+                          cursor: "pointer",
+                          background: "#0f172a",
+                        }}
+                      >
+                        <video
+                          src={att.url}
+                          muted
+                          preload="metadata"
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                        />
+                        <span
+                          style={{
+                            position: "absolute",
+                            inset: 0,
+                            display: "grid",
+                            placeItems: "center",
+                            background: "rgba(0,0,0,0.35)",
+                            color: "#fff",
+                            fontSize: "1.2rem",
+                          }}
+                        >
+                          ▶
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        key={aIdx}
+                        type="button"
+                        onClick={() => setReviewMediaPreview({ list: rev.attachments, idx: aIdx })}
+                        title="Click to view image"
+                        style={{
+                          width: "76px",
+                          height: "76px",
+                          borderRadius: "8px",
+                          overflow: "hidden",
+                          border: "1px solid var(--border-color)",
+                          padding: 0,
+                          cursor: "pointer",
+                          background: "#0f172a",
+                        }}
+                      >
+                        <img
+                          src={att.url}
+                          alt={att.name || "review-attachment"}
+                          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                        />
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
             </div>
           ))
         )}
       </div>
+
+      {reviewMediaPreview && reviewMediaPreview.list?.[reviewMediaPreview.idx] && (() => {
+        const current = reviewMediaPreview.list[reviewMediaPreview.idx];
+        const total = reviewMediaPreview.list.length;
+        return (
+          <div
+            onClick={() => setReviewMediaPreview(null)}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(0, 0, 0, 0.8)",
+              backdropFilter: "blur(6px)",
+              zIndex: 10000,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "1.5rem",
+            }}
+          >
+            {total > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setReviewMediaPreview((prev) => ({
+                    ...prev,
+                    idx: (prev.idx - 1 + total) % total,
+                  }));
+                }}
+                title="Previous"
+                style={{
+                  position: "absolute",
+                  left: "20px",
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "50%",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  background: "rgba(0, 0, 0, 0.65)",
+                  color: "#fff",
+                  fontSize: "1.5rem",
+                  cursor: "pointer",
+                  zIndex: 3,
+                  display: "grid",
+                  placeItems: "center",
+                }}
+              >
+                ‹
+              </button>
+            )}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                position: "relative",
+                maxWidth: "90vw",
+                maxHeight: "90vh",
+                borderRadius: "14px",
+                overflow: "hidden",
+                background: "#0f172a",
+                border: "1px solid rgba(255,255,255,0.15)",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setReviewMediaPreview(null)}
+                title="Close"
+                style={{
+                  position: "absolute",
+                  top: "10px",
+                  right: "10px",
+                  width: "36px",
+                  height: "36px",
+                  borderRadius: "50%",
+                  border: "1px solid rgba(255,255,255,0.25)",
+                  background: "rgba(0,0,0,0.65)",
+                  color: "#fff",
+                  fontSize: "1rem",
+                  cursor: "pointer",
+                  zIndex: 5,
+                  display: "grid",
+                  placeItems: "center",
+                }}
+              >
+                ✕
+              </button>
+              {current.type === "video" ? (
+                <video
+                  key={current.url}
+                  src={current.url}
+                  controls
+                  autoPlay
+                  style={{ maxWidth: "85vw", maxHeight: "85vh", display: "block" }}
+                />
+              ) : (
+                <img
+                  src={current.url}
+                  alt={current.name || "review-media"}
+                  style={{ maxWidth: "85vw", maxHeight: "85vh", objectFit: "contain", display: "block" }}
+                />
+              )}
+            </div>
+            {total > 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setReviewMediaPreview((prev) => ({
+                    ...prev,
+                    idx: (prev.idx + 1) % total,
+                  }));
+                }}
+                title="Next"
+                style={{
+                  position: "absolute",
+                  right: "20px",
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "50%",
+                  border: "1px solid rgba(255,255,255,0.2)",
+                  background: "rgba(0, 0, 0, 0.65)",
+                  color: "#fff",
+                  fontSize: "1.5rem",
+                  cursor: "pointer",
+                  zIndex: 3,
+                  display: "grid",
+                  placeItems: "center",
+                }}
+              >
+                ›
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ════════ DELETE CONFIRMATION MODAL ════════ */}
       {reviewToDelete && (
@@ -2413,8 +3494,20 @@ function ProductReviewsSubpage({ productsList, onDeleteReview }) {
   );
 }
 
+const PRODUCT_HIGHLIGHT_OPTIONS = [
+  "Express Delivery",
+  "Free Delivery",
+  "1 Year Warranty",
+  "7 Days Replacement",
+  "10 Days Replacement",
+  "7 Days Return",
+  "10 Days Return",
+  "Pay on Delivery",
+  "Secure Transaction",
+];
+
 /* ═══════════════════ Product Form Subpage Component (Add / Edit) ═══════════════════ */
-function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }) {
+function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct, isLoading = false }) {
   const { productId } = useParams();
   const navigate = useNavigate();
   const isEditing = Boolean(productId);
@@ -2428,10 +3521,30 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
   const [category, setCategory] = useState(existingProduct ? existingProduct.category : "");
   const [subCategory, setSubCategory] = useState(existingProduct?.subCategory || "");
   const [description, setDescription] = useState(existingProduct ? (existingProduct.description || "") : "");
-  const [actualPrice, setActualPrice] = useState(existingProduct ? String(existingProduct.price || "").replace(/[^0-9.]/g, "") : "");
-  const [cutPrice, setCutPrice] = useState(existingProduct ? String(existingProduct.sellPrice || "").replace(/[^0-9.]/g, "") : "");
+  const [actualPrice, setActualPrice] = useState(existingProduct ? formatDecimalOnBlur(String(existingProduct.price || "").replace(/[^0-9.]/g, "")) : "");
+  const [cutPrice, setCutPrice] = useState(existingProduct ? formatDecimalOnBlur(String(existingProduct.sellPrice || "").replace(/[^0-9.]/g, "")) : "");
   const [stock, setStock] = useState(existingProduct ? String(existingProduct.stock) : "");
+  const [hasColorVariants, setHasColorVariants] = useState(
+    Boolean(existingProduct?.colorVariants && existingProduct.colorVariants.length > 0)
+  );
+  const [colorVariants, setColorVariants] = useState(
+    existingProduct?.colorVariants && existingProduct.colorVariants.length > 0
+      ? existingProduct.colorVariants.map((v) => ({
+        color: v.color || "",
+        price: v.price !== undefined && v.price !== "" ? formatDecimalOnBlur(String(v.price)) : "",
+        stock: String(v.stock ?? ""),
+      }))
+      : [{ color: "", price: "", stock: "" }]
+  );
   const [status, setStatus] = useState(existingProduct ? existingProduct.status : "");
+  const [highlights, setHighlights] = useState(
+    Array.isArray(existingProduct?.highlights) ? existingProduct.highlights : []
+  );
+  const [keyHighlights, setKeyHighlights] = useState(
+    Array.isArray(existingProduct?.features) && existingProduct.features.length > 0
+      ? existingProduct.features
+      : [""]
+  );
   const [mediaFiles, setMediaFiles] = useState(
     existingProduct?.mediaFiles
       ? existingProduct.mediaFiles
@@ -2451,10 +3564,27 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
       setCategory(existingProduct.category);
       setSubCategory(existingProduct.subCategory || "");
       setDescription(existingProduct.description || "");
-      setActualPrice(String(existingProduct.price || "").replace(/[^0-9.]/g, ""));
-      setCutPrice(String(existingProduct.sellPrice || "").replace(/[^0-9.]/g, ""));
+      setActualPrice(formatDecimalOnBlur(String(existingProduct.price || "").replace(/[^0-9.]/g, "")));
+      setCutPrice(formatDecimalOnBlur(String(existingProduct.sellPrice || "").replace(/[^0-9.]/g, "")));
       setStock(String(existingProduct.stock));
+      const existingVars = existingProduct.colorVariants || [];
+      setHasColorVariants(existingVars.length > 0);
+      setColorVariants(
+        existingVars.length > 0
+          ? existingVars.map((v) => ({
+            color: v.color || "",
+            price: v.price !== undefined && v.price !== "" ? formatDecimalOnBlur(String(v.price)) : "",
+            stock: String(v.stock ?? ""),
+          }))
+          : [{ color: "", price: "", stock: "" }]
+      );
       setStatus(existingProduct.status);
+      setHighlights(Array.isArray(existingProduct.highlights) ? existingProduct.highlights : []);
+      setKeyHighlights(
+        Array.isArray(existingProduct.features) && existingProduct.features.length > 0
+          ? existingProduct.features
+          : [""]
+      );
       setMediaFiles(
         existingProduct.mediaFiles
           ? existingProduct.mediaFiles
@@ -2466,6 +3596,14 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
       setErrors({});
     }
   }, [productId, existingProduct]);
+
+  if (isEditing && isLoading && !existingProduct) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading product details...
+      </div>
+    );
+  }
 
   if (isEditing && !existingProduct) {
     return (
@@ -2548,7 +3686,19 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
     if (!description.trim()) {
       newErrors.description = "Product Description is required";
     }
-    if (!actualPrice.trim()) {
+    const computeVariantTotal = (list) =>
+      list.reduce((sum, v) => sum + (parseInt(v.stock, 10) || 0), 0);
+    const computeVariantMinPrice = (list) => {
+      const prices = list
+        .map((v) => Number(v.price))
+        .filter((pr) => vIsValidPrice(pr));
+      return prices.length > 0 ? Math.min(...prices) : 0;
+    };
+    function vIsValidPrice(pr) {
+      return Number.isFinite(pr) && pr > 0;
+    }
+
+    if (!hasColorVariants && !actualPrice.trim()) {
       newErrors.actualPrice = "Actual Price is required";
     }
     if (cutPrice.trim() && actualPrice.trim()) {
@@ -2558,7 +3708,22 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
         newErrors.actualPrice = "Actual Price cannot be greater than Cut Price";
       }
     }
-    if (!stock.trim()) {
+
+    if (hasColorVariants) {
+      const hasInvalidRow = colorVariants.some(
+        (v) =>
+          !v.color.trim() ||
+          v.price === "" ||
+          isNaN(Number(v.price)) ||
+          Number(v.price) <= 0 ||
+          v.stock === "" ||
+          isNaN(parseInt(v.stock, 10)) ||
+          parseInt(v.stock, 10) < 0
+      );
+      if (colorVariants.length === 0 || hasInvalidRow) {
+        newErrors.colorVariants = "Each color variant must have a color name, valid price (> 0), and stock (0 or more)";
+      }
+    } else if (!stock.trim()) {
       newErrors.stock = "Stock Quantity is required";
     } else {
       const numericStock = parseInt(stock, 10);
@@ -2575,17 +3740,25 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
       return;
     }
 
-    const numericStock = parseInt(stock, 10);
+    const cleanedVariants = hasColorVariants
+      ? colorVariants.map((v) => ({
+        color: v.color.trim(),
+        price: Math.max(0, Number(v.price) || 0),
+        stock: Math.max(0, parseInt(v.stock, 10) || 0),
+      }))
+      : [];
+    const numericStock = hasColorVariants
+      ? computeVariantTotal(cleanedVariants)
+      : parseInt(stock, 10);
+    const effectiveActualPrice = hasColorVariants
+      ? computeVariantMinPrice(cleanedVariants)
+      : actualPrice;
     const computedStatus = numericStock === 0 && status === "active" ? "outstock" : status;
 
-    const formattedActualPrice = actualPrice.trim().startsWith("₹")
-      ? actualPrice.trim()
-      : `₹${Number(actualPrice).toLocaleString("en-IN") || actualPrice.trim()}`;
+    const formattedActualPrice = formatINR(effectiveActualPrice);
 
     const formattedCutPrice = cutPrice.trim()
-      ? (cutPrice.trim().startsWith("Sell Price")
-        ? cutPrice.trim()
-        : `Sell Price ₹${Number(cutPrice).toLocaleString("en-IN") || cutPrice.trim()}`)
+      ? `Sell Price ${formatINR(cutPrice)}`
       : `Sell Price ${formattedActualPrice}`;
 
     // Compute thumbnail / primary image for listing
@@ -2607,6 +3780,9 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
       price: formattedActualPrice,
       sellPrice: formattedCutPrice,
       stock: numericStock,
+      colorVariants: cleanedVariants,
+      highlights,
+      features: keyHighlights.map((s) => s.trim()).filter(Boolean),
       status: computedStatus,
       rating: isEditing ? (existingProduct?.rating ?? 0) : 0,
       reviewsCount: isEditing ? (existingProduct?.reviewsCount ?? 0) : 0,
@@ -3042,31 +4218,38 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
               <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
                 Actual Price (₹) <span style={{ color: "#ef4444" }}>*</span>
               </label>
-              <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Current selling price</span>
+              <span style={{ fontSize: "0.72rem", color: hasColorVariants ? "#a78bfa" : "var(--text-muted)", fontWeight: hasColorVariants ? 600 : 400 }}>
+                {hasColorVariants ? "Auto-set from variants" : "Current selling price"}
+              </span>
             </div>
             <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
               <span style={{ position: "absolute", left: "1rem", color: "var(--text-muted)", fontWeight: 600, fontSize: "0.95rem" }}>
                 ₹
               </span>
               <input
-                type="number"
-                min="0"
-                step="any"
+                type="text"
+                inputMode="decimal"
+                disabled={hasColorVariants}
                 className={errors.actualPrice ? "input-error" : ""}
                 placeholder="e.g. 10120"
                 value={actualPrice}
                 onChange={e => {
-                  setActualPrice(e.target.value);
+                  setActualPrice(sanitizeDecimalInput(e.target.value));
                   if (errors.actualPrice) setErrors(prev => ({ ...prev, actualPrice: "" }));
+                }}
+                onBlur={() => {
+                  if (actualPrice) setActualPrice(formatDecimalOnBlur(actualPrice));
                 }}
                 style={{
                   width: "100%",
-                  background: "var(--bg-input, #1e2230)",
-                  color: "#fff",
+                  background: hasColorVariants ? "rgba(255, 255, 255, 0.03)" : "var(--bg-input, #1e2230)",
+                  color: hasColorVariants ? "var(--text-muted)" : "#fff",
                   border: errors.actualPrice ? "1px solid #ef4444" : "1px solid var(--border)",
                   borderRadius: "8px",
                   padding: "0.75rem 1rem 0.75rem 2.2rem",
                   fontSize: "0.92rem",
+                  cursor: hasColorVariants ? "not-allowed" : "text",
+                  opacity: hasColorVariants ? 0.75 : 1,
                 }}
               />
             </div>
@@ -3088,15 +4271,17 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
                 ₹
               </span>
               <input
-                type="number"
-                min="0"
-                step="any"
-                placeholder="e.g. 10600 (Optional)"
+                type="text"
+                inputMode="decimal"
+                placeholder="e.g. 10600.00 (Optional)"
                 value={cutPrice}
                 className={errors.cutPrice ? "input-error" : ""}
                 onChange={e => {
-                  setCutPrice(e.target.value);
+                  setCutPrice(sanitizeDecimalInput(e.target.value));
                   if (errors.cutPrice) setErrors(prev => ({ ...prev, cutPrice: "" }));
+                }}
+                onBlur={() => {
+                  if (cutPrice) setCutPrice(formatDecimalOnBlur(cutPrice));
                 }}
                 style={{
                   width: "100%",
@@ -3118,12 +4303,20 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
         {/* Stock Quantity (Compulsory) & Status (Compulsory) */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
-            <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-              Stock Quantity <span style={{ color: "#ef4444" }}>*</span>
-            </label>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <label style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                Stock Quantity <span style={{ color: "#ef4444" }}>*</span>
+              </label>
+              {hasColorVariants && (
+                <span style={{ fontSize: "0.72rem", color: "#a78bfa", fontWeight: 600 }}>
+                  Auto-calculated from variants
+                </span>
+              )}
+            </div>
             <input
               type="number"
               min="0"
+              disabled={hasColorVariants}
               className={errors.stock ? "input-error" : ""}
               placeholder="e.g. 50"
               value={stock}
@@ -3132,12 +4325,14 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
                 if (errors.stock) setErrors(prev => ({ ...prev, stock: "" }));
               }}
               style={{
-                background: "var(--bg-input, #1e2230)",
-                color: "#fff",
+                background: hasColorVariants ? "rgba(255, 255, 255, 0.03)" : "var(--bg-input, #1e2230)",
+                color: hasColorVariants ? "var(--text-muted)" : "#fff",
                 border: errors.stock ? "1px solid #ef4444" : "1px solid var(--border)",
                 borderRadius: "8px",
                 padding: "0.75rem 1rem",
                 fontSize: "0.92rem",
+                cursor: hasColorVariants ? "not-allowed" : "text",
+                opacity: hasColorVariants ? 0.75 : 1,
               }}
             />
             <div className="field-error-slot">
@@ -3180,6 +4375,413 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
           </div>
         </div>
 
+        {/* Optional Color Variants Toggle + Dynamic Rows */}
+        <div
+          style={{
+            background: "rgba(255, 255, 255, 0.02)",
+            border: "1px solid var(--border)",
+            borderRadius: "10px",
+            padding: "1rem 1.15rem",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.85rem",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+            <div>
+              <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "#fff" }}>
+                Color Variants <span style={{ fontSize: "0.76rem", fontWeight: 500, color: "var(--text-muted)" }}>(Optional)</span>
+              </div>
+              <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
+                Enable to manage price & stock per color. Main price & stock will be auto-calculated.
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hasColorVariants}
+              onClick={() => {
+                const next = !hasColorVariants;
+                setHasColorVariants(next);
+                if (next) {
+                  const list = colorVariants.length > 0 ? colorVariants : [{ color: "", price: "", stock: "" }];
+                  setColorVariants(list);
+                  const total = list.reduce((sum, v) => sum + (parseInt(v.stock, 10) || 0), 0);
+                  setStock(String(total));
+                  const prices = list.map((v) => Number(v.price)).filter((pr) => Number.isFinite(pr) && pr > 0);
+                  setActualPrice(prices.length > 0 ? formatDecimalOnBlur(String(Math.min(...prices))) : "");
+                  if (errors.stock) setErrors(prev => ({ ...prev, stock: "" }));
+                  if (errors.actualPrice) setErrors(prev => ({ ...prev, actualPrice: "" }));
+                } else {
+                  setStock("");
+                  setActualPrice("");
+                  if (errors.colorVariants) setErrors(prev => ({ ...prev, colorVariants: "" }));
+                }
+              }}
+              style={{
+                width: "48px",
+                height: "26px",
+                borderRadius: "999px",
+                border: "1px solid rgba(255,255,255,0.15)",
+                background: hasColorVariants ? "var(--purple, #8b5cf6)" : "rgba(255, 255, 255, 0.12)",
+                position: "relative",
+                cursor: "pointer",
+                transition: "background 0.2s ease",
+                flexShrink: 0,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: "2px",
+                  left: hasColorVariants ? "23px" : "3px",
+                  width: "20px",
+                  height: "20px",
+                  borderRadius: "50%",
+                  background: "#fff",
+                  transition: "left 0.2s ease",
+                }}
+              />
+            </button>
+          </div>
+
+          {hasColorVariants && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", paddingTop: "0.35rem", borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+              {colorVariants.map((variant, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 140px 120px auto",
+                    gap: "0.75rem",
+                    alignItems: "center",
+                  }}
+                >
+                  <input
+                    type="text"
+                    placeholder="Color name (e.g. Midnight Black)"
+                    value={variant.color}
+                    onChange={(e) => {
+                      const next = colorVariants.map((v, i) => (i === idx ? { ...v, color: e.target.value } : v));
+                      setColorVariants(next);
+                      if (errors.colorVariants) setErrors(prev => ({ ...prev, colorVariants: "" }));
+                    }}
+                    style={{
+                      background: "var(--bg-input, #1e2230)",
+                      color: "#fff",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      padding: "0.65rem 0.9rem",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                  <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+                    <span style={{ position: "absolute", left: "0.75rem", color: "var(--text-muted)", fontWeight: 600, fontSize: "0.88rem" }}>
+                      ₹
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="Price"
+                      value={variant.price}
+                      onChange={(e) => {
+                        const val = sanitizeDecimalInput(e.target.value);
+                        const next = colorVariants.map((v, i) => (i === idx ? { ...v, price: val } : v));
+                        setColorVariants(next);
+                        const prices = next.map((v) => Number(v.price)).filter((pr) => Number.isFinite(pr) && pr > 0);
+                        setActualPrice(prices.length > 0 ? formatDecimalOnBlur(String(Math.min(...prices))) : "");
+                        if (errors.colorVariants) setErrors(prev => ({ ...prev, colorVariants: "" }));
+                      }}
+                      onBlur={() => {
+                        if (variant.price) {
+                          const formatted = formatDecimalOnBlur(variant.price);
+                          const next = colorVariants.map((v, i) => (i === idx ? { ...v, price: formatted } : v));
+                          setColorVariants(next);
+                        }
+                      }}
+                      style={{
+                        width: "100%",
+                        background: "var(--bg-input, #1e2230)",
+                        color: "#fff",
+                        border: "1px solid var(--border)",
+                        borderRadius: "8px",
+                        padding: "0.65rem 0.75rem 0.65rem 1.85rem",
+                        fontSize: "0.9rem",
+                      }}
+                    />
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="Stock"
+                    value={variant.stock}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const next = colorVariants.map((v, i) => (i === idx ? { ...v, stock: val } : v));
+                      setColorVariants(next);
+                      const total = next.reduce((sum, v) => sum + (parseInt(v.stock, 10) || 0), 0);
+                      setStock(String(total));
+                      if (errors.colorVariants) setErrors(prev => ({ ...prev, colorVariants: "" }));
+                    }}
+                    style={{
+                      background: "var(--bg-input, #1e2230)",
+                      color: "#fff",
+                      border: "1px solid var(--border)",
+                      borderRadius: "8px",
+                      padding: "0.65rem 0.9rem",
+                      fontSize: "0.9rem",
+                    }}
+                  />
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                    {idx === colorVariants.length - 1 && (
+                      <button
+                        type="button"
+                        title="Add another color variant"
+                        onClick={() => setColorVariants(prev => [...prev, { color: "", price: "", stock: "" }])}
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          borderRadius: "8px",
+                          background: "rgba(139, 92, 246, 0.2)",
+                          border: "1px solid rgba(139, 92, 246, 0.45)",
+                          color: "#c4b5fd",
+                          fontSize: "1.2rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "inline-grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        +
+                      </button>
+                    )}
+                    {colorVariants.length > 1 && (
+                      <button
+                        type="button"
+                        title="Remove color variant"
+                        onClick={() => {
+                          const next = colorVariants.filter((_, i) => i !== idx);
+                          setColorVariants(next);
+                          const total = next.reduce((sum, v) => sum + (parseInt(v.stock, 10) || 0), 0);
+                          setStock(String(total));
+                          const prices = next.map((v) => Number(v.price)).filter((pr) => Number.isFinite(pr) && pr > 0);
+                          setActualPrice(prices.length > 0 ? formatDecimalOnBlur(String(Math.min(...prices))) : "");
+                        }}
+                        style={{
+                          width: "36px",
+                          height: "36px",
+                          borderRadius: "8px",
+                          background: "rgba(239, 68, 68, 0.14)",
+                          border: "1px solid rgba(239, 68, 68, 0.35)",
+                          color: "#f87171",
+                          fontSize: "0.95rem",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          display: "inline-grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {errors.colorVariants && (
+                <div className="field-error-slot">
+                  <span className="field-error-text">⚠️ {errors.colorVariants}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Optional Product Highlights & Policies Toggles */}
+        <div
+          style={{
+            background: "rgba(255, 255, 255, 0.02)",
+            border: "1px solid var(--border)",
+            borderRadius: "10px",
+            padding: "1rem 1.15rem",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.85rem",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "#fff" }}>
+              Delivery & Assurance Options <span style={{ fontSize: "0.76rem", fontWeight: 500, color: "var(--text-muted)" }}>(Optional)</span>
+            </div>
+            <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
+              Only enabled options will be displayed on the website product page.
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem" }}>
+            {PRODUCT_HIGHLIGHT_OPTIONS.map((opt) => {
+              const isOn = highlights.includes(opt);
+              return (
+                <div
+                  key={opt}
+                  onClick={() =>
+                    setHighlights((prev) =>
+                      prev.includes(opt) ? prev.filter((item) => item !== opt) : [...prev, opt]
+                    )
+                  }
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "0.65rem 0.9rem",
+                    borderRadius: "8px",
+                    background: isOn ? "rgba(139, 92, 246, 0.12)" : "rgba(255, 255, 255, 0.03)",
+                    border: isOn ? "1px solid rgba(139, 92, 246, 0.4)" : "1px solid var(--border)",
+                    cursor: "pointer",
+                    transition: "all 0.18s ease",
+                  }}
+                >
+                  <span style={{ fontSize: "0.86rem", fontWeight: 600, color: isOn ? "#fff" : "var(--text-secondary)" }}>
+                    {opt}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isOn}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setHighlights((prev) =>
+                        prev.includes(opt) ? prev.filter((item) => item !== opt) : [...prev, opt]
+                      );
+                    }}
+                    style={{
+                      width: "42px",
+                      height: "24px",
+                      borderRadius: "999px",
+                      border: "1px solid rgba(255,255,255,0.15)",
+                      background: isOn ? "var(--purple, #8b5cf6)" : "rgba(255, 255, 255, 0.12)",
+                      position: "relative",
+                      cursor: "pointer",
+                      transition: "background 0.2s ease",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        position: "absolute",
+                        top: "2px",
+                        left: isOn ? "20px" : "2px",
+                        width: "18px",
+                        height: "18px",
+                        borderRadius: "50%",
+                        background: "#fff",
+                        transition: "left 0.2s ease",
+                      }}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Optional Key Highlights (Specifications / Bullet Points) */}
+        <div
+          style={{
+            background: "rgba(255, 255, 255, 0.02)",
+            border: "1px solid var(--border)",
+            borderRadius: "10px",
+            padding: "1rem 1.15rem",
+            display: "flex",
+            flexDirection: "column",
+            gap: "0.75rem",
+          }}
+        >
+          <div>
+            <div style={{ fontSize: "0.9rem", fontWeight: 700, color: "#fff" }}>
+              Key Highlights <span style={{ fontSize: "0.76rem", fontWeight: 500, color: "var(--text-muted)" }}>(Optional)</span>
+            </div>
+            <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
+              Add key specifications or highlights displayed in the Key Highlights tab on the website.
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+            {keyHighlights.map((item, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr auto",
+                  gap: "0.65rem",
+                  alignItems: "center",
+                }}
+              >
+                <input
+                  type="text"
+                  placeholder={`e.g. ${idx === 0 ? "30W Fast Charging Dual Port Output" : "BIS Certified Surge Protection"}`}
+                  value={item}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setKeyHighlights((prev) => prev.map((h, i) => (i === idx ? val : h)));
+                  }}
+                  style={{
+                    background: "var(--bg-input, #1e2230)",
+                    color: "#fff",
+                    border: "1px solid var(--border)",
+                    borderRadius: "8px",
+                    padding: "0.65rem 0.9rem",
+                    fontSize: "0.9rem",
+                  }}
+                />
+                <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  {idx === keyHighlights.length - 1 && (
+                    <button
+                      type="button"
+                      title="Add another key highlight"
+                      onClick={() => setKeyHighlights((prev) => [...prev, ""])}
+                      style={{
+                        width: "36px",
+                        height: "36px",
+                        borderRadius: "8px",
+                        background: "rgba(139, 92, 246, 0.2)",
+                        border: "1px solid rgba(139, 92, 246, 0.45)",
+                        color: "#c4b5fd",
+                        fontSize: "1.2rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "inline-grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      +
+                    </button>
+                  )}
+                  {keyHighlights.length > 1 && (
+                    <button
+                      type="button"
+                      title="Remove key highlight"
+                      onClick={() => setKeyHighlights((prev) => prev.filter((_, i) => i !== idx))}
+                      style={{
+                        width: "36px",
+                        height: "36px",
+                        borderRadius: "8px",
+                        background: "rgba(239, 68, 68, 0.14)",
+                        border: "1px solid rgba(239, 68, 68, 0.35)",
+                        color: "#f87171",
+                        fontSize: "0.95rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "inline-grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Form Actions */}
         <div
           style={{
@@ -3217,12 +4819,71 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct }
           </button>
         </div>
       </form>
+
+      {/* Order Tracking History (Date & Time) */}
+      {Array.isArray(order.statusHistory) && order.statusHistory.length > 0 && (
+        <div className="stat-card" style={{ padding: "1.25rem", marginTop: "1.5rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border-color)", paddingBottom: "0.6rem", marginBottom: "0.9rem" }}>
+            <span style={{ fontWeight: 700, color: "#fff", fontSize: "0.95rem" }}>🕒 Tracking History</span>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{order.statusHistory.length} updates</span>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+            {order.statusHistory.map((entry, idx) => (
+              <div
+                key={idx}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "3px",
+                  fontSize: "0.84rem",
+                  paddingLeft: "10px",
+                  borderLeft: idx === order.statusHistory.length - 1 ? "2px solid #34d399" : "2px solid rgba(139, 92, 246, 0.45)",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+                  <span style={{ color: "#fff", fontWeight: 600 }}>{entry.label || entry.status}</span>
+                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>
+                    {entry.dateTime || (entry.timestamp ? new Date(entry.timestamp).toLocaleString("en-IN") : "")}
+                  </span>
+                </div>
+                {entry.note && (
+                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>
+                    Note: {entry.note}
+                  </div>
+                )}
+                {Array.isArray(entry.attachments) && entry.attachments.length > 0 && (
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
+                    {entry.attachments.map((att, aIdx) =>
+                      att.type === "video" ? (
+                        <video
+                          key={aIdx}
+                          src={att.dataUrl}
+                          controls
+                          style={{ width: "120px", height: "78px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
+                        />
+                      ) : (
+                        <a key={aIdx} href={att.dataUrl} target="_blank" rel="noopener noreferrer">
+                          <img
+                            src={att.dataUrl}
+                            alt={att.name || "Attachment"}
+                            style={{ width: "68px", height: "68px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
+                          />
+                        </a>
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 /* ═══════════════════ Category Form Subpage Component (Add / Edit) ═══════════════════ */
-function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
+function CategoryFormSubpage({ categoriesList, onSaveCategory, isLoading = false }) {
   const { categoryId } = useParams();
   const navigate = useNavigate();
   const isEditing = Boolean(categoryId);
@@ -3281,6 +4942,14 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory }) {
       if (errors.slug) setErrors(prev => ({ ...prev, slug: "" }));
     }
   };
+
+  if (isEditing && isLoading && !existingCategory) {
+    return (
+      <div style={{ padding: "3rem 1.5rem", textAlign: "center", color: "var(--text-muted)" }}>
+        Loading category details...
+      </div>
+    );
+  }
 
   if (isEditing && !existingCategory) {
     return (
@@ -3828,30 +5497,49 @@ export default function AdminPanel() {
   // Notifications State
   const [notifications, setNotifications] = useState([]);
   const [queriesList, setQueriesList] = useState([]);
+  const [isHydrating, setIsHydrating] = useState(true);
 
   // Hydrate core Admin datasets from live MySQL backend
   useEffect(() => {
-    apiFetch("/products").then((d) => Array.isArray(d) && setProductsList(d)).catch(() => { });
-    apiFetch("/categories").then((d) => Array.isArray(d) && setCategoriesList(d)).catch(() => { });
-    apiFetch("/customers").then((d) => Array.isArray(d) && setCustomersList(d)).catch(() => { });
-    apiFetch("/orders").then((d) => Array.isArray(d) && setOrdersList(d)).catch(() => { });
-    apiFetch("/queries").then((d) => Array.isArray(d) && setQueriesList(d)).catch(() => { });
-    apiFetch("/notifications").then((d) => Array.isArray(d) && setNotifications(d)).catch(() => { });
-    apiFetch("/activity-logs").then((d) => {
-      if (Array.isArray(d) && d.length > 0) {
-        setActivityLogs(d.map((l) => ({
-          id: `ACT-${l.id}`,
-          action: l.action,
-          category: l.category || "System",
-          details: l.details || "",
-          admin: l.actor || "Admin",
-          time: l.timestamp ? new Date(l.timestamp).toLocaleString() : "Just now",
-          timestamp: l.timestamp,
-          icon: "📋",
-          color: "#a78bfa",
-        })));
-      }
-    }).catch(() => { });
+    Promise.allSettled([
+      apiFetch("/products").then((d) => Array.isArray(d) && setProductsList(d)).catch(() => { }),
+      apiFetch("/categories").then((d) => Array.isArray(d) && setCategoriesList(d)).catch(() => { }),
+      apiFetch("/customers").then((d) => Array.isArray(d) && setCustomersList(d)).catch(() => { }),
+      apiFetch("/orders").then((d) => Array.isArray(d) && setOrdersList(d)).catch(() => { }),
+      apiFetch("/queries").then((d) => Array.isArray(d) && setQueriesList(d)).catch(() => { }),
+      apiFetch("/notifications").then((d) => Array.isArray(d) && setNotifications(d)).catch(() => { }),
+      apiFetch("/activity-logs").then((d) => {
+        if (Array.isArray(d) && d.length > 0) {
+          setActivityLogs(d.map((l) => ({
+            id: `ACT-${l.id}`,
+            action: l.action,
+            category: l.category || "System",
+            details: l.details || "",
+            admin: l.actor || "Admin",
+            time: l.timestamp ? new Date(l.timestamp).toLocaleString() : "Just now",
+            timestamp: l.timestamp,
+            icon: "📋",
+            color: "#a78bfa",
+          })));
+        }
+      }).catch(() => { }),
+    ]).finally(() => setIsHydrating(false));
+
+    const refreshLiveOrders = () => {
+      apiFetch("/orders").then((d) => Array.isArray(d) && setOrdersList(d)).catch(() => { });
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") refreshLiveOrders();
+    };
+    window.addEventListener("focus", refreshLiveOrders);
+    document.addEventListener("visibilitychange", handleVisibility);
+    const ordersPoll = setInterval(refreshLiveOrders, 5000);
+
+    return () => {
+      window.removeEventListener("focus", refreshLiveOrders);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      clearInterval(ordersPoll);
+    };
   }, []);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifTab, setNotifTab] = useState("all"); // 'all' | 'unread'
@@ -4114,34 +5802,47 @@ export default function AdminPanel() {
 
   const isOrderCustomRangeValid = !orderDateRangeError && Boolean(orderCustomStartDate && orderCustomEndDate);
 
-  const updateOrderField = (orderId, field, value) => {
-    setOrdersList(prev =>
-      prev.map(o => {
-        if (o.id !== orderId) return o;
-        if (field === "status") {
-          logAdminAction("Order Status Changed", "Orders", `Changed order ${orderId} status to '${value}'`, "📦", "#38bdf8");
-        } else {
-          logAdminAction("Order Updated", "Orders", `Updated ${field} for order ${orderId}`, "✏️", "#a78bfa");
-        }
-        if (field === "status" && (value === "new" || value === "packed")) {
-          apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
-            method: "PUT",
-            body: JSON.stringify({ status: value, shippingMethod: "", trackingNumber: "" }),
-          }).catch(() => { });
-          return {
-            ...o,
-            status: value,
-            shippingMethod: "",
-            trackingNumber: "",
-          };
-        }
-        apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
-          method: "PUT",
-          body: JSON.stringify({ [field]: value }),
-        }).catch(() => { });
-        return { ...o, [field]: value };
-      })
+  const updateOrderField = (orderId, fieldOrPatch, value) => {
+    const rawPatch =
+      fieldOrPatch && typeof fieldOrPatch === "object"
+        ? { ...fieldOrPatch }
+        : { [fieldOrPatch]: value };
+
+    const isUnshipped =
+      rawPatch.status &&
+      ["new", "packed", "order placed", "cancel"].includes(rawPatch.status);
+
+    const finalPatch = isUnshipped
+      ? {
+        ...rawPatch,
+        shippingMethod: "",
+        trackingNumber: "",
+        trackingUrl: "",
+      }
+      : rawPatch;
+
+    if (finalPatch.status) {
+      logAdminAction("Order Status Changed", "Orders", `Changed order ${orderId} status to '${finalPatch.status}'`, "📦", "#38bdf8");
+    } else {
+      logAdminAction("Order Updated", "Orders", `Updated order ${orderId} fulfillment details`, "✏️", "#a78bfa");
+    }
+
+    setOrdersList((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, ...finalPatch } : o))
     );
+
+    apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+      method: "PUT",
+      body: JSON.stringify(finalPatch),
+    })
+      .then((updated) => {
+        if (updated && updated.id) {
+          setOrdersList((prev) =>
+            prev.map((o) => (o.id === orderId ? { ...o, ...updated } : o))
+          );
+        }
+      })
+      .catch(() => { });
   };
 
   // Filter Orders data by selected period and search query
@@ -4303,6 +6004,31 @@ export default function AdminPanel() {
     }
   };
 
+  const handleAddProductReviews = (productId, addedReviews) => {
+    setProductsList(prev =>
+      prev.map(p => {
+        if (String(p.id) === String(productId)) {
+          const updatedReviews = [...addedReviews, ...(p.reviews || [])];
+          const newReviewsCount = updatedReviews.length;
+          const newAvgRating = newReviewsCount > 0
+            ? Number((updatedReviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / newReviewsCount).toFixed(1))
+            : 0;
+          apiFetch(`/products/${productId}`, {
+            method: "PUT",
+            body: JSON.stringify({ reviews: updatedReviews }),
+          }).catch(() => { });
+          return {
+            ...p,
+            reviews: updatedReviews,
+            reviewsCount: newReviewsCount,
+            rating: newAvgRating,
+          };
+        }
+        return p;
+      })
+    );
+  };
+
   const handleDeleteProductReview = (productId, reviewId) => {
     setProductsList(prev =>
       prev.map(p => {
@@ -4312,6 +6038,10 @@ export default function AdminPanel() {
           const newAvgRating = newReviewsCount > 0
             ? Number((updatedReviews.reduce((acc, r) => acc + Number(r.rating || 0), 0) / newReviewsCount).toFixed(1))
             : 0;
+          apiFetch(`/products/${productId}`, {
+            method: "PUT",
+            body: JSON.stringify({ reviews: updatedReviews }),
+          }).catch(() => { });
           return {
             ...p,
             reviews: updatedReviews,
@@ -4475,7 +6205,7 @@ export default function AdminPanel() {
               let badgeCount = item.badge;
               let badgeColor = undefined;
               if (item.id === "orders") {
-                badgeCount = (ordersList || []).filter(o => o.status === "new" || o.status === "order placed").length;
+                badgeCount = (ordersList || []).filter(o => o.status === "order placed").length;
               } else if (item.id === "queries") {
                 badgeCount = queriesList.filter(q => q.status === "new" || q.status === "in_progress").length;
                 badgeColor = "#38bdf8";
@@ -5307,7 +7037,7 @@ export default function AdminPanel() {
                           </span>
                         </div>
                         <div className="stat-value" style={{ fontSize: "2rem", margin: "0.5rem 0 0" }}>
-                          {s.value}
+                          {formatCurrencyString(s.value)}
                         </div>
                       </div>
                     ))}
@@ -5629,6 +7359,7 @@ export default function AdminPanel() {
                 <CategoryFormSubpage
                   categoriesList={categoriesList}
                   onSaveCategory={handleSaveCategory}
+                  isLoading={isHydrating}
                 />
               }
             />
@@ -5775,7 +7506,7 @@ export default function AdminPanel() {
                             <span>{s.label}</span>
                           </span>
                         </div>
-                        <div className="stat-value" style={{ color: s.color || "#fff" }}>{s.value}</div>
+                        <div className="stat-value" style={{ color: s.color || "#fff" }}>{formatCurrencyString(s.value)}</div>
                       </div>
                     ))}
                   </div>
@@ -5887,11 +7618,53 @@ export default function AdminPanel() {
                                     <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{o.email}</div>
                                   </div>
                                 </td>
-                                <td style={{ textAlign: "center", color: "var(--text-secondary)" }}>{o.items}</td>
+                                <td style={{ textAlign: "center", color: "var(--text-secondary)" }}>
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "center", maxWidth: "280px", margin: "0 auto" }}>
+                                    {String(o.items || "")
+                                      .split(/(?<=\(x\d+\)),\s*/)
+                                      .filter(Boolean)
+                                      .map((entry, idx) => {
+                                        const match = entry.match(/^(.*?)\s*\(x(\d+)\)\s*$/);
+                                        const itemName = match ? match[1].trim() : entry.trim();
+                                        const itemQty = match ? match[2] : null;
+                                        return (
+                                          <div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px", maxWidth: "100%" }}>
+                                            <span
+                                              title={itemName}
+                                              style={{
+                                                overflow: "hidden",
+                                                textOverflow: "ellipsis",
+                                                whiteSpace: "nowrap",
+                                                maxWidth: "215px",
+                                              }}
+                                            >
+                                              {itemName}
+                                            </span>
+                                            {itemQty && (
+                                              <span
+                                                style={{
+                                                  fontSize: "0.72rem",
+                                                  fontWeight: 700,
+                                                  color: "#a78bfa",
+                                                  background: "rgba(139, 92, 246, 0.15)",
+                                                  border: "1px solid rgba(139, 92, 246, 0.3)",
+                                                  padding: "1px 6px",
+                                                  borderRadius: "6px",
+                                                  flexShrink: 0,
+                                                }}
+                                              >
+                                                × {itemQty}
+                                              </span>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                  </div>
+                                </td>
                                 <td style={{ textAlign: "center" }}>
                                   <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
                                     <div>
-                                      <span style={{ fontWeight: 700, color: "#fff" }}>{o.amount}</span>{" "}
+                                      <span style={{ fontWeight: 700, color: "#fff" }}>{formatCurrencyString(o.amount)}</span>{" "}
                                       <span
                                         style={{
                                           fontWeight: 600,
@@ -6001,21 +7774,55 @@ export default function AdminPanel() {
                                   })()}
                                 </td>
                                 <td style={{ textAlign: "center" }}>
-                                  <div>
+                                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
                                     <div style={{ fontSize: "0.82rem", color: o.shippingMethod ? "var(--text-primary)" : "var(--text-muted)", fontWeight: 500 }}>{o.shippingMethod || "—"}</div>
                                     <div style={{ fontSize: "0.72rem", color: "var(--purple-light)", fontFamily: "monospace" }}>{o.trackingNumber || "—"}</div>
+                                    {o.trackingUrl && (
+                                      <a
+                                        href={/^https?:\/\//i.test(o.trackingUrl) ? o.trackingUrl : `https://${o.trackingUrl}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        style={{
+                                          fontSize: "0.72rem",
+                                          fontWeight: 600,
+                                          color: "#38bdf8",
+                                          textDecoration: "underline",
+                                          marginTop: "2px",
+                                        }}
+                                      >
+                                        Track Link ↗
+                                      </a>
+                                    )}
                                   </div>
                                 </td>
-                                <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem" }}>{o.time || o.date}</td>
+                                <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
+                                  {(() => {
+                                    const dt = o.orderDateTime ? String(o.orderDateTime).split(",")[0].trim() : "";
+                                    if (dt) return dt;
+                                    if (/^\d{4}-\d{2}-\d{2}$/.test(o.date || "")) {
+                                      const [y, m, d] = o.date.split("-");
+                                      return `${d}-${m}-${y}`;
+                                    }
+                                    return o.date || "—";
+                                  })()}
+                                </td>
                                 <td style={{ textAlign: "center" }}>
                                   <button
                                     type="button"
                                     onClick={() => navigate(`/orders/${cleanId}`)}
                                     className="order-view-details-btn"
                                     title="Open full order subpage"
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      gap: "6px",
+                                      lineHeight: 1,
+                                      whiteSpace: "nowrap",
+                                    }}
                                   >
-                                    <span>👁</span>
-                                    <span>View Details</span>
+                                    <span style={{ display: "inline-flex", alignItems: "center", fontSize: "0.95rem", lineHeight: 1 }}>👁</span>
+                                    <span style={{ lineHeight: 1 }}>View Details</span>
                                   </button>
                                 </td>
                               </tr>
@@ -6036,6 +7843,7 @@ export default function AdminPanel() {
                 <OrderDetailsSubpage
                   ordersList={ordersList}
                   updateOrderField={updateOrderField}
+                  isLoading={isHydrating}
                 />
               }
             />
@@ -6363,8 +8171,8 @@ export default function AdminPanel() {
                                 <div className="id-date">{p.date}</div>
                               </td>
                               <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <div className="price-main">{p.price}</div>
-                                <div className="price-sub">{p.sellPrice}</div>
+                                <div className="price-main">{formatCurrencyString(p.price)}</div>
+                                <div className="price-sub">{p.sellPrice ? formatCurrencyString(p.sellPrice) : "—"}</div>
                               </td>
                               <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
                                 <div
@@ -7236,6 +9044,7 @@ export default function AdminPanel() {
                 <CustomerDetailsSubpage
                   customersList={customersList}
                   ordersList={ordersList}
+                  isLoading={isHydrating}
                   onArchiveCustomer={(updatedCust) => {
                     apiFetch(`/customers/${encodeURIComponent(updatedCust.id)}`, {
                       method: "PUT",
@@ -7259,6 +9068,7 @@ export default function AdminPanel() {
             {/* ════════ DISCOUNTS ROUTE (Before Notifications Send) ════════ */}
             <Route path="/discounts" element={<DiscountsPage />} />
             <Route path="/discounts/new" element={<CreateDiscountSubpage />} />
+            <Route path="/discounts/edit/:discountId" element={<CreateDiscountSubpage />} />
             <Route path="/discounts/:discountId" element={<CouponUsageSubpage />} />
 
             {/* ════════ NOTIFICATIONS SEND ROUTE ════════ */}
@@ -7500,6 +9310,7 @@ export default function AdminPanel() {
                 <ProductDetailsSubpage
                   productsList={productsList}
                   onArchiveProduct={handleArchiveProduct}
+                  isLoading={isHydrating}
                 />
               }
             />
@@ -7511,6 +9322,8 @@ export default function AdminPanel() {
                 <ProductReviewsSubpage
                   productsList={productsList}
                   onDeleteReview={handleDeleteProductReview}
+                  onAddReviews={handleAddProductReviews}
+                  isLoading={isHydrating}
                 />
               }
             />
@@ -7533,6 +9346,7 @@ export default function AdminPanel() {
                   productsList={productsList}
                   categoriesList={categoriesList}
                   onSaveProduct={handleSaveProduct}
+                  isLoading={isHydrating}
                 />
               }
             />
@@ -7753,7 +9567,7 @@ export default function AdminPanel() {
                   color: "var(--text-secondary)",
                 }}
               >
-                SKU: <strong>{productToArchive.sku}</strong> • Price: <strong>{productToArchive.price}</strong>
+                SKU: <strong>{productToArchive.sku}</strong> • Price: <strong>{formatCurrencyString(productToArchive.price)}</strong>
               </div>
             </div>
 

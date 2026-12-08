@@ -1,6 +1,41 @@
 // src/App.jsx
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, info) {
+    console.error("App ErrorBoundary caught:", error, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ padding: "2rem", color: "#fff", background: "#0b0f19", minHeight: "100vh", fontFamily: "monospace" }}>
+          <h2 style={{ color: "#f87171", marginBottom: "1rem" }}>Something went wrong</h2>
+          <pre style={{ whiteSpace: "pre-wrap", color: "#fca5a5", background: "#1e293b", padding: "1rem", borderRadius: "8px" }}>
+            {this.state.error?.toString()}
+            {"\n"}
+            {this.state.error?.stack}
+          </pre>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{ marginTop: "1rem", padding: "0.6rem 1.2rem", background: "#8b5cf6", color: "#fff", borderRadius: "8px", border: "none", cursor: "pointer" }}
+          >
+            Reload Page
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import { StoreProvider, useStore } from "./context/StoreContext";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -49,6 +84,8 @@ function ToastContainer() {
         color: "#fff",
         fontSize: "0.92rem",
         fontWeight: 600,
+        lineHeight: 1.4,
+        maxWidth: "min(400px, calc(100vw - 2rem))",
         display: "flex",
         alignItems: "center",
         gap: "10px",
@@ -83,7 +120,8 @@ function ScrollToTop() {
 
 export default function App() {
   return (
-    <StoreProvider>
+    <ErrorBoundary>
+      <StoreProvider>
       <BrowserRouter>
         <ScrollToTop />
         <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -113,5 +151,6 @@ export default function App() {
         <ToastContainer />
       </BrowserRouter>
     </StoreProvider>
+    </ErrorBoundary>
   );
 }

@@ -4,9 +4,80 @@ const { formatINR, getTodayFormatted, logActivity } = require("../utils/helpers"
 
 const router = express.Router();
 
-// Ensure media_files and sub_category columns exist on products
+// Ensure media_files, sub_category, color_variants, and highlights columns exist on products
 pool.query(`ALTER TABLE products ADD COLUMN media_files LONGTEXT NULL`).catch(() => { });
 pool.query(`ALTER TABLE products ADD COLUMN sub_category VARCHAR(255) NULL`).catch(() => { });
+pool.query(`ALTER TABLE products ADD COLUMN color_variants LONGTEXT NULL`).catch(() => { });
+pool.query(`ALTER TABLE products ADD COLUMN highlights LONGTEXT NULL`).catch(() => { });
+pool.query(`ALTER TABLE product_reviews ADD COLUMN attachments LONGTEXT NULL`).catch(() => { });
+
+function parseReviewAttachments(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    return Array.isArray(parsed) ? parsed.filter((a) => a && a.url) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function syncProductReviews(productId, reviews, dateLabel) {
+  if (!Array.isArray(reviews)) return;
+  await pool.query(`DELETE FROM product_reviews WHERE product_id = ?`, [productId]);
+  const valid = reviews.filter((r) => r && String(r.customerName || r.user || "").trim());
+  for (let i = 0; i < valid.length; i++) {
+    const r = valid[i];
+    const revId = r.id ? String(r.id) : `REV-${productId}-${Date.now()}-${i}`;
+    const ratingVal = Math.min(5, Math.max(1, parseInt(r.rating, 10) || 5));
+    const atts = Array.isArray(r.attachments) ? r.attachments.filter((a) => a && a.url) : [];
+    await pool.query(
+      `INSERT INTO product_reviews (id, product_id, customer_name, customer_email, rating, review_date, comment, attachments)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        revId,
+        productId,
+        String(r.customerName || r.user).trim(),
+        String(r.customerEmail || "").trim(),
+        ratingVal,
+        r.date || dateLabel,
+        String(r.comment).trim(),
+        JSON.stringify(atts),
+      ]
+    );
+  }
+  const avgRating = valid.length > 0
+    ? Number((valid.reduce((sum, r) => sum + Math.min(5, Math.max(1, parseInt(r.rating, 10) || 5)), 0) / valid.length).toFixed(1))
+    : 0;
+  await pool.query(`UPDATE products SET reviews_count = ?, rating = ? WHERE id = ?`, [valid.length, avgRating, productId]);
+}
+
+function parseHighlights(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((h) => String(h || "").trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function parseColorVariants(raw) {
+  if (!raw) return [];
+  try {
+    const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((v) => v && String(v.color || "").trim())
+      .map((v) => ({
+        color: String(v.color).trim(),
+        price: Math.max(0, Number(String(v.price ?? "").replace(/[^0-9.]/g, "")) || 0),
+        stock: Math.max(0, parseInt(v.stock, 10) || 0),
+      }));
+  } catch {
+    return [];
+  }
+}
 
 function parseMediaFiles(raw, fallbackImg) {
   if (raw) {
@@ -53,6 +124,8 @@ function formatProductRow(p, reviews = []) {
     badge: p.badge || "",
     img: p.img || "",
     mediaFiles: parseMediaFiles(p.media_files, p.img),
+    colorVariants: parseColorVariants(p.color_variants),
+    highlights: parseHighlights(p.highlights),
     rating: reviews.length > 0
       ? Number((reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length).toFixed(1))
       : 0,
@@ -67,6 +140,7 @@ function formatProductRow(p, reviews = []) {
       rating: r.rating,
       date: r.review_date,
       comment: r.comment,
+      attachments: parseReviewAttachments(r.attachments),
     })),
   };
 }
@@ -117,8 +191,11 @@ router.post("/", async (req, res) => {
       badge,
       img,
       mediaFiles,
+      colorVariants,
+      highlights,
       description,
       features,
+      reviews,
     } = req.body;
 
     if (!name || price === undefined) {
@@ -134,9 +211,18 @@ router.post("/", async (req, res) => {
       : 0;
     const derivedSlug = categorySlug || (category || "").toLowerCase().split(" ")[0];
 
+    const normalizedVariants = parseColorVariants(colorVariants);
+    const computedStock = normalizedVariants.length > 0
+      ? normalizedVariants.reduce((sum, v) => sum + v.stock, 0)
+      : (Number(stock) || 0);
+    const variantPrices = normalizedVariants.map((v) => v.price).filter((pr) => pr > 0);
+    const effectivePrice = variantPrices.length > 0 ? Math.min(...variantPrices) : numericPrice;
+
+    const normalizedHighlights = parseHighlights(highlights);
+
     const [result] = await pool.query(
-      `INSERT INTO products (name, category, sub_category, category_slug, sku, cost_price, price, original_price, stock, status, badge, img, media_files, rating, reviews_count, description, features, date_label)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
+      `INSERT INTO products (name, category, sub_category, category_slug, sku, cost_price, price, original_price, stock, status, badge, img, media_files, color_variants, highlights, rating, reviews_count, description, features, date_label)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?)`,
       [
         name,
         category || "Electric Product",
@@ -144,22 +230,28 @@ router.post("/", async (req, res) => {
         derivedSlug,
         sku || `#KMI${Math.floor(100000 + Math.random() * 899999)}`,
         numericCost,
-        numericPrice,
+        effectivePrice,
         numericOrig,
-        Number(stock) || 0,
+        computedStock,
         status || "active",
         badge || "New",
         img || "",
         JSON.stringify(Array.isArray(mediaFiles) ? mediaFiles : []),
+        JSON.stringify(normalizedVariants),
+        JSON.stringify(normalizedHighlights),
         description || "",
         JSON.stringify(Array.isArray(features) ? features : []),
         dateLabel,
       ]
     );
 
+    if (Array.isArray(reviews)) {
+      await syncProductReviews(result.insertId, reviews, dateLabel);
+    }
     const [created] = await pool.query(`SELECT * FROM products WHERE id = ?`, [result.insertId]);
+    const [createdReviews] = await pool.query(`SELECT * FROM product_reviews WHERE product_id = ? ORDER BY created_at DESC`, [result.insertId]);
     await logActivity("Product Created", "Admin (John Doe)", name, `Added product SKU ${created[0].sku} at ₹${numericPrice}`, "products");
-    res.status(201).json(formatProductRow(created[0], []));
+    res.status(201).json(formatProductRow(created[0], createdReviews));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -187,8 +279,11 @@ router.put("/:id", async (req, res) => {
       badge,
       img,
       mediaFiles,
+      colorVariants,
+      highlights,
       description,
       features,
+      reviews,
     } = req.body;
 
     const numericPrice = price !== undefined ? Number(String(price).replace(/[^0-9.]/g, "")) : Number(p.price);
@@ -198,8 +293,17 @@ router.put("/:id", async (req, res) => {
       ? (String(rawOrig).trim() === "" ? 0 : (Number(String(rawOrig).replace(/[^0-9.]/g, "")) || 0))
       : Number(p.original_price);
 
+    const normalizedVariants = colorVariants !== undefined ? parseColorVariants(colorVariants) : null;
+    const computedStock = normalizedVariants && normalizedVariants.length > 0
+      ? normalizedVariants.reduce((sum, v) => sum + v.stock, 0)
+      : (stock !== undefined ? Number(stock) : p.stock);
+    const variantPrices = normalizedVariants ? normalizedVariants.map((v) => v.price).filter((pr) => pr > 0) : [];
+    const effectivePrice = variantPrices.length > 0 ? Math.min(...variantPrices) : numericPrice;
+
+    const normalizedHighlights = highlights !== undefined ? parseHighlights(highlights) : null;
+
     await pool.query(
-      `UPDATE products SET name = ?, category = ?, sub_category = ?, category_slug = ?, sku = ?, cost_price = ?, price = ?, original_price = ?, stock = ?, status = ?, badge = ?, img = ?, media_files = ?, description = ?, features = ?
+      `UPDATE products SET name = ?, category = ?, sub_category = ?, category_slug = ?, sku = ?, cost_price = ?, price = ?, original_price = ?, stock = ?, status = ?, badge = ?, img = ?, media_files = ?, color_variants = ?, highlights = ?, description = ?, features = ?
        WHERE id = ?`,
       [
         name ?? p.name,
@@ -208,23 +312,30 @@ router.put("/:id", async (req, res) => {
         categorySlug ?? p.category_slug,
         sku ?? p.sku,
         numericCost,
-        numericPrice,
+        effectivePrice,
         numericOrig,
-        stock !== undefined ? Number(stock) : p.stock,
+        computedStock,
         status ?? p.status,
         badge ?? p.badge,
         img ?? p.img,
         mediaFiles !== undefined ? JSON.stringify(Array.isArray(mediaFiles) ? mediaFiles : []) : (typeof p.media_files === "string" ? p.media_files : JSON.stringify(p.media_files || [])),
+        normalizedVariants !== null ? JSON.stringify(normalizedVariants) : (typeof p.color_variants === "string" ? p.color_variants : JSON.stringify(p.color_variants || [])),
+        normalizedHighlights !== null ? JSON.stringify(normalizedHighlights) : (typeof p.highlights === "string" ? p.highlights : JSON.stringify(p.highlights || [])),
         description ?? p.description,
         features !== undefined ? JSON.stringify(features) : (typeof p.features === "string" ? p.features : JSON.stringify(p.features || [])),
         req.params.id,
       ]
     );
 
+    if (reviews !== undefined) {
+      const { dateLabel } = getTodayFormatted();
+      await syncProductReviews(req.params.id, reviews, dateLabel);
+    }
+
     const [updated] = await pool.query(`SELECT * FROM products WHERE id = ?`, [req.params.id]);
-    const [reviews] = await pool.query(`SELECT * FROM product_reviews WHERE product_id = ?`, [req.params.id]);
+    const [updatedReviews] = await pool.query(`SELECT * FROM product_reviews WHERE product_id = ?`, [req.params.id]);
     await logActivity("Product Updated", "Admin (John Doe)", updated[0].name, `Updated stock/price/status`, "products");
-    res.json(formatProductRow(updated[0], reviews));
+    res.json(formatProductRow(updated[0], updatedReviews));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { formatINR, formatCurrencyString } from "../utils/currency";
 
 const getRelativeDate = (daysAgo) => {
   const date = new Date();
@@ -266,8 +267,6 @@ const parseNum = (str) => {
   return isNaN(num) ? 0 : num;
 };
 
-const formatINR = (num) => "₹" + Math.max(0, Math.round(num)).toLocaleString("en-IN");
-
 
 export default function FinancesPage() {
   const navigate = useNavigate();
@@ -421,14 +420,14 @@ export default function FinancesPage() {
       totalGrossSales > 0
         ? ((txnRefundSum / totalGrossSales) * 100).toFixed(2) + "%"
         : "0.00%";
-    const calcWithdrawal = Math.max(0, Math.round(txnNetSum * 0.12));
+    const calcWithdrawal = Math.max(0, txnNetSum * 0.12);
 
     return {
-      netRevenue: formatINR(txnNetSum),
-      paidRevenue: formatINR(txnPaidSum),
-      codRevenue: formatINR(txnCodSum),
+      netRevenue: formatINR(Math.max(0, txnNetSum)),
+      paidRevenue: formatINR(Math.max(0, txnPaidSum)),
+      codRevenue: formatINR(Math.max(0, txnCodSum)),
       refundRatio: refundRatioPercent,
-      fees: formatINR(txnFeeSum),
+      fees: formatINR(Math.max(0, txnFeeSum)),
       withdrawalBalance: formatINR(calcWithdrawal),
     };
   })();
@@ -869,13 +868,13 @@ export default function FinancesPage() {
                         fontSize: "0.92rem",
                       }}
                     >
-                      {t.amount}
+                      {formatCurrencyString(t.amount)}
                     </td>
                     <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                      {t.fee}
+                      {formatCurrencyString(t.fee)}
                     </td>
                     <td style={{ textAlign: "center", fontWeight: 700, color: "#fff", fontSize: "0.92rem" }}>
-                      {t.net}
+                      {formatCurrencyString(t.net)}
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <span

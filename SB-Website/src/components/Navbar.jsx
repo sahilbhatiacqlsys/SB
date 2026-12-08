@@ -548,7 +548,9 @@ export default function Navbar() {
             {user ? (
               <div
                 ref={userDropdownRef}
-                style={{ position: "relative" }}
+                onMouseEnter={() => setUserDropdownOpen(true)}
+                onMouseLeave={() => setUserDropdownOpen(false)}
+                style={{ position: "relative", paddingBottom: "4px", marginBottom: "-4px" }}
               >
                 <button
                   type="button"
@@ -608,7 +610,7 @@ export default function Navbar() {
                     style={{
                       position: "absolute",
                       right: 0,
-                      top: "calc(100% + 4px)",
+                      top: "100%",
                       minWidth: "210px",
                       background: "rgba(15, 20, 36, 0.98)",
                       backdropFilter: "blur(24px)",

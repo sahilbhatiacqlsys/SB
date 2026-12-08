@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { formatCurrencyString } from "../utils/currency";
 
 // Mock customer data
 export const INITIAL_CUSTOMERS = [
@@ -355,7 +356,7 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
 
                   {/* Center aligned total spent */}
                   <td style={{ textAlign: "center", fontWeight: 700, color: "var(--green)" }}>
-                    {c.totalSpent}
+                    {formatCurrencyString(c.totalSpent)}
                   </td>
 
                   {/* Center aligned status */}

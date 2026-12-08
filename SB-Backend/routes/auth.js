@@ -150,7 +150,7 @@ router.post("/customer/login", async (req, res) => {
       await logActivity("New Customer Registered", displayName, custId, `Signed in via OTP (${formattedPhone})`, "customers");
     }
 
-    const [addresses] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id ASC`, [customer.id]);
+    const [addresses] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY id ASC`, [customer.id]);
 
     res.json({
       user: {
@@ -205,7 +205,7 @@ router.put("/customer/:id", async (req, res) => {
     }
 
     const [rows] = await pool.query(`SELECT * FROM customers WHERE id = ?`, [custId]);
-    const [addrRows] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY is_default DESC, id ASC`, [custId]);
+    const [addrRows] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY id ASC`, [custId]);
     if (rows.length === 0) return res.status(404).json({ error: "Customer not found" });
 
     res.json({

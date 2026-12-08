@@ -1,22 +1,25 @@
 // src/pages/CheckoutPage.jsx
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, Navigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { INDIAN_STATES } from "../data/storeData";
 import { ShieldCheck, CheckCircle2, CreditCard, Banknote, Smartphone, ArrowRight, Lock, Plus, Home, Briefcase, Tag, X, Trash2, AlertTriangle, Edit3 } from "lucide-react";
 import CuteLoader from "../components/CuteLoader";
 import { firePartyPopper } from "../utils/confetti";
+import { formatINR } from "../utils/currency";
 
 export default function CheckoutPage() {
-  const { cart, cartSubtotal, discountAmount, shippingCost, cartTotal, appliedCoupon, user, setUser, placeOrder, showToast } = useStore();
-  const navigate = useNavigate();
-
-  // Redirect to mobile login if user is not authenticated
+  const { user } = useStore();
   if (!user) {
-    navigate("/login?redirect=/checkout");
-    return null;
+    return <Navigate to="/login?redirect=/checkout" replace />;
   }
+  return <CheckoutContent />;
+}
+
+function CheckoutContent() {
+  const { cart, products, cartSubtotal, discountAmount, shippingCost, cartTotal, appliedCoupon, user, setUser, placeOrder, showToast } = useStore();
+  const navigate = useNavigate();
 
   // Selected address state
   const defaultAddress = user?.addresses?.[0] || {
@@ -31,7 +34,16 @@ export default function CheckoutPage() {
     phone: user?.phone || "+91 9876543210"
   };
 
-  const [selectedAddressId, setSelectedAddressId] = useState(user?.addresses?.[0]?.id || "addr-default");
+  const defaultAddrId = user?.addresses?.find((a) => a.isDefault)?.id;
+  const [selectedAddressId, setSelectedAddressId] = useState(
+    defaultAddrId || user?.addresses?.[0]?.id || "addr-default"
+  );
+
+  useEffect(() => {
+    if (defaultAddrId) {
+      setSelectedAddressId(defaultAddrId);
+    }
+  }, [defaultAddrId]);
   const [paymentMode, setPaymentMode] = useState("upi"); // 'upi', 'card', 'cod'
   const [upiId, setUpiId] = useState("customer@okhdfcbank");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -98,16 +110,9 @@ export default function CheckoutPage() {
     }
   }, [user]);
 
-  // Exit Warning Modal State & Navigation Guard
-  const [showExitWarningModal, setShowExitWarningModal] = useState(false);
-  const [pendingTarget, setPendingTarget] = useState("/");
-  const isOrderCompletedRef = useRef(false);
-  const checkoutContainerRef = useRef(null);
-  const exitModalContainerRef = useRef(null);
-
-  // Lock background scroll when any modal is open
+  // Lock background scroll when address modal is open
   useEffect(() => {
-    if (showAddressModal || showExitWarningModal) {
+    if (showAddressModal) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -115,77 +120,7 @@ export default function CheckoutPage() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [showAddressModal, showExitWarningModal]);
-
-  // Intercept any click outside the checkout workflow (e.g. Navbar links, logo, search, footer)
-  useEffect(() => {
-    const handleGlobalClickCapture = (e) => {
-      if (isOrderCompletedRef.current) return;
-
-      // Allow clicks inside active checkout container, in-page address modal, or exit warning modal
-      if (
-        (checkoutContainerRef.current && checkoutContainerRef.current.contains(e.target)) ||
-        showAddressModal ||
-        (exitModalContainerRef.current && exitModalContainerRef.current.contains(e.target))
-      ) {
-        return;
-      }
-
-      // Check if user clicked on any outside link, button, or navigation tab
-      const clickedElement = e.target.closest("a, button");
-      if (clickedElement) {
-        e.preventDefault();
-        e.stopPropagation();
-
-        let destination = clickedElement.getAttribute("href");
-        if (!destination) {
-          destination = "/";
-        }
-        setPendingTarget(destination);
-        setShowExitWarningModal(true);
-      }
-    };
-
-    window.addEventListener("click", handleGlobalClickCapture, true);
-    return () => {
-      window.removeEventListener("click", handleGlobalClickCapture, true);
-    };
   }, [showAddressModal]);
-
-  // Intercept browser back/forward buttons (popstate)
-  useEffect(() => {
-    // Push an extra dummy history state so hitting "Back" triggers popstate on this page
-    window.history.pushState({ page: "checkout" }, "");
-
-    const handlePopState = (e) => {
-      if (isOrderCompletedRef.current) return;
-      // Re-push state to keep user on the page until confirmed
-      window.history.pushState({ page: "checkout" }, "");
-      setPendingTarget("/cart");
-      setShowExitWarningModal(true);
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => {
-      window.removeEventListener("popstate", handlePopState);
-    };
-  }, []);
-
-  // Exit Modal Action 1: Discard & Leave
-  const handleDiscardAndLeave = () => {
-    isOrderCompletedRef.current = true;
-    setShowExitWarningModal(false);
-    if (pendingTarget.startsWith("http")) {
-      window.location.href = pendingTarget;
-    } else {
-      navigate(pendingTarget);
-    }
-  };
-
-  // Exit Modal Action 2: Stay on Checkout Page
-  const handleStayOnCheckout = () => {
-    setShowExitWarningModal(false);
-  };
 
   const handleAddAddress = (e) => {
     e.preventDefault();
@@ -199,7 +134,7 @@ export default function CheckoutPage() {
         ? `Other (${customOtherNote.trim()})`
         : addressType;
 
-    const currentAddresses = user.addresses || [defaultAddress];
+    const currentAddresses = user?.addresses?.length ? user.addresses : [defaultAddress];
     let updatedAddresses;
 
     if (editingAddressId) {
@@ -246,13 +181,30 @@ export default function CheckoutPage() {
     });
   };
 
+  const handleDeleteAddress = (id, e) => {
+    if (e) e.stopPropagation();
+    const currentAddresses = user?.addresses?.length ? user.addresses : [defaultAddress];
+    if (currentAddresses.length <= 1) {
+      alert("You must keep at least one delivery address.");
+      return;
+    }
+    let updated = currentAddresses.filter((a) => a.id !== id);
+    if (updated.length === 1 || !updated.some((a) => a.isDefault)) {
+      updated = updated.map((a, idx) => (idx === 0 ? { ...a, isDefault: true } : a));
+    }
+    if (selectedAddressId === id && updated[0]) {
+      setSelectedAddressId(updated[0].id);
+    }
+    setUser({ ...user, addresses: updated });
+    showToast("Address removed");
+  };
+
   const addresses = user?.addresses?.length ? user.addresses : [defaultAddress];
   const selectedAddress = addresses.find((a) => a.id === selectedAddressId) || addresses[0];
 
   const handleCompleteOrder = (e) => {
     e.preventDefault();
     setIsProcessing(true);
-    isOrderCompletedRef.current = true;
 
     setTimeout(async () => {
       const modeLabel = paymentMode === "upi" ? "UPI (Instant PhonePe / GPay)" : paymentMode === "card" ? "Credit / Debit Card" : "Cash on Delivery (COD)";
@@ -278,7 +230,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div ref={checkoutContainerRef} className="animate-fade-in page-wrap" style={{ maxWidth: "1140px" }}>
+    <div className="animate-fade-in page-wrap" style={{ maxWidth: "1140px" }}>
       {/* Header */}
       <div style={{ marginBottom: "2.5rem" }}>
         <h1 style={{ fontSize: "2.3rem", color: "#fff", marginBottom: "0.3rem" }}>Fast &amp; Secured Checkout</h1>
@@ -372,27 +324,36 @@ export default function CheckoutPage() {
                             👤 {addr.recipientName || user?.name || "Recipient"}
                           </span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={(e) => handleOpenEditAddress(addr, e)}
-                          title="Edit this address"
-                          style={{
-                            fontSize: "0.78rem",
-                            color: "var(--accent-cyan-light)",
-                            background: "rgba(56, 189, 248, 0.12)",
-                            border: "1px solid rgba(56, 189, 248, 0.3)",
-                            borderRadius: "6px",
-                            padding: "2px 8px",
-                            cursor: "pointer",
-                            fontWeight: 600,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "4px",
-                            flexShrink: 0
-                          }}
-                        >
-                          <Edit3 size={12} /> Edit
-                        </button>
+                        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={(e) => handleOpenEditAddress(addr, e)}
+                            title="Edit this address"
+                            style={{
+                              fontSize: "0.78rem",
+                              color: "var(--accent-cyan-light)",
+                              background: "rgba(56, 189, 248, 0.12)",
+                              border: "1px solid rgba(56, 189, 248, 0.3)",
+                              borderRadius: "6px",
+                              padding: "2px 8px",
+                              cursor: "pointer",
+                              fontWeight: 600,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: "4px",
+                              flexShrink: 0
+                            }}
+                          >
+                            <Edit3 size={12} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteAddress(addr.id, e)}
+                            style={{ fontSize: "0.78rem", color: "#f87171", background: "none", border: "none", cursor: "pointer", fontWeight: 600 }}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
                       <p style={{ color: "var(--text-secondary)", fontSize: "0.86rem", lineHeight: 1.4, margin: "2px 0 4px" }}>
                         {addr.address}, {addr.city}, {addr.state} - {addr.pincode}
@@ -438,7 +399,6 @@ export default function CheckoutPage() {
                     <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Zero extra gateway fees</span>
                   </div>
                 </div>
-                <span className="badge badge-emerald">Fastest</span>
               </div>
 
               {/* Option 2: Cards & Net Banking */}
@@ -531,7 +491,7 @@ export default function CheckoutPage() {
             {isProcessing ? (
               <CuteLoader inline size="normal" text="Securing & Placing Order..." />
             ) : (
-              `Confirm & Pay ₹${cartTotal.toLocaleString("en-IN")}`
+              `Confirm & Pay ${formatINR(cartTotal)}`
             )}
           </button>
         </form>
@@ -541,51 +501,101 @@ export default function CheckoutPage() {
           <h3 style={{ fontSize: "1.2rem", color: "#fff", marginBottom: "1.25rem" }}>Order Summary</h3>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1.5rem" }}>
-            {cart.map((item) => (
-              <div key={item.product.id} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                <img
-                  src={item.product.img}
-                  alt={item.product.name}
-                  style={{ width: "54px", height: "54px", borderRadius: "10px", objectFit: "cover" }}
-                />
-                <div style={{ flex: 1, fontSize: "0.88rem" }}>
-                  <div style={{ color: "#fff", fontWeight: 600 }}>{item.product.name}</div>
-                  <div style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>Qty: {item.quantity}</div>
+            {cart.map((item) => {
+              const thumbSrc = item.product.img || products.find((p) => String(p.id) === String(item.product.id))?.img || "";
+              return (
+                <div key={`${item.product.id}-${item.selectedVariant || ""}`} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                  {thumbSrc ? (
+                    <img
+                      src={thumbSrc}
+                      alt={item.product.name}
+                      style={{ width: "54px", height: "54px", borderRadius: "10px", objectFit: "cover", flexShrink: 0 }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: "54px",
+                        height: "54px",
+                        borderRadius: "10px",
+                        background: "rgba(255,255,255,0.05)",
+                        border: "1px solid var(--border)",
+                        flexShrink: 0
+                      }}
+                    />
+                  )}
+                  <div style={{ flex: 1, minWidth: 0, fontSize: "0.88rem" }}>
+                    <div
+                      title={item.product.name}
+                      style={{
+                        color: "#fff",
+                        fontWeight: 600,
+                        display: "-webkit-box",
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: "vertical",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        overflowWrap: "anywhere",
+                        lineHeight: 1.35
+                      }}
+                    >
+                      {item.product.name}
+                    </div>
+                    <div style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>Qty: {item.quantity}</div>
+                  </div>
+                  <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem" }}>
+                    {formatINR(item.product.price * item.quantity)}
+                  </div>
                 </div>
-                <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem" }}>
-                  ₹{(item.product.price * item.quantity).toLocaleString("en-IN")}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div style={{ borderTop: "1px solid var(--border)", paddingTop: "1rem", display: "flex", flexDirection: "column", gap: "0.6rem", fontSize: "0.9rem" }}>
             <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
               <span>Subtotal</span>
-              <span style={{ color: "#fff" }}>₹{cartSubtotal.toLocaleString("en-IN")}</span>
+              <span style={{ color: "#fff" }}>{formatINR(cartSubtotal)}</span>
             </div>
-            {discountAmount > 0 && (
-              <div style={{ display: "flex", justifyContent: "space-between", color: "#34d399", fontWeight: 600 }}>
-                <span>Voucher Saved ({appliedCoupon?.code})</span>
-                <span>-₹{discountAmount.toLocaleString("en-IN")}</span>
+            {(appliedCoupon || discountAmount > 0) && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                <span style={{ color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <span>Coupon Applied:</span>
+                  {appliedCoupon?.code && (
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        color: "#c084fc",
+                        background: "rgba(139, 92, 246, 0.16)",
+                        border: "1px solid rgba(139, 92, 246, 0.35)",
+                        padding: "1px 6px",
+                        borderRadius: "6px",
+                      }}
+                    >
+                      {appliedCoupon.code}
+                    </span>
+                  )}
+                </span>
+                <span style={{ color: "#34d399", fontWeight: 700 }}>
+                  {discountAmount > 0 ? `-${formatINR(discountAmount)}` : "FREE SHIP"}
+                </span>
               </div>
             )}
             <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
               <span>Shipping</span>
               <span style={{ color: shippingCost === 0 ? "#34d399" : "#fff" }}>
-                {shippingCost === 0 ? "FREE" : `₹${shippingCost}`}
+                {shippingCost === 0 ? "FREE" : formatINR(shippingCost)}
               </span>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid var(--border)", paddingTop: "0.75rem", fontSize: "1.2rem", fontWeight: 800, color: "#fff" }}>
               <span>Grand Total</span>
-              <span style={{ color: "#a78bfa" }}>₹{cartTotal.toLocaleString("en-IN")}</span>
+              <span style={{ color: "#a78bfa" }}>{formatINR(cartTotal)}</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* In-Page Add Address Modal with Home / Office / Others Tabs */}
-      {showAddressModal && (
+      {showAddressModal && createPortal(
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowAddressModal(false);
@@ -593,12 +603,13 @@ export default function CheckoutPage() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(10, 14, 26, 0.45)",
-            backdropFilter: "blur(4px)",
-            WebkitBackdropFilter: "blur(4px)",
-            display: "grid",
-            placeItems: "center",
-            zIndex: 1000,
+            background: "rgba(10, 14, 26, 0.55)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 2000,
             padding: "1.5rem",
             animation: "fadeIn 0.2s ease"
           }}
@@ -819,123 +830,6 @@ export default function CheckoutPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-      {/* Exit Checkout Confirmation Modal (Warning popup on leaving or pressing back) */}
-      {showExitWarningModal && createPortal(
-        <div
-          ref={exitModalContainerRef}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(10, 14, 26, 0.65)",
-            backdropFilter: "blur(6px)",
-            WebkitBackdropFilter: "blur(6px)",
-            display: "grid",
-            placeItems: "center",
-            zIndex: 9999,
-            padding: "1.5rem",
-            animation: "fadeIn 0.2s ease"
-          }}
-        >
-          <div
-            className="glass-panel"
-            style={{
-              width: "100%",
-              maxWidth: "420px",
-              borderRadius: "22px",
-              padding: "2rem 1.75rem",
-              background: "linear-gradient(145deg, #131b2e 0%, #1a233a 100%)",
-              border: "1px solid rgba(244, 63, 94, 0.45)",
-              boxShadow: "0 25px 60px rgba(0, 0, 0, 0.8), 0 0 35px rgba(244, 63, 94, 0.25)",
-              textAlign: "center",
-              animation: "fadeInDown 0.2s ease"
-            }}
-          >
-            <div
-              style={{
-                width: "52px",
-                height: "52px",
-                borderRadius: "50%",
-                background: "rgba(244, 63, 94, 0.15)",
-                border: "1px solid rgba(244, 63, 94, 0.4)",
-                display: "grid",
-                placeItems: "center",
-                color: "#fb7185",
-                margin: "0 auto 1.1rem"
-              }}
-            >
-              <AlertTriangle size={26} />
-            </div>
-
-            <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "0.4rem", fontWeight: 700 }}>
-              Leave Checkout?
-            </h3>
-            <p style={{ color: "#94a3b8", fontSize: "0.85rem", lineHeight: 1.4, marginBottom: "1.25rem" }}>
-              Your checkout progress won't be saved. Are you sure you want to leave?
-            </p>
-
-            <div style={{ display: "flex", gap: "12px", justifyContent: "center" }}>
-              {/* Option 1: Discard & Leave */}
-              <button
-                type="button"
-                onClick={handleDiscardAndLeave}
-                style={{
-                  flex: 1,
-                  background: "rgba(255, 255, 255, 0.06)",
-                  border: "1px solid rgba(255, 255, 255, 0.15)",
-                  color: "#cbd5e1",
-                  padding: "0.75rem 1rem",
-                  borderRadius: "12px",
-                  fontSize: "0.86rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  transition: "all 0.2s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "rgba(244, 63, 94, 0.18)";
-                  e.currentTarget.style.borderColor = "rgba(244, 63, 94, 0.4)";
-                  e.currentTarget.style.color = "#f87171";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "rgba(255, 255, 255, 0.06)";
-                  e.currentTarget.style.borderColor = "rgba(255, 255, 255, 0.15)";
-                  e.currentTarget.style.color = "#cbd5e1";
-                }}
-              >
-                Leave Page
-              </button>
-
-              {/* Option 2: Stay & Complete */}
-              <button
-                type="button"
-                onClick={handleStayOnCheckout}
-                style={{
-                  flex: 1,
-                  background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
-                  border: "none",
-                  color: "#fff",
-                  padding: "0.75rem 1rem",
-                  borderRadius: "12px",
-                  fontSize: "0.86rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  boxShadow: "0 4px 15px rgba(16, 185, 129, 0.35)",
-                  transition: "all 0.2s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.opacity = "0.92";
-                  e.currentTarget.style.transform = "translateY(-1px)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.opacity = "1";
-                  e.currentTarget.style.transform = "translateY(0)";
-                }}
-              >
-                Stay on Checkout
-              </button>
-            </div>
           </div>
         </div>,
         document.body

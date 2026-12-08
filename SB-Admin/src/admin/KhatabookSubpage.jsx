@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { formatINR, formatAmountNumber, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
 
 const TIME_FILTER_OPTIONS = [
   { id: "today", label: "Today" },
@@ -331,7 +332,7 @@ export default function KhatabookSubpage() {
     setErrors({});
 
     const label = txnType === "got" ? "You Got" : "You Give";
-    setToastMessage(`Transaction recorded successfully (${label}: ₹${numAmount.toLocaleString("en-IN")})!`);
+    setToastMessage(`Transaction recorded successfully (${label}: ${formatINR(numAmount)})!`);
     setTimeout(() => setToastMessage(""), 3500);
   };
 
@@ -515,7 +516,7 @@ export default function KhatabookSubpage() {
               </span>
             </div>
             <div className="stat-value" style={{ color: "#34d399", margin: "0.75rem 0 0", fontSize: "2rem", fontWeight: 800 }}>
-              ₹{totalYouGot.toLocaleString("en-IN")}
+              {formatINR(totalYouGot)}
             </div>
           </div>
           <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.05)" }}>
@@ -578,7 +579,7 @@ export default function KhatabookSubpage() {
               </span>
             </div>
             <div className="stat-value" style={{ color: "#f87171", margin: "0.75rem 0 0", fontSize: "2rem", fontWeight: 800 }}>
-              ₹{totalYouGive.toLocaleString("en-IN")}
+              {formatINR(totalYouGive)}
             </div>
           </div>
           <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.05)" }}>
@@ -638,7 +639,7 @@ export default function KhatabookSubpage() {
               </span>
             </div>
             <div className="stat-value" style={{ color: netBalance >= 0 ? "#38bdf8" : "#fbbf24", margin: "0.75rem 0 0", fontSize: "2rem", fontWeight: 800 }}>
-              {netBalance >= 0 ? "+" : "-"}₹{Math.abs(netBalance).toLocaleString("en-IN")}
+              {netBalance >= 0 ? "+" : "-"}₹{formatAmountNumber(Math.abs(netBalance))}
             </div>
           </div>
           <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.05)", fontSize: "0.82rem", color: "var(--text-muted)" }}>
@@ -848,7 +849,7 @@ export default function KhatabookSubpage() {
                         fontSize: "1rem",
                       }}
                     >
-                      {isGot ? "+" : "-"}₹{t.amount.toLocaleString("en-IN")}
+                      {isGot ? "+" : "-"}₹{formatAmountNumber(t.amount)}
                     </td>
                   </tr>
                 );
@@ -944,15 +945,17 @@ export default function KhatabookSubpage() {
                     Amount (₹) <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
-                    type="number"
-                    step="any"
-                    min="1"
-                    placeholder="Enter amount (e.g. 5000)"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="Enter amount (e.g. 5000.00)"
                     value={amount}
                     className={errors.amount ? "input-error" : ""}
                     onChange={(e) => {
-                      setAmount(e.target.value);
+                      setAmount(sanitizeDecimalInput(e.target.value));
                       if (errors.amount) setErrors((prev) => ({ ...prev, amount: "" }));
+                    }}
+                    onBlur={() => {
+                      if (amount) setAmount(formatDecimalOnBlur(amount));
                     }}
                     style={{
                       width: "100%",

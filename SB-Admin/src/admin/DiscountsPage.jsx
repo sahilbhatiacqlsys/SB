@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { formatINR, formatCurrencyString, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
 
 const formatDisplayDate = (isoStr) => {
   if (!isoStr) return "";
@@ -363,13 +364,11 @@ export default function DiscountsPage() {
       formData.type === "percentage"
         ? `${formData.value.replace(/[^0-9.]/g, "")}%`
         : formData.type === "fixed"
-          ? `₹${formData.value.replace(/[^0-9.]/g, "")}`
+          ? formatINR(formData.value)
           : "Free Ship";
 
     const formattedMinPurchase = formData.minPurchase.trim()
-      ? formData.minPurchase.startsWith("₹")
-        ? formData.minPurchase.trim()
-        : `₹${formData.minPurchase.trim()}`
+      ? formatINR(formData.minPurchase)
       : "₹0";
 
     const formatDisplayDate = (dStr, fallback) => {
@@ -731,11 +730,11 @@ export default function DiscountsPage() {
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <span style={{ fontWeight: 800, color: "var(--purple-light)", fontSize: "1rem" }}>
-                        {d.value}
+                        {formatCurrencyString(d.value)}
                       </span>
                     </td>
                     <td style={{ textAlign: "center", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
-                      {d.minPurchase}
+                      {formatCurrencyString(d.minPurchase)}
                     </td>
                     <td style={{ textAlign: "center", minWidth: "135px" }}>
                       <button
@@ -806,6 +805,13 @@ export default function DiscountsPage() {
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <div style={{ display: "inline-flex", gap: "0.4rem", justifyContent: "center" }}>
+                        <button
+                          className="row-action-btn"
+                          title="Edit promotion"
+                          onClick={() => navigate(`/discounts/edit/${d.id}`)}
+                        >
+                          ✏️
+                        </button>
                         <button
                           className="row-action-btn"
                           title={d.status === "active" ? "Pause promotion" : "Activate promotion"}
@@ -914,7 +920,7 @@ export default function DiscountsPage() {
                         placeholder="e.g. FESTIVE20"
                         value={formData.code}
                         onChange={(e) => {
-                          setFormData({ ...formData, code: e.target.value.toUpperCase() });
+                          setFormData({ ...formData, code: e.target.value.toUpperCase().replace(/\s+/g, "") });
                           setFormError("");
                         }}
                         style={{
@@ -988,6 +994,7 @@ export default function DiscountsPage() {
                     </label>
                     <input
                       type="text"
+                      inputMode="decimal"
                       required={formData.type !== "shipping"}
                       disabled={formData.type === "shipping" || !formData.type}
                       placeholder={
@@ -996,13 +1003,19 @@ export default function DiscountsPage() {
                           : formData.type === "percentage"
                             ? "e.g. 25"
                             : formData.type === "fixed"
-                              ? "e.g. 500"
+                              ? "e.g. 500.00"
                               : "Free Ship"
                       }
                       value={formData.type === "shipping" ? "Free Ship" : formData.value}
                       onChange={(e) => {
-                        setFormData({ ...formData, value: e.target.value });
+                        const val = sanitizeDecimalInput(e.target.value);
+                        setFormData({ ...formData, value: val });
                         setFormError("");
+                      }}
+                      onBlur={() => {
+                        if (formData.type === "fixed" && formData.value) {
+                          setFormData((prev) => ({ ...prev, value: formatDecimalOnBlur(prev.value) }));
+                        }
                       }}
                     />
                   </div>
@@ -1011,9 +1024,15 @@ export default function DiscountsPage() {
                     <label>Min. Cart Requirement (₹)</label>
                     <input
                       type="text"
-                      placeholder="e.g. 1499 or ₹1,499"
+                      inputMode="decimal"
+                      placeholder="e.g. 1499.00"
                       value={formData.minPurchase}
-                      onChange={(e) => setFormData({ ...formData, minPurchase: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, minPurchase: sanitizeDecimalInput(e.target.value) })}
+                      onBlur={() => {
+                        if (formData.minPurchase) {
+                          setFormData((prev) => ({ ...prev, minPurchase: formatDecimalOnBlur(prev.minPurchase) }));
+                        }
+                      }}
                     />
                   </div>
                 </div>
@@ -1446,14 +1465,25 @@ export default function DiscountsPage() {
                           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                             <span style={{ fontSize: "1.2rem" }}>{r.productImg || "📦"}</span>
                             <div>
-                              <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.85rem" }}>
+                              <div
+                                title={r.productName}
+                                style={{
+                                  fontWeight: 600,
+                                  color: "#fff",
+                                  fontSize: "0.85rem",
+                                  maxWidth: "240px",
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap"
+                                }}
+                              >
                                 {r.productName}
                               </div>
                             </div>
                           </div>
                         </td>
                         <td style={{ textAlign: "center", color: "var(--text-muted)", textDecoration: "line-through", fontSize: "0.82rem" }}>
-                          {r.productPrice}
+                          {formatCurrencyString(r.productPrice)}
                         </td>
                         <td style={{ textAlign: "center" }}>
                           <span
@@ -1466,11 +1496,11 @@ export default function DiscountsPage() {
                               fontSize: "0.82rem",
                             }}
                           >
-                            -{r.discountSaved}
+                            -{formatCurrencyString(r.discountSaved)}
                           </span>
                         </td>
                         <td style={{ textAlign: "center", fontWeight: 700, color: "#fff" }}>
-                          {r.finalAmount}
+                          {formatCurrencyString(r.finalAmount)}
                         </td>
                       </tr>
                     ))}

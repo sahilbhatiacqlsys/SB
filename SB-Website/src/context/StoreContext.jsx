@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
 import { apiFetch } from "../api/client";
+import { formatINR } from "../utils/currency";
 
 const StoreContext = createContext(null);
 
@@ -50,6 +51,7 @@ export function StoreProvider({ children }) {
     return DEFAULT_PRODUCTS;
   });
 
+  const [productsLoading, setProductsLoading] = useState(true);
   const [couponsList, setCouponsList] = useState(ACTIVE_COUPONS);
   const [cmsPages, setCmsPages] = useState([]);
   const [liveCategories, setLiveCategories] = useState(() => {
@@ -63,22 +65,82 @@ export function StoreProvider({ children }) {
     return DEFAULT_CATEGORIES;
   });
 
-  useEffect(() => {
+  const refreshStoreCatalog = () => {
     apiFetch("/products")
       .then((data) => {
         if (Array.isArray(data)) {
-          setProducts(data.filter((p) => p.status === "active"));
+          const activeProducts = data.filter((p) => p.status === "active");
+          setProducts(activeProducts);
+          setCart((prevCart) => {
+            let changed = false;
+            const nextCart = prevCart.map((item) => {
+              const live = activeProducts.find((p) => String(p.id) === String(item?.product?.id));
+              if (!live) return item;
+              const prevH = JSON.stringify(item.product?.highlights || []);
+              const nextH = JSON.stringify(live.highlights || []);
+              const needsImg = !item.product?.img && live.img;
+              if (prevH !== nextH || needsImg) {
+                changed = true;
+                return {
+                  ...item,
+                  product: {
+                    ...item.product,
+                    highlights: live.highlights || [],
+                    ...(needsImg ? { img: live.img } : {}),
+                  },
+                };
+              }
+              return item;
+            });
+            return changed ? nextCart : prevCart;
+          });
         }
       })
-      .catch(() => { });
+      .catch(() => { })
+      .finally(() => setProductsLoading(false));
 
     apiFetch("/coupons")
       .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setCouponsList(data.filter((c) => c.status === "active"));
         }
       })
       .catch(() => { });
+  };
+
+  const refreshOrders = () => {
+    const savedUserRaw = localStorage.getItem("sb_user");
+    if (!savedUserRaw) return Promise.resolve();
+    try {
+      const u = JSON.parse(savedUserRaw);
+      if (u && (u.id || u.phone || u.email)) {
+        const qParam = `customerId=${encodeURIComponent(u.id || "")}&phone=${encodeURIComponent(u.phone || "")}&email=${encodeURIComponent(u.email || "")}`;
+        return apiFetch(`/orders?${qParam}`)
+          .then((ordData) => {
+            if (Array.isArray(ordData)) {
+              setOrders(ordData.map(normalizeApiOrder));
+            }
+          })
+          .catch(() => { });
+      }
+    } catch (e) { }
+    return Promise.resolve();
+  };
+
+  useEffect(() => {
+    refreshStoreCatalog();
+
+    const handleFocus = () => {
+      refreshStoreCatalog();
+      refreshOrders();
+    };
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        handleFocus();
+      }
+    };
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
 
     apiFetch("/categories")
       .then((data) => {
@@ -116,8 +178,8 @@ export function StoreProvider({ children }) {
     if (savedUserRaw) {
       try {
         const u = JSON.parse(savedUserRaw);
-        if (u && (u.id || u.phone)) {
-          const qParam = `customerId=${encodeURIComponent(u.id || "")}&phone=${encodeURIComponent(u.phone || "")}`;
+        if (u && (u.id || u.phone || u.email)) {
+          const qParam = `customerId=${encodeURIComponent(u.id || "")}&phone=${encodeURIComponent(u.phone || "")}&email=${encodeURIComponent(u.email || "")}`;
           apiFetch(`/orders?${qParam}`)
             .then((ordData) => Array.isArray(ordData) && setOrders(ordData.map(normalizeApiOrder)))
             .catch(() => { });
@@ -140,6 +202,11 @@ export function StoreProvider({ children }) {
         .catch(() => { })
         .finally(() => setGuestHydrated(true));
     }
+
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
+    };
   }, [guestId]);
 
   // Cart state: empty by default unless user manually adds items
@@ -148,7 +215,9 @@ export function StoreProvider({ children }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((item) => item && item.product && item.product.id);
+        }
       } catch (e) { }
     }
     return [];
@@ -160,7 +229,9 @@ export function StoreProvider({ children }) {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.filter((item) => item && item.product && item.product.id);
+        }
       } catch (e) { }
     }
     return [];
@@ -327,12 +398,41 @@ export function StoreProvider({ children }) {
     showToast("Logged out successfully");
   };
 
+  const compactCartForStorage = (items) =>
+    items.map((item) => {
+      const p = item?.product || {};
+      const img = typeof p.img === "string" && p.img.length <= 4000 ? p.img : undefined;
+      return {
+        ...item,
+        product: {
+          id: p.id,
+          name: p.name,
+          price: p.price,
+          originalPrice: p.originalPrice,
+          category: p.category,
+          subCategory: p.subCategory,
+          ...(p.stock !== undefined ? { stock: p.stock } : {}),
+          ...(Array.isArray(p.highlights) ? { highlights: p.highlights } : {}),
+          ...(img ? { img } : {}),
+        },
+      };
+    });
+
+  const safeSetStorage = (key, value) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (e) {
+      console.warn(`Storage quota exceeded for "${key}":`, e);
+    }
+  };
+
   // Sync to local storage & MySQL guest persistence
   useEffect(() => {
-    localStorage.setItem("sb_cart", JSON.stringify(cart));
+    const compactCart = compactCartForStorage(cart);
+    safeSetStorage("sb_cart", compactCart);
     const uKey = user?.id || user?.phone;
     if (uKey) {
-      localStorage.setItem(`sb_user_cart_${uKey}`, JSON.stringify(cart));
+      safeSetStorage(`sb_user_cart_${uKey}`, compactCart);
     } else if (guestHydrated && !user) {
       apiFetch(`/guest/${encodeURIComponent(guestId)}/cart`, {
         method: "PUT",
@@ -342,10 +442,10 @@ export function StoreProvider({ children }) {
   }, [cart, guestHydrated, user, guestId]);
 
   useEffect(() => {
-    localStorage.setItem("sb_wishlist", JSON.stringify(wishlist));
+    safeSetStorage("sb_wishlist", wishlist);
     const uKey = user?.id || user?.phone;
     if (uKey) {
-      localStorage.setItem(`sb_user_wishlist_${uKey}`, JSON.stringify(wishlist));
+      safeSetStorage(`sb_user_wishlist_${uKey}`, wishlist);
     } else if (guestHydrated && !user) {
       apiFetch(`/guest/${encodeURIComponent(guestId)}/wishlist`, {
         method: "PUT",
@@ -354,46 +454,123 @@ export function StoreProvider({ children }) {
     }
   }, [wishlist, guestHydrated, user, guestId]);
 
+  const compactOrdersForStorage = (orderList) =>
+    orderList.map((o) => {
+      const stripLargeImg = (it) => ({
+        ...it,
+        img: typeof it?.img === "string" && it.img.length <= 4000 ? it.img : "",
+      });
+      return {
+        ...o,
+        items: Array.isArray(o.items) ? o.items.map(stripLargeImg) : o.items,
+        orderItems: Array.isArray(o.orderItems) ? o.orderItems.map(stripLargeImg) : o.orderItems,
+        statusHistory: Array.isArray(o.statusHistory)
+          ? o.statusHistory.map(({ attachments, ...rest }) => rest)
+          : o.statusHistory,
+      };
+    });
+
   useEffect(() => {
-    localStorage.setItem("sb_orders", JSON.stringify(orders));
+    safeSetStorage("sb_orders", compactOrdersForStorage(orders));
   }, [orders]);
 
   useEffect(() => {
-    localStorage.setItem("sb_queries", JSON.stringify(queries));
+    safeSetStorage("sb_queries", queries);
   }, [queries]);
 
   useEffect(() => {
     if (user) {
-      localStorage.setItem("sb_user", JSON.stringify(user));
+      safeSetStorage("sb_user", user);
     } else {
       localStorage.removeItem("sb_user");
     }
   }, [user]);
 
-  // Cart operations
-  const addToCart = (product, quantity = 1, options = {}) => {
-    setCart((prevCart) => {
-      const existingIndex = prevCart.findIndex((item) => item.product.id === product.id);
-      if (existingIndex > -1) {
-        const updated = [...prevCart];
-        updated[existingIndex].quantity += quantity;
-        return updated;
+  const getAvailableStock = (product, selectedVariant = "") => {
+    const live = products.find((p) => String(p.id) === String(product?.id)) || product;
+    if (!live) return Infinity;
+    if (selectedVariant && Array.isArray(live.colorVariants) && live.colorVariants.length > 0) {
+      const variantObj = live.colorVariants.find((v) => v.color === selectedVariant);
+      if (variantObj && variantObj.stock !== undefined && variantObj.stock !== null && variantObj.stock !== "") {
+        return Math.max(0, Number(variantObj.stock) || 0);
       }
-      return [...prevCart, { product, quantity, ...options }];
-    });
-    showToast(`Added "${product.name}" to your cart! ✨`);
+    }
+    if (live.stock !== undefined && live.stock !== null && live.stock !== "") {
+      return Math.max(0, Number(live.stock) || 0);
+    }
+    return Infinity;
   };
 
-  const removeFromCart = (productId) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
+  // Cart operations
+  const addToCart = (product, quantity = 1, options = {}) => {
+    if (!product || !product.id) return;
+    const targetVariant = options.selectedVariant || "";
+    const maxStock = getAvailableStock(product, targetVariant);
+    const existingItem = cart.find(
+      (item) => item?.product?.id === product.id && (item.selectedVariant || "") === targetVariant
+    );
+    const currentQty = existingItem ? Number(existingItem.quantity) || 0 : 0;
+
+    if (maxStock <= 0) {
+      showToast("Sorry, this item is currently out of stock.", "error");
+      return;
+    }
+    if (currentQty >= maxStock) {
+      showToast(`Only ${maxStock} left in stock — maximum limit reached in your cart.`, "error");
+      return;
+    }
+
+    const allowedAddQty = Math.min(quantity, maxStock - currentQty);
+
+    setCart((prevCart) => {
+      const existingIndex = prevCart.findIndex(
+        (item) => item?.product?.id === product.id && (item.selectedVariant || "") === targetVariant
+      );
+      if (existingIndex > -1) {
+        const updated = [...prevCart];
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          product,
+          quantity: updated[existingIndex].quantity + allowedAddQty,
+        };
+        return updated;
+      }
+      return [...prevCart, { product, quantity: allowedAddQty, ...options }];
+    });
+
+    const shortName =
+      product.name && product.name.length > 32
+        ? `${product.name.slice(0, 32).trim()}...`
+        : product.name || "Item";
+    if (allowedAddQty < quantity) {
+      showToast(`Only ${maxStock} available in stock. Cart updated to ${maxStock}.`);
+    } else {
+      showToast(`Added "${shortName}" to your cart ✨`);
+    }
+  };
+
+  const isSameCartItem = (item, productId, selectedVariant) =>
+    item?.product?.id === productId &&
+    (selectedVariant === undefined || (item.selectedVariant || "") === (selectedVariant || ""));
+
+  const removeFromCart = (productId, selectedVariant) => {
+    setCart((prev) => prev.filter((item) => !isSameCartItem(item, productId, selectedVariant)));
     showToast("Item removed from cart");
   };
 
-  const updateQuantity = (productId, delta) => {
+  const updateQuantity = (productId, delta, selectedVariant) => {
+    const targetItem = cart.find((item) => isSameCartItem(item, productId, selectedVariant));
+    if (delta > 0 && targetItem) {
+      const maxStock = getAvailableStock(targetItem.product, targetItem.selectedVariant || "");
+      if (targetItem.quantity + delta > maxStock) {
+        showToast(`Only ${maxStock} left in stock.`, "error");
+        return;
+      }
+    }
     setCart((prev) =>
       prev
         .map((item) => {
-          if (item.product.id === productId) {
+          if (isSameCartItem(item, productId, selectedVariant)) {
             const newQty = item.quantity + delta;
             return newQty > 0 ? { ...item, quantity: newQty } : null;
           }
@@ -421,10 +598,20 @@ export function StoreProvider({ children }) {
   };
 
   // Cart Financials
-  const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const cartSubtotal = cart.reduce(
+    (sum, item) => sum + (Number(item?.product?.price) || 0) * (Number(item?.quantity) || 0),
+    0
+  );
 
+  const hasFreeDelivery = (item) => {
+    const liveProduct = products.find((p) => String(p.id) === String(item?.product?.id));
+    const highlights = liveProduct ? liveProduct.highlights : item?.product?.highlights;
+    return Array.isArray(highlights) && highlights.includes("Free Delivery");
+  };
+
+  const allItemsFreeDelivery = cart.length > 0 && cart.every(hasFreeDelivery);
   let discountAmount = 0;
-  let isFreeShipping = false;
+  let isFreeShipping = allItemsFreeDelivery;
 
   if (appliedCoupon) {
     if (appliedCoupon.freeShipping) {
@@ -442,16 +629,30 @@ export function StoreProvider({ children }) {
 
   // Apply Coupon
   const applyCouponCode = (code) => {
-    const found = couponsList.find((c) => c.code.toUpperCase() === code.trim().toUpperCase())
-      || ACTIVE_COUPONS.find((c) => c.code.toUpperCase() === code.trim().toUpperCase());
+    const cleanCode = code.replace(/\s+/g, "").toUpperCase();
+    if (appliedCoupon && appliedCoupon.code.toUpperCase() !== cleanCode) {
+      setAppliedCoupon(null);
+    }
+    const found = couponsList.find((c) => c.code.toUpperCase() === cleanCode)
+      || ACTIVE_COUPONS.find((c) => c.code.toUpperCase() === cleanCode);
     if (!found) {
       return { success: false, message: "Invalid promo code. Try CYBER25 or FESTIVE15!" };
     }
     const minP = found.numericMinPurchase !== undefined ? found.numericMinPurchase : found.minPurchase;
     if (cartSubtotal < minP) {
-      return { success: false, message: `Minimum cart value of ₹${minP} required for ${found.code}` };
+      return { success: false, message: `Minimum cart value of ${formatINR(minP)} required for ${found.code}` };
+    }
+    if (found.freeShipping && allItemsFreeDelivery) {
+      return {
+        success: false,
+        message: `Delivery is already free for your cart items, so ${found.code} is not needed.`,
+      };
     }
     setAppliedCoupon(found);
+    if (found.freeShipping) {
+      showToast(`Promo ${found.code} applied! Free delivery unlocked 🚚`);
+      return { success: true, message: `Coupon ${found.code} applied! Free delivery unlocked.` };
+    }
     showToast(`Promo ${found.code} applied! Saved discount.`);
     return { success: true, message: `Coupon ${found.code} applied successfully!` };
   };
@@ -468,7 +669,7 @@ export function StoreProvider({ children }) {
       name: item.product.name,
       price: item.product.price,
       quantity: item.quantity,
-      img: item.product.img,
+      img: item.product.img || products.find((p) => String(p.id) === String(item.product.id))?.img || "",
     }));
 
     try {
@@ -485,11 +686,17 @@ export function StoreProvider({ children }) {
           shipping: shippingCost,
           total: cartTotal,
           paymentMode,
-          address,
+          address: {
+            ...address,
+            name: address?.name || address?.recipientName || user?.name || "Customer",
+          },
           couponCode: appliedCoupon?.code || null,
         }),
       });
-      const normalized = normalizeApiOrder(created);
+      const normalized = normalizeApiOrder({
+        ...created,
+        couponCode: created.couponCode || appliedCoupon?.code || null,
+      });
       setOrders((prev) => [normalized, ...prev]);
       clearCart();
       setAppliedCoupon(null);
@@ -498,20 +705,17 @@ export function StoreProvider({ children }) {
       const newOrder = {
         id: `#ORD-${Math.floor(1000 + Math.random() * 9000)}`,
         date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-        status: "Confirmed",
-        statusStep: 2,
-        carrier: "BlueDart Express",
-        trackingNumber: `BD${Math.floor(10000000 + Math.random() * 90000000)}IN`,
-        estimatedDelivery: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString("en-GB", {
-          day: "numeric",
-          month: "short",
-          year: "numeric"
-        }),
+        status: "Order Placed",
+        statusStep: 1,
+        carrier: "",
+        trackingNumber: "",
+        estimatedDelivery: "",
         paymentMode,
         items: orderItemsPayload,
         subtotal: cartSubtotal,
         discount: discountAmount,
         shipping: shippingCost,
+        couponCode: appliedCoupon?.code || null,
         total: cartTotal,
         shippingAddress: address
       };
@@ -520,6 +724,68 @@ export function StoreProvider({ children }) {
       setAppliedCoupon(null);
       return newOrder;
     }
+  };
+
+  const cancelOrder = async (orderId) => {
+    try {
+      const updated = await apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: "cancel", shippingMethod: "", trackingNumber: "" }),
+      });
+      const normalized = normalizeApiOrder(updated);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...normalized } : o)));
+    } catch {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, status: "Cancelled", webStatus: "Cancelled", statusStep: 1, carrier: "", trackingNumber: "" }
+            : o
+        )
+      );
+    }
+    showToast("Order cancelled successfully");
+  };
+
+  const requestOrderAction = async (orderId, actionType, note = "", attachments = []) => {
+    const isReplace = actionType === "replace";
+    const targetStatus = isReplace ? "replace" : "return requested";
+    const fallbackLabel = isReplace ? "Replacement Requested" : "Return Requested";
+    const cleanNote = String(note || "").trim();
+    const cleanAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
+    const updated = await apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        status: targetStatus,
+        note: cleanNote,
+        attachments: cleanAttachments,
+        requireAttachments: true,
+      }),
+    });
+    const normalized = normalizeApiOrder(updated);
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...normalized } : o)));
+    showToast(isReplace ? "Replacement request submitted!" : "Return request submitted!");
+  };
+
+  const submitOrderRating = async (orderId, rating, ratingComment = "") => {
+    const cleanRating = Math.min(5, Math.max(1, Number(rating) || 5));
+    const cleanComment = String(ratingComment || "").trim();
+    try {
+      const updated = await apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
+        method: "PUT",
+        body: JSON.stringify({ rating: cleanRating, ratingComment: cleanComment }),
+      });
+      const normalized = normalizeApiOrder(updated);
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...normalized } : o)));
+    } catch {
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === orderId
+            ? { ...o, rating: cleanRating, ratingComment: cleanComment }
+            : o
+        )
+      );
+    }
+    showToast("Thank you for your rating & review!");
   };
 
   // Submit Query / Support Issue (persists to MySQL bhatias database)
@@ -628,6 +894,7 @@ export function StoreProvider({ children }) {
     <StoreContext.Provider
       value={{
         products,
+        productsLoading,
         categories: liveCategories,
         cmsPages,
         cart,
@@ -637,8 +904,11 @@ export function StoreProvider({ children }) {
         loginWithPhone,
         logout,
         orders,
+        refreshOrders,
         queries,
         appliedCoupon,
+        couponsList,
+        refreshStoreCatalog,
         cartSubtotal,
         discountAmount,
         shippingCost,
@@ -646,6 +916,7 @@ export function StoreProvider({ children }) {
         toast,
         showToast,
         addToCart,
+        getAvailableStock,
         removeFromCart,
         updateQuantity,
         clearCart,
@@ -653,6 +924,9 @@ export function StoreProvider({ children }) {
         applyCouponCode,
         removeCoupon,
         placeOrder,
+        cancelOrder,
+        requestOrderAction,
+        submitOrderRating,
         submitQuery,
         replyToQuery
       }}
