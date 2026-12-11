@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS customers (
   orders_count INT DEFAULT 0,
   total_spent DECIMAL(12,2) DEFAULT 0.00,
   status ENUM('active', 'inactive', 'archived') DEFAULT 'active',
+  password_hash VARCHAR(255) NULL,
   avatar TEXT,
   notes TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP

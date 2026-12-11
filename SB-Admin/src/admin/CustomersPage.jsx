@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatCurrencyString } from "../utils/currency";
+import { apiFetch } from "../api/client";
 
 // Mock customer data
 export const INITIAL_CUSTOMERS = [
@@ -97,10 +98,23 @@ export const INITIAL_CUSTOMERS = [
   },
 ];
 
-export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
+export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustomers, isLoading = false }) {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all"); // 'all' | 'active' | 'inactive' | 'archived'
+  const [statusFilter, setStatusFilter] = useState("all"); // 'all' | 'active' | 'inactive'
+
+  const handleToggleStatus = (customer) => {
+    const newStatus = customer.status === "active" ? "inactive" : "active";
+    apiFetch(`/customers/${encodeURIComponent(customer.id)}`, {
+      method: "PUT",
+      body: JSON.stringify({ status: newStatus }),
+    }).catch(() => { });
+    if (setCustomers) {
+      setCustomers(prev =>
+        prev.map(c => (c.id === customer.id ? { ...c, status: newStatus } : c))
+      );
+    }
+  };
 
   // Dynamic counts for stat cards
   const totalCustomersCount = customers.length;
@@ -168,7 +182,7 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
               <span>TOTAL CUSTOMERS</span>
             </span>
           </div>
-          <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{totalCustomersCount}</div>
+          <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isLoading ? "..." : totalCustomersCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>All registered accounts</div>
         </div>
 
@@ -201,7 +215,7 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
               <span>ACTIVE CUSTOMER</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{activeCustomersCount}</div>
+          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isLoading ? "..." : activeCustomersCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>Currently active buyers</div>
         </div>
 
@@ -234,7 +248,7 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
               <span>INACTIVE CUSTOMER</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{inactiveCustomersCount}</div>
+          <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isLoading ? "..." : inactiveCustomersCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive or archived accounts</div>
         </div>
       </div>
@@ -285,7 +299,6 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
             <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
             <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
             <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
-            <option value="archived" style={{ background: "#161922", color: "#fff" }}>Archived</option>
           </select>
         </div>
       </div>
@@ -361,7 +374,12 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS }) {
 
                   {/* Center aligned status */}
                   <td style={{ textAlign: "center" }}>
-                    <span className={`status-badge status-${c.status === "archived" ? "draft" : c.status}`} style={{ margin: "0 auto" }}>
+                    <span
+                      className={`status-badge status-${c.status === "archived" ? "draft" : c.status}`}
+                      style={{ margin: "0 auto", cursor: "pointer" }}
+                      onClick={() => handleToggleStatus(c)}
+                      title="Click to toggle Active / Inactive"
+                    >
                       <span className="status-dot" />
                       {c.status.toUpperCase()}
                     </span>

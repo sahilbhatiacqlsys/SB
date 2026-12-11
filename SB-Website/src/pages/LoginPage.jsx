@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { apiFetch } from "../api/client";
-import { Phone, ArrowRight, ShieldCheck, ArrowLeft, CheckCircle2, User, Mail, AlertTriangle } from "lucide-react";
+import { Phone, ArrowRight, ShieldCheck, ArrowLeft, CheckCircle2, User, Mail, AlertTriangle, Lock, Eye, EyeOff } from "lucide-react";
 import CuteLoader from "../components/CuteLoader";
 import { firePartyPopper, fireMiniSparkles } from "../utils/confetti";
 
@@ -17,14 +17,21 @@ export default function LoginPage() {
   const rawRedirect = queryParams.get("redirect") || "/";
   const redirectTarget = rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") ? rawRedirect : "/";
 
-  // Step 1: Phone input | Step 2: OTP verification | Step 3: Mandatory Name & Email onboarding
+  // Step 1: Phone | Step 2: OTP | Step 3: Register (Name, Email, Password) | "password": Login Password | "reset": Change Password
   const [step, setStep] = useState(1);
+  const [otpMode, setOtpMode] = useState("register"); // "register" | "forgot"
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingNavUrl, setPendingNavUrl] = useState(null);
 
   const otpInputsRef = useRef([]);
 
@@ -53,6 +60,21 @@ export default function LoginPage() {
     }
   };
 
+  useEffect(() => {
+    if (user || (!hasUnsavedLoginInput && step === 1)) return;
+    const handleDocumentClick = (e) => {
+      const anchor = e.target.closest("a[href]");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || !href.startsWith("/") || href.startsWith("/login") || anchor.target === "_blank") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingNavUrl(href);
+    };
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => document.removeEventListener("click", handleDocumentClick, true);
+  }, [user, hasUnsavedLoginInput, step]);
+
   const handlePhoneSubmit = async (e) => {
     e.preventDefault();
     const cleanPhone = phone.replace(/\D/g, "");
@@ -66,14 +88,25 @@ export default function LoginPage() {
     setError("");
     try {
       const check = await apiFetch(`/auth/check-phone?phone=${encodeURIComponent(cleanPhone)}`);
-      if (check && check.registered && check.status && check.status !== "active") {
+      if (check && check.registered) {
+        if (check.status && check.status !== "active") {
+          setIsSubmitting(false);
+          setError(`Your account is ${check.status}. Please contact support.`);
+          return;
+        }
+        // Registered user -> go to Password login screen
         setIsSubmitting(false);
-        setError(`Your account is ${check.status}. Please contact support.`);
+        setLoginPassword("");
+        setShowPassword(false);
+        setStep("password");
         return;
       }
-    } catch {}
+    } catch { }
 
+    // Not registered -> go to OTP screen for registration
     setIsSubmitting(false);
+    setOtpMode("register");
+    setOtp(["", "", "", ""]);
     setStep(2);
     showToast("Demo OTP sent! Use: 1111 ✨");
   };
@@ -93,34 +126,25 @@ export default function LoginPage() {
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const check = await apiFetch(`/auth/check-phone?phone=${encodeURIComponent(phone)}`);
-      if (check && check.registered) {
-        if (check.status && check.status !== "active") {
-          setIsSubmitting(false);
-          setError(`Your account is ${check.status}. Please contact support.`);
-          return;
-        }
-        // Existing active user: log in directly without asking Name & Email again
-        loginWithPhone(`+91 ${phone}`);
-        setIsSubmitting(false);
-        setError("");
-        fireMiniSparkles(0.5, 0.4);
-        navigate(redirectTarget, { replace: true });
-        return;
-      }
-    } catch { }
+    if (otpMode === "forgot") {
+      setNewPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
+      setError("");
+      setStep("reset");
+      fireMiniSparkles(0.5, 0.4);
+      showToast("OTP verified! Set your new password. ✨");
+      return;
+    }
 
-    setIsSubmitting(false);
-    // New user: move to profile details step (Name and Email required)
+    // New user registration: move to profile details + password step
     setStep(3);
     setError("");
     fireMiniSparkles(0.5, 0.4);
-    showToast("OTP verified! Please complete your name & email. ✨");
+    showToast("OTP verified! Please complete your details. ✨");
   };
 
-  const handleCompleteOnboarding = (e) => {
+  const handleCompleteOnboarding = async (e) => {
     e.preventDefault();
     if (!fullName.trim()) {
       setError("Full Name is required.");
@@ -130,16 +154,95 @@ export default function LoginPage() {
       setError("A valid Email Address is required.");
       return;
     }
+    if (!regPassword) {
+      setError("Enter the password.");
+      return;
+    }
+    if (regPassword.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
 
     setIsSubmitting(true);
-    setTimeout(() => {
+    setError("");
+    const cleanPhone = phone.replace(/\D/g, "");
+    const formattedPhone = cleanPhone.length === 10 ? `+91 ${cleanPhone}` : `+${cleanPhone}`;
+    const res = await loginWithPhone(formattedPhone, fullName.trim(), email.trim(), "", regPassword);
+    setIsSubmitting(false);
+    if (!res?.ok) {
+      setError(res?.error || "Registration failed. Please try again.");
+      return;
+    }
+    firePartyPopper();
+    navigate(redirectTarget, { replace: true });
+  };
+
+  const handlePasswordLogin = async (e) => {
+    e.preventDefault();
+    if (!loginPassword) {
+      setError("Enter the password.");
+      return;
+    }
+    setIsSubmitting(true);
+    setError("");
+    const cleanPhone = phone.replace(/\D/g, "");
+    const formattedPhone = cleanPhone.length === 10 ? `+91 ${cleanPhone}` : `+${cleanPhone}`;
+    const res = await loginWithPhone(formattedPhone, "", "", "", loginPassword);
+    setIsSubmitting(false);
+    if (!res?.ok) {
+      setError(res?.error || "Incorrect password. Please try again.");
+      return;
+    }
+    fireMiniSparkles(0.5, 0.4);
+    navigate(redirectTarget, { replace: true });
+  };
+
+  const handleForgotPasswordClick = () => {
+    setOtpMode("forgot");
+    setOtp(["", "", "", ""]);
+    setError("");
+    setStep(2);
+    showToast("Demo OTP sent! Use: 1111 ✨");
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    if (!newPassword) {
+      setError("Enter the new password.");
+      return;
+    }
+    if (newPassword.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (!confirmPassword) {
+      setError("Enter the confirm password.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("New password and confirm password do not match.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setError("");
+    try {
       const cleanPhone = phone.replace(/\D/g, "");
       const formattedPhone = cleanPhone.length === 10 ? `+91 ${cleanPhone}` : `+${cleanPhone}`;
-      loginWithPhone(formattedPhone, fullName.trim(), email.trim());
+      await apiFetch("/auth/customer/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ phone: formattedPhone, newPassword }),
+      });
       setIsSubmitting(false);
-      firePartyPopper();
-      navigate(redirectTarget);
-    }, 500);
+      setLoginPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setStep("password");
+      showToast("Password changed successfully! Please login. ✨");
+    } catch (err) {
+      setIsSubmitting(false);
+      setError(err?.message || "Failed to update password.");
+    }
   };
 
   return (
@@ -184,10 +287,18 @@ export default function LoginPage() {
               boxShadow: "0 0 25px rgba(139, 92, 246, 0.5)"
             }}
           >
-            {step === 1 ? "📱" : step === 2 ? "🔐" : "👤"}
+            {step === 1 ? "📱" : step === 2 ? "🔐" : step === "password" ? "🔑" : step === "reset" ? "🛡️" : "👤"}
           </div>
           <h1 style={{ fontSize: "1.75rem", color: "#fff", marginBottom: "0.5rem" }}>
-            {step === 1 ? "Login with Mobile" : step === 2 ? "Verify Mobile OTP" : "Complete Your Profile"}
+            {step === 1
+              ? "Login with Mobile"
+              : step === 2
+                ? "Verify Mobile OTP"
+                : step === "password"
+                  ? "Enter Password"
+                  : step === "reset"
+                    ? "Change Password"
+                    : "Complete Your Profile"}
           </h1>
           <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", lineHeight: 1.5 }}>
             {step === 1 ? (
@@ -196,11 +307,19 @@ export default function LoginPage() {
                 : "Enter your mobile number to access your orders. Quick and secure."
             ) : step === 2 ? (
               <span>
-                Enter the 4-digit code sent to <strong style={{ color: "#fff" }}>+91 {phone}</strong>
+                Enter the 4-digit code sent to <strong style={{ color: "#fff" }}>+91 ••••••{phone.slice(-4)}</strong>
+              </span>
+            ) : step === "password" ? (
+              <span>
+                Welcome back! Enter password for <strong style={{ color: "#fff" }}>+91 ••••••{phone.slice(-4)}</strong>
+              </span>
+            ) : step === "reset" ? (
+              <span>
+                Create a new password (minimum 6 characters) for <strong style={{ color: "#fff", whiteSpace: "nowrap" }}>+91 ••••••{phone.slice(-4)}</strong>
               </span>
             ) : (
               <span>
-                Please provide your full name and email to finish logging in.
+                Please provide your full name, email, and password to finish signing up.
               </span>
             )}
           </p>
@@ -288,7 +407,7 @@ export default function LoginPage() {
                 <CuteLoader inline size="small" text="Sending OTP..." />
               ) : (
                 <>
-                  <span>Send OTP</span>
+                  <span>Continue</span>
                   <ArrowRight size={18} />
                 </>
               )}
@@ -529,6 +648,43 @@ export default function LoginPage() {
               </div>
             </div>
 
+            {/* Password for New Registration */}
+            <div>
+              <label style={{ display: "block", fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 600, marginBottom: "0.4rem" }}>
+                Password <span style={{ color: "#f87171" }}>*</span>
+              </label>
+              <div style={{ position: "relative" }}>
+                <Lock size={16} style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Minimum 6 characters"
+                  value={regPassword}
+                  onChange={(e) => {
+                    setRegPassword(e.target.value);
+                    if (error) setError("");
+                  }}
+                  style={{
+                    width: "100%",
+                    height: "46px",
+                    padding: "0.6rem 2.75rem 0.6rem 2.6rem",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: "1.5px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.95rem",
+                    outline: "none"
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
             {error && (
               <span style={{ display: "block", color: "#f87171", fontSize: "0.82rem" }}>
                 ⚠️ {error}
@@ -547,7 +703,196 @@ export default function LoginPage() {
                 marginTop: "0.5rem"
               }}
             >
-              {isSubmitting ? <CuteLoader inline size="small" text="Saving Profile..." /> : "Save Details & Continue"}
+              {isSubmitting ? <CuteLoader inline size="small" text="Creating Account..." /> : "Save Details & Continue"}
+            </button>
+          </form>
+        )}
+
+        {/* STEP "password": Registered User Password Login */}
+        {step === "password" && (
+          <form onSubmit={handlePasswordLogin} style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
+            <div>
+              <label style={{ display: "block", fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 600, marginBottom: "0.45rem" }}>
+                Password
+              </label>
+              <div style={{ position: "relative" }}>
+                <Lock size={16} style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "#a78bfa" }} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Enter your password"
+                  value={loginPassword}
+                  onChange={(e) => {
+                    setLoginPassword(e.target.value);
+                    if (error) setError("");
+                  }}
+                  style={{
+                    width: "100%",
+                    height: "48px",
+                    padding: "0.6rem 2.75rem 0.6rem 2.6rem",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: error ? "1.5px solid #f87171" : "1.5px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.98rem",
+                    outline: "none"
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {error && (
+                <span style={{ display: "block", color: "#f87171", fontSize: "0.82rem", marginTop: "0.45rem" }}>
+                  ⚠️ {error}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(1);
+                  setError("");
+                }}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: "48px",
+                  height: "48px",
+                  borderRadius: "12px",
+                  background: "rgba(255, 255, 255, 0.06)",
+                  border: "1px solid var(--border)",
+                  color: "#fff",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="btn-primary"
+                style={{ flex: 1, padding: "0.9rem", fontSize: "1rem", justifyContent: "center" }}
+              >
+                {isSubmitting ? <CuteLoader inline size="small" text="Signing in..." /> : "Login"}
+              </button>
+            </div>
+
+            <div style={{ textAlign: "center", marginTop: "0.25rem" }}>
+              <button
+                type="button"
+                onClick={handleForgotPasswordClick}
+                style={{
+                  background: "transparent",
+                  border: "none",
+                  color: "#a78bfa",
+                  fontSize: "0.86rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  textDecoration: "underline"
+                }}
+              >
+                Forgot Password?
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* STEP "reset": Change Password (New Password & Confirm New Password) */}
+        {step === "reset" && (
+          <form onSubmit={handleResetPassword} style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
+            <div>
+              <label style={{ display: "block", fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 600, marginBottom: "0.4rem" }}>
+                New Password <span style={{ color: "#f87171" }}>*</span>
+              </label>
+              <div style={{ position: "relative" }}>
+                <Lock size={16} style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "#a78bfa" }} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Minimum 6 characters"
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (error) setError("");
+                  }}
+                  style={{
+                    width: "100%",
+                    height: "46px",
+                    padding: "0.6rem 2.75rem 0.6rem 2.6rem",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: "1.5px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.95rem",
+                    outline: "none"
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: "block", fontSize: "0.85rem", color: "var(--text-secondary)", fontWeight: 600, marginBottom: "0.4rem" }}>
+                Confirm New Password <span style={{ color: "#f87171" }}>*</span>
+              </label>
+              <div style={{ position: "relative" }}>
+                <Lock size={16} style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "#a78bfa" }} />
+                <input
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Re-enter new password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error) setError("");
+                  }}
+                  style={{
+                    width: "100%",
+                    height: "46px",
+                    padding: "0.6rem 2.75rem 0.6rem 2.6rem",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: "1.5px solid var(--border)",
+                    color: "#fff",
+                    fontSize: "0.95rem",
+                    outline: "none"
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <span style={{ display: "block", color: "#f87171", fontSize: "0.82rem" }}>
+                ⚠️ {error}
+              </span>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-emerald"
+              style={{ width: "100%", padding: "0.9rem", fontSize: "1rem", justifyContent: "center", marginTop: "0.25rem" }}
+            >
+              {isSubmitting ? <CuteLoader inline size="small" text="Updating Password..." /> : "Update Password"}
             </button>
           </form>
         )}
@@ -571,6 +916,76 @@ export default function LoginPage() {
         </div>
       </div>
 
+      {/* Leave Login Confirmation Modal */}
+      {pendingNavUrl && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(10, 14, 26, 0.7)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: "1rem",
+          }}
+          onClick={() => setPendingNavUrl(null)}
+        >
+          <div
+            className="glass-panel"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "400px",
+              borderRadius: "20px",
+              padding: "1.75rem",
+              background: "linear-gradient(145deg, rgba(15, 20, 36, 0.98), rgba(20, 27, 48, 0.98))",
+              border: "1px solid rgba(139, 92, 246, 0.35)",
+              boxShadow: "0 20px 50px rgba(0, 0, 0, 0.7)",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: "2.25rem", marginBottom: "0.75rem" }}>⚠️</div>
+            <h3 style={{ color: "#fff", fontSize: "1.2rem", marginBottom: "0.5rem" }}>
+              Leave Login?
+            </h3>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", lineHeight: 1.5, marginBottom: "1.5rem" }}>
+              You are in the middle of signing in. Do you want to stay and complete it, or leave this page?
+            </p>
+            <div style={{ display: "flex", gap: "0.75rem" }}>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setPendingNavUrl(null)}
+                style={{ flex: 1, padding: "0.75rem", justifyContent: "center" }}
+              >
+                Stay &amp; Complete
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = pendingNavUrl;
+                  setPendingNavUrl(null);
+                  navigate(target);
+                }}
+                style={{
+                  flex: 1,
+                  padding: "0.75rem",
+                  borderRadius: "12px",
+                  background: "rgba(255, 255, 255, 0.06)",
+                  border: "1px solid var(--border)",
+                  color: "#fff",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Leave Page
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

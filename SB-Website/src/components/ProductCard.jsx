@@ -235,25 +235,43 @@ export default function ProductCard({ product }) {
             )}
           </div>
 
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const x = (rect.left + rect.width / 2) / window.innerWidth;
-              const y = (rect.top + rect.height / 2) / window.innerHeight;
-              fireMiniSparkles(x, y);
-              addToCart(product, 1);
-            }}
-            style={{
-              width: "100%",
-              padding: "0.65rem 1rem",
-              fontSize: "0.88rem",
-              borderRadius: "10px"
-            }}
-          >
-            <ShoppingBag size={16} /> Add to Cart
-          </button>
+          {(() => {
+            const isOutOfStock =
+              product.status === "outstock" ||
+              (product.stock !== undefined && product.stock !== null && Number(product.stock) <= 0);
+            return (
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={isOutOfStock}
+                onClick={(e) => {
+                  if (isOutOfStock) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const x = (rect.left + rect.width / 2) / window.innerWidth;
+                  const y = (rect.top + rect.height / 2) / window.innerHeight;
+                  fireMiniSparkles(x, y);
+                  addToCart(product, 1);
+                }}
+                style={{
+                  width: "100%",
+                  padding: "0.65rem 1rem",
+                  fontSize: "0.88rem",
+                  borderRadius: "10px",
+                  ...(isOutOfStock
+                    ? {
+                        background: "rgba(239, 68, 68, 0.15)",
+                        border: "1px solid rgba(239, 68, 68, 0.4)",
+                        color: "#f87171",
+                        cursor: "not-allowed",
+                        boxShadow: "none",
+                      }
+                    : {}),
+                }}
+              >
+                {isOutOfStock ? "Out of Stock" : <><ShoppingBag size={16} /> Add to Cart</>}
+              </button>
+            );
+          })()}
         </div>
       </div>
     </div>

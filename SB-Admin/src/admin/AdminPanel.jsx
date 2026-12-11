@@ -1,5 +1,37 @@
 // src/admin/AdminPanel.jsx – Full-page admin panel matching reference design
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, Component } from "react";
+
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ padding: "2rem", color: "#f87171", background: "#161922", borderRadius: "12px", margin: "1rem" }}>
+          <h2 style={{ margin: "0 0 0.75rem", color: "#fff" }}>Page Render Error</h2>
+          <pre style={{ whiteSpace: "pre-wrap", fontSize: "0.85rem", color: "#fca5a5" }}>
+            {this.state.error?.message || String(this.state.error)}
+          </pre>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ marginTop: "1rem" }}
+            onClick={() => this.setState({ error: null })}
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+import { createPortal } from "react-dom";
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, NavLink } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { formatINR, formatCurrencyString, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
@@ -19,6 +51,126 @@ import SendNotificationSubpage from "./SendNotificationSubpage";
 import QueriesPage, { INITIAL_QUERIES } from "./QueriesPage";
 import QueryReplySubpage from "./QueryReplySubpage";
 import LoginPage from "./LoginPage";
+
+function AttachmentGallery({ attachments }) {
+  const [previewIdx, setPreviewIdx] = useState(null);
+  if (!Array.isArray(attachments) || attachments.length === 0) return null;
+  const active = previewIdx !== null ? attachments[previewIdx] : null;
+  return (
+    <>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
+        {attachments.map((att, aIdx) =>
+          att.type === "video" ? (
+            <button
+              key={aIdx}
+              type="button"
+              onClick={() => setPreviewIdx(aIdx)}
+              title="Click to preview video"
+              style={{ position: "relative", padding: 0, border: "none", background: "transparent", cursor: "pointer", borderRadius: "8px", overflow: "hidden" }}
+            >
+              <video
+                src={att.dataUrl}
+                muted
+                style={{ width: "120px", height: "78px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)", display: "block" }}
+              />
+              <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(0,0,0,0.35)", color: "#fff", fontSize: "1.1rem" }}>▶</span>
+            </button>
+          ) : (
+            <button
+              key={aIdx}
+              type="button"
+              onClick={() => setPreviewIdx(aIdx)}
+              title="Click to preview image"
+              style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", borderRadius: "8px", overflow: "hidden" }}
+            >
+              <img
+                src={att.dataUrl}
+                alt={att.name || "Attachment"}
+                style={{ width: "68px", height: "68px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)", display: "block" }}
+              />
+            </button>
+          )
+        )}
+      </div>
+      {active && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewIdx(null);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(5, 8, 18, 0.88)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 10000,
+            padding: "1.5rem",
+          }}
+        >
+          <div style={{ position: "relative", maxWidth: "90vw", maxHeight: "88vh", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem" }}>
+            <button
+              type="button"
+              onClick={() => setPreviewIdx(null)}
+              style={{
+                position: "absolute",
+                top: "-14px",
+                right: "-14px",
+                width: "34px",
+                height: "34px",
+                borderRadius: "50%",
+                background: "#ef4444",
+                color: "#fff",
+                border: "none",
+                fontSize: "1rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                zIndex: 2,
+              }}
+            >
+              ✕
+            </button>
+            {active.type === "video" ? (
+              <video
+                src={active.dataUrl}
+                controls
+                autoPlay
+                style={{ maxWidth: "85vw", maxHeight: "78vh", borderRadius: "12px", background: "#000" }}
+              />
+            ) : (
+              <img
+                src={active.dataUrl}
+                alt={active.name || "Attachment"}
+                style={{ maxWidth: "85vw", maxHeight: "78vh", borderRadius: "12px", objectFit: "contain" }}
+              />
+            )}
+            {attachments.length > 1 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "1rem", color: "#fff", fontSize: "0.85rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setPreviewIdx((p) => (p - 1 + attachments.length) % attachments.length)}
+                  style={{ padding: "0.35rem 0.85rem", borderRadius: "8px", background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer" }}
+                >
+                  ← Prev
+                </button>
+                <span>{previewIdx + 1} / {attachments.length}</span>
+                <button
+                  type="button"
+                  onClick={() => setPreviewIdx((p) => (p + 1) % attachments.length)}
+                  style={{ padding: "0.35rem 0.85rem", borderRadius: "8px", background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer" }}
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
 
 /* ═══ Sidebar menu config ═══ */
 const MAIN_MENU = [
@@ -1022,6 +1174,7 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
     order ? toIsoDateInput(order.estimatedDelivery) : ""
   );
   const [statusNoteVal, setStatusNoteVal] = useState("");
+  const [statusAttachments, setStatusAttachments] = useState([]);
   const [formError, setFormError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
 
@@ -1129,6 +1282,18 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
       return;
     }
 
+    const isRejectedStatus = statusVal === "return rejected" || statusVal === "replacement rejected";
+    if (isRejectedStatus) {
+      if (!statusNoteVal.trim()) {
+        setFormError("Reason / note is required when rejecting a return or replacement.");
+        return;
+      }
+      if (statusAttachments.length < 1 || statusAttachments.length > 5) {
+        setFormError("Please attach at least 1 photo or video (max 5) when rejecting a return or replacement.");
+        return;
+      }
+    }
+
     // Apply all updates atomically in a single request
     updateOrderField(order.id, {
       status: statusVal,
@@ -1139,8 +1304,11 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
       showTrackingToCustomer: showTrackingToCustomerVal,
       estimatedDelivery: estimatedDeliveryVal ? formatEstimatedDateLabel(estimatedDeliveryVal) : "",
       ...(statusNoteVal.trim() ? { note: statusNoteVal.trim() } : {}),
+      ...(statusAttachments.length > 0 ? { attachments: statusAttachments } : {}),
+      ...(isRejectedStatus ? { requireAttachments: true } : {}),
     });
     setStatusNoteVal("");
+    setStatusAttachments([]);
 
     setSaveSuccess(true);
     setTimeout(() => {
@@ -1748,29 +1916,146 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
           </div>
         </div>
 
-        {/* Optional Note for Return / Replacement Status */}
-        {(statusVal.includes("return") || statusVal.includes("replace") || statusVal === "refund") && (
-          <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-            <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-              Return / Replacement Note: <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 400 }}>(Optional — visible in Tracking History)</span>
-            </label>
-            <textarea
-              rows={2}
-              value={statusNoteVal}
-              onChange={(e) => setStatusNoteVal(e.target.value)}
-              placeholder="e.g., Pickup scheduled, replacement approved, rejection reason..."
-              style={{
-                background: "var(--bg-input, #1e2230)",
-                color: "#fff",
-                border: "1px solid var(--border-color, #2d3348)",
-                borderRadius: "8px",
-                padding: "0.6rem 0.8rem",
-                fontSize: "0.86rem",
-                resize: "vertical",
-              }}
-            />
-          </div>
-        )}
+        {/* Note & Attachments for Return / Replacement Status */}
+        {(statusVal.includes("return") || statusVal.includes("replace") || statusVal === "refund") && (() => {
+          const isRejectedStatus = statusVal === "return rejected" || statusVal === "replacement rejected";
+          return (
+            <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                  Return / Replacement Note {isRejectedStatus && <span style={{ color: "#ef4444" }}>*</span>}:{" "}
+                  <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 400 }}>
+                    ({isRejectedStatus ? "Required" : "Optional"} — visible in Tracking History)
+                  </span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={statusNoteVal}
+                  onChange={(e) => {
+                    setStatusNoteVal(e.target.value);
+                    if (formError) setFormError("");
+                  }}
+                  placeholder="e.g., Pickup scheduled, replacement approved, rejection reason..."
+                  style={{
+                    background: "var(--bg-input, #1e2230)",
+                    color: "#fff",
+                    border: formError && isRejectedStatus && !statusNoteVal.trim() ? "1px solid #ef4444" : "1px solid var(--border-color, #2d3348)",
+                    borderRadius: "8px",
+                    padding: "0.6rem 0.8rem",
+                    fontSize: "0.86rem",
+                    resize: "vertical",
+                  }}
+                />
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                    Photo / Video Attachments {isRejectedStatus && <span style={{ color: "#ef4444" }}>*</span>}
+                  </label>
+                  <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                    {statusAttachments.length}/5 ({isRejectedStatus ? "Min 1, Max 5" : "Optional, Max 5"})
+                  </span>
+                </div>
+                <input
+                  type="file"
+                  accept="image/*,video/*"
+                  multiple
+                  disabled={statusAttachments.length >= 5}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    e.target.value = "";
+                    if (files.length === 0) return;
+                    const invalid = files.find(
+                      (f) => !String(f.type || "").startsWith("image/") && !String(f.type || "").startsWith("video/")
+                    );
+                    if (invalid) {
+                      setFormError("Only photo and video files are allowed.");
+                      return;
+                    }
+                    if (statusAttachments.length + files.length > 5) {
+                      setFormError("Maximum 5 attachments allowed.");
+                      return;
+                    }
+                    setFormError("");
+                    files.forEach((file) => {
+                      const reader = new FileReader();
+                      reader.onload = (ev) => {
+                        const dataUrl = ev.target?.result;
+                        if (!dataUrl) return;
+                        setStatusAttachments((prev) => {
+                          if (prev.length >= 5) return prev;
+                          return [
+                            ...prev,
+                            {
+                              name: file.name,
+                              type: String(file.type || "").startsWith("video/") ? "video" : "image",
+                              dataUrl,
+                            },
+                          ];
+                        });
+                      };
+                      reader.readAsDataURL(file);
+                    });
+                  }}
+                  style={{
+                    width: "100%",
+                    padding: "0.55rem 0.75rem",
+                    borderRadius: "8px",
+                    background: "rgba(255, 255, 255, 0.04)",
+                    border: formError && isRejectedStatus && statusAttachments.length === 0 ? "1px solid #ef4444" : "1px dashed rgba(139, 92, 246, 0.45)",
+                    color: "#cbd5e1",
+                    fontSize: "0.8rem",
+                    boxSizing: "border-box",
+                  }}
+                />
+                {statusAttachments.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px" }}>
+                    {statusAttachments.map((att, idx) => (
+                      <div key={idx} style={{ position: "relative", width: "72px", height: "72px" }}>
+                        {att.type === "video" ? (
+                          <video
+                            src={att.dataUrl}
+                            style={{ width: "72px", height: "72px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color, #2d3348)" }}
+                          />
+                        ) : (
+                          <img
+                            src={att.dataUrl}
+                            alt={att.name}
+                            style={{ width: "72px", height: "72px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color, #2d3348)" }}
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setStatusAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                          title="Remove attachment"
+                          style={{
+                            position: "absolute",
+                            top: "-6px",
+                            right: "-6px",
+                            width: "20px",
+                            height: "20px",
+                            borderRadius: "50%",
+                            background: "#ef4444",
+                            color: "#fff",
+                            border: "none",
+                            fontSize: "0.7rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            display: "grid",
+                            placeItems: "center",
+                          }}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Submit Button Section */}
         <div
@@ -1801,63 +2086,28 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
           </button>
         </div>
       </form>
-
-      {/* Order Tracking History (Date & Time) */}
-      {Array.isArray(order.statusHistory) && order.statusHistory.length > 0 && (
-        <div className="stat-card" style={{ padding: "1.25rem", marginTop: "1.5rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border-color)", paddingBottom: "0.6rem", marginBottom: "0.9rem" }}>
-            <span style={{ fontWeight: 700, color: "#fff", fontSize: "0.95rem" }}>🕒 Tracking History</span>
-            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{order.statusHistory.length} updates</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-            {order.statusHistory.map((entry, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "3px",
-                  fontSize: "0.84rem",
-                  paddingLeft: "10px",
-                  borderLeft: idx === order.statusHistory.length - 1 ? "2px solid #34d399" : "2px solid rgba(139, 92, 246, 0.45)",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
-                  <span style={{ color: "#fff", fontWeight: 600 }}>{entry.label || entry.status}</span>
-                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>
-                    {entry.dateTime || (entry.timestamp ? new Date(entry.timestamp).toLocaleString("en-IN") : "")}
-                  </span>
-                </div>
-                {entry.note && (
-                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>
-                    Note: {entry.note}
-                  </div>
-                )}
-                {Array.isArray(entry.attachments) && entry.attachments.length > 0 && (
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
-                    {entry.attachments.map((att, aIdx) =>
-                      att.type === "video" ? (
-                        <video
-                          key={aIdx}
-                          src={att.dataUrl}
-                          controls
-                          style={{ width: "120px", height: "78px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
-                        />
-                      ) : (
-                        <a key={aIdx} href={att.dataUrl} target="_blank" rel="noopener noreferrer">
-                          <img
-                            src={att.dataUrl}
-                            alt={att.name || "Attachment"}
-                            style={{ width: "68px", height: "68px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
-                          />
-                        </a>
-                      )
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+      {productToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(239, 68, 68, 0.95)",
+            color: "#fff",
+            padding: "0.85rem 1.25rem",
+            borderRadius: "10px",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            maxWidth: "380px",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+          }}
+        >
+          <span>⚠️</span>
+          <span>{productToast}</span>
         </div>
       )}
     </div>
@@ -1865,7 +2115,7 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
 }
 
 /* ═══════════════════ Product Details Subpage Component ═══════════════════ */
-function ProductDetailsSubpage({ productsList, onArchiveProduct, isLoading = false }) {
+function ProductDetailsSubpage({ productsList, isLoading = false }) {
   const { productId } = useParams();
   const navigate = useNavigate();
   const [previewIdx, setPreviewIdx] = useState(null);
@@ -1948,29 +2198,6 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct, isLoading = fal
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-          {onArchiveProduct && (
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => onArchiveProduct(product)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "0.55rem 1rem",
-                fontWeight: 600,
-                cursor: "pointer",
-                color: product.status === "archived" ? "#34d399" : "#fbbf24",
-                borderColor: product.status === "archived" ? "rgba(52, 211, 153, 0.4)" : "rgba(251, 191, 36, 0.4)",
-                background: product.status === "archived" ? "rgba(52, 211, 153, 0.08)" : "rgba(251, 191, 36, 0.08)",
-              }}
-              title={product.status === "archived" ? "Unarchive this product" : "Archive this product"}
-            >
-              <span>{product.status === "archived" ? "📦" : "📁"}</span>
-              <span>{product.status === "archived" ? "Unarchive" : "Archived"}</span>
-            </button>
-          )}
-
           <button
             type="button"
             className="btn btn-primary"
@@ -2418,6 +2645,30 @@ function ProductDetailsSubpage({ productsList, onArchiveProduct, isLoading = fal
               ›
             </button>
           )}
+        </div>
+      )}
+      {productToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(239, 68, 68, 0.95)",
+            color: "#fff",
+            padding: "0.85rem 1.25rem",
+            borderRadius: "10px",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            maxWidth: "380px",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+          }}
+        >
+          <span>⚠️</span>
+          <span>{productToast}</span>
         </div>
       )}
     </div>
@@ -3490,6 +3741,30 @@ function ProductReviewsSubpage({ productsList, onDeleteReview, onAddReviews, isL
           </div>
         </div>
       )}
+      {productToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(239, 68, 68, 0.95)",
+            color: "#fff",
+            padding: "0.85rem 1.25rem",
+            borderRadius: "10px",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            maxWidth: "380px",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+          }}
+        >
+          <span>⚠️</span>
+          <span>{productToast}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -4365,9 +4640,8 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct, 
                 -- Select Status --
               </option>
               <option value="active" style={{ background: "#161922", color: "#34d399" }}>● Active (Publish)</option>
-              <option value="draft" style={{ background: "#161922", color: "#94a3b8" }}>● Draft</option>
               <option value="inactive" style={{ background: "#161922", color: "#fbbf24" }}>● Inactive</option>
-              <option value="archived" style={{ background: "#161922", color: "#a78bfa" }}>● Archived</option>
+              <option value="outstock" style={{ background: "#161922", color: "#f87171" }}>● Out of Stock</option>
             </select>
             <div className="field-error-slot">
               {errors.status && <span className="field-error-text">⚠️ {errors.status}</span>}
@@ -4819,63 +5093,28 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct, 
           </button>
         </div>
       </form>
-
-      {/* Order Tracking History (Date & Time) */}
-      {Array.isArray(order.statusHistory) && order.statusHistory.length > 0 && (
-        <div className="stat-card" style={{ padding: "1.25rem", marginTop: "1.5rem" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid var(--border-color)", paddingBottom: "0.6rem", marginBottom: "0.9rem" }}>
-            <span style={{ fontWeight: 700, color: "#fff", fontSize: "0.95rem" }}>🕒 Tracking History</span>
-            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{order.statusHistory.length} updates</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-            {order.statusHistory.map((entry, idx) => (
-              <div
-                key={idx}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "3px",
-                  fontSize: "0.84rem",
-                  paddingLeft: "10px",
-                  borderLeft: idx === order.statusHistory.length - 1 ? "2px solid #34d399" : "2px solid rgba(139, 92, 246, 0.45)",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
-                  <span style={{ color: "#fff", fontWeight: 600 }}>{entry.label || entry.status}</span>
-                  <span style={{ color: "var(--text-muted)", fontSize: "0.78rem", whiteSpace: "nowrap" }}>
-                    {entry.dateTime || (entry.timestamp ? new Date(entry.timestamp).toLocaleString("en-IN") : "")}
-                  </span>
-                </div>
-                {entry.note && (
-                  <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>
-                    Note: {entry.note}
-                  </div>
-                )}
-                {Array.isArray(entry.attachments) && entry.attachments.length > 0 && (
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
-                    {entry.attachments.map((att, aIdx) =>
-                      att.type === "video" ? (
-                        <video
-                          key={aIdx}
-                          src={att.dataUrl}
-                          controls
-                          style={{ width: "120px", height: "78px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
-                        />
-                      ) : (
-                        <a key={aIdx} href={att.dataUrl} target="_blank" rel="noopener noreferrer">
-                          <img
-                            src={att.dataUrl}
-                            alt={att.name || "Attachment"}
-                            style={{ width: "68px", height: "68px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border-color)" }}
-                          />
-                        </a>
-                      )
-                    )}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+      {productToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(239, 68, 68, 0.95)",
+            color: "#fff",
+            padding: "0.85rem 1.25rem",
+            borderRadius: "10px",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            maxWidth: "380px",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+          }}
+        >
+          <span>⚠️</span>
+          <span>{productToast}</span>
         </div>
       )}
     </div>
@@ -5220,7 +5459,6 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory, isLoading = false
             </option>
             <option value="active" style={{ background: "#161922", color: "#34d399" }}>● Active</option>
             <option value="inactive" style={{ background: "#161922", color: "#fbbf24" }}>● Inactive</option>
-            <option value="archived" style={{ background: "#161922", color: "#a78bfa" }}>● Archived</option>
           </select>
           <div className="field-error-slot">
             {errors.status && <span className="field-error-text">⚠️ {errors.status}</span>}
@@ -5388,6 +5626,30 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory, isLoading = false
           </button>
         </div>
       </form>
+      {productToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(239, 68, 68, 0.95)",
+            color: "#fff",
+            padding: "0.85rem 1.25rem",
+            borderRadius: "10px",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            maxWidth: "380px",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+          }}
+        >
+          <span>⚠️</span>
+          <span>{productToast}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -5483,9 +5745,8 @@ export default function AdminPanel() {
 
   // Categories State
   const [categoriesList, setCategoriesList] = useState([]);
-  const [catStatusFilter, setCatStatusFilter] = useState("all"); // 'all' | 'active' | 'inactive' | 'archived'
+  const [catStatusFilter, setCatStatusFilter] = useState("all"); // 'all' | 'active' | 'inactive'
   const [catSearch, setCatSearch] = useState("");
-  const [categoryToArchive, setCategoryToArchive] = useState(null);
 
   // Customers State
   const [customersList, setCustomersList] = useState([]);
@@ -5678,8 +5939,6 @@ export default function AdminPanel() {
   // Logout Confirmation Modal State
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-  // Archive Product Confirmation Modal State
-  const [productToArchive, setProductToArchive] = useState(null);
 
   // Profile Dropdown State
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -5904,7 +6163,14 @@ export default function AdminPanel() {
     return true;
   });
 
-  const currentOrderStats = ORDERS_STATS_BY_PERIOD[orderTimeFilter] || ORDERS_STATS_BY_PERIOD["1month"];
+  const currentOrderStats = [
+    { icon: "📦", label: "TOTAL ORDERS", value: isHydrating ? "..." : String(filteredOrders.length), color: "#38bdf8" },
+    { icon: "💳", label: "TOTAL PAID ORDER", value: isHydrating ? "..." : String(filteredOrders.filter(o => String(o.payment || "").toLowerCase() !== "cod").length), color: "#a78bfa" },
+    { icon: "💵", label: "TOTAL COD ORDER", value: isHydrating ? "..." : String(filteredOrders.filter(o => String(o.payment || "").toLowerCase() === "cod").length), color: "#fb923c" },
+    { icon: "✅", label: "DELIVERED", value: isHydrating ? "..." : String(filteredOrders.filter(o => String(o.status || "").toLowerCase() === "delivered").length), color: "#34d399" },
+    { icon: "⏳", label: "IN PROGRESS", value: isHydrating ? "..." : String(filteredOrders.filter(o => !["delivered", "cancel", "cancelled"].includes(String(o.status || "").toLowerCase())).length), color: "#fbbf24" },
+    { icon: "❌", label: "CANCELLED", value: isHydrating ? "..." : String(filteredOrders.filter(o => ["cancel", "cancelled"].includes(String(o.status || "").toLowerCase())).length), color: "#f87171" },
+  ];
 
   const toggleSelect = (id) => {
     setSelected(prev => {
@@ -5952,6 +6218,10 @@ export default function AdminPanel() {
     if (productStatusFilter !== "all") {
       if (productStatusFilter === "active") {
         if (p.status !== "active" && p.status !== "published") return false;
+      } else if (productStatusFilter === "inactive") {
+        if (p.status !== "inactive") return false;
+      } else if (productStatusFilter === "outstock") {
+        if (p.status !== "outstock" && Number(p.stock) !== 0) return false;
       } else if (productStatusFilter === "draft") {
         if (p.status !== "draft") return false;
       } else if (productStatusFilter === "archived") {
@@ -6054,25 +6324,53 @@ export default function AdminPanel() {
     );
   };
 
-  const handleArchiveProduct = (product) => {
-    setProductToArchive(product);
-  };
+  const [productToast, setProductToast] = useState(null);
 
-  const confirmArchiveProduct = () => {
-    if (!productToArchive) return;
-    const newStatus = productToArchive.status === "archived" ? "draft" : "archived";
-    apiFetch(`/products/${productToArchive.id}`, {
+  const handleToggleProductStatus = (product) => {
+    const isCurrentlyInactive = product.status === "inactive" || product.status === "draft";
+    if (isCurrentlyInactive) {
+      const mainCat = categoriesList.find(c => c.name === product.category);
+      if (mainCat && mainCat.status !== "active") {
+        setProductToast(`Cannot activate product: "${product.category}" category is inactive.`);
+        setTimeout(() => setProductToast(null), 3500);
+        return;
+      }
+    }
+    const newStatus = isCurrentlyInactive
+      ? (Number(product.stock) <= 0 ? "outstock" : "active")
+      : "inactive";
+    apiFetch(`/products/${product.id}`, {
       method: "PUT",
       body: JSON.stringify({ status: newStatus }),
     }).catch(() => { });
     setProductsList(prev =>
-      prev.map(p => (p.id === productToArchive.id ? { ...p, status: newStatus } : p))
+      prev.map(p => (p.id === product.id ? { ...p, status: newStatus } : p))
     );
-    setProductToArchive(null);
+  };
+
+  const inactivateProductsByCategory = (categoryName, subCategoryName = null) => {
+    const affectedIds = new Set();
+    productsList.forEach(p => {
+      if (p.category !== categoryName) return;
+      if (subCategoryName && p.subCategory !== subCategoryName) return;
+      if (p.status !== "inactive") {
+        affectedIds.add(p.id);
+        apiFetch(`/products/${p.id}`, {
+          method: "PUT",
+          body: JSON.stringify({ status: "inactive" }),
+        }).catch(() => { });
+      }
+    });
+    if (affectedIds.size > 0) {
+      setProductsList(prev =>
+        prev.map(p => (affectedIds.has(p.id) ? { ...p, status: "inactive" } : p))
+      );
+    }
   };
 
   const handleSaveCategory = async (categoryPayload, isEditing) => {
     if (isEditing) {
+      const prevCat = categoriesList.find(c => c.id === categoryPayload.id);
       try {
         await apiFetch(`/categories/${categoryPayload.id}`, {
           method: "PUT",
@@ -6080,6 +6378,16 @@ export default function AdminPanel() {
         });
       } catch { }
       setCategoriesList(prev => prev.map(c => (c.id === categoryPayload.id ? categoryPayload : c)));
+      if (categoryPayload.status === "inactive") {
+        inactivateProductsByCategory(categoryPayload.name);
+      } else if (prevCat && Array.isArray(prevCat.subCategories)) {
+        const nextSubs = new Set(categoryPayload.subCategories || []);
+        prevCat.subCategories.forEach(sub => {
+          if (!nextSubs.has(sub)) {
+            inactivateProductsByCategory(categoryPayload.name, sub);
+          }
+        });
+      }
       logAdminAction("Category Updated", "Categories", `Updated details for '${categoryPayload.name}' (Sub-cats: ${categoryPayload.subCategories?.length || 0})`, "✏️", "#38bdf8");
     } else {
       try {
@@ -6095,21 +6403,18 @@ export default function AdminPanel() {
     }
   };
 
-  const handleArchiveCategory = (cat) => {
-    setCategoryToArchive(cat);
-  };
-
-  const confirmArchiveCategory = () => {
-    if (!categoryToArchive) return;
-    const newStatus = categoryToArchive.status === "archived" ? "active" : "archived";
-    apiFetch(`/categories/${categoryToArchive.id}`, {
+  const handleToggleCategoryStatus = (cat) => {
+    const newStatus = cat.status === "active" ? "inactive" : "active";
+    apiFetch(`/categories/${cat.id}`, {
       method: "PUT",
       body: JSON.stringify({ status: newStatus }),
     }).catch(() => { });
     setCategoriesList(prev =>
-      prev.map(c => (c.id === categoryToArchive.id ? { ...c, status: newStatus } : c))
+      prev.map(c => (c.id === cat.id ? { ...c, status: newStatus } : c))
     );
-    setCategoryToArchive(null);
+    if (newStatus === "inactive") {
+      inactivateProductsByCategory(cat.name);
+    }
   };
 
   // Category Metrics
@@ -6133,7 +6438,51 @@ export default function AdminPanel() {
     return true;
   });
 
-  const currentDashboardData = DASHBOARD_DATA_BY_PERIOD[timeFilter] || DASHBOARD_DATA_BY_PERIOD["1month"];
+  const baseDashboardData = DASHBOARD_DATA_BY_PERIOD[timeFilter] || DASHBOARD_DATA_BY_PERIOD["1month"];
+  const dashGetDaysAgo = (days) => {
+    const d = new Date();
+    d.setDate(d.getDate() - days);
+    return d.toISOString().split("T")[0];
+  };
+  const dashPeriodOrders = (ordersList || []).filter((o) => {
+    if (timeFilter === "today") return o.date === todayStr;
+    if (timeFilter === "7days") return o.date >= dashGetDaysAgo(7);
+    if (timeFilter === "14days") return o.date >= dashGetDaysAgo(14);
+    if (timeFilter === "1month") return o.date >= dashGetDaysAgo(30);
+    if (timeFilter === "3months") return o.date >= dashGetDaysAgo(90);
+    if (timeFilter === "6months") return o.date >= dashGetDaysAgo(180);
+    if (timeFilter === "1year") return o.date >= dashGetDaysAgo(365);
+    if (timeFilter === "2years") return o.date >= dashGetDaysAgo(730);
+    if (timeFilter === "3years") return o.date >= dashGetDaysAgo(1095);
+    if (timeFilter === "custom" && isCustomRangeValid) return o.date >= customStartDate && o.date <= customEndDate;
+    return true;
+  });
+  const dashRevenue = dashPeriodOrders
+    .filter((o) => !["cancel", "cancelled"].includes(String(o.status || "").toLowerCase()))
+    .reduce((sum, o) => {
+      const n = Number(String(o.total || "0").replace(/[^0-9.-]/g, ""));
+      return sum + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  const dashDelivered = dashPeriodOrders.filter((o) => String(o.status || "").toLowerCase() === "delivered").length;
+  const dashCancelled = dashPeriodOrders.filter((o) => ["cancel", "cancelled"].includes(String(o.status || "").toLowerCase())).length;
+  const dashInProgress = dashPeriodOrders.length - dashDelivered - dashCancelled;
+  const dashTotalCustomers = (customersList || []).length;
+  const dashActiveCustomers = (customersList || []).filter((c) => String(c.status || "active").toLowerCase() === "active").length;
+  const dashActiveCoupons = (INITIAL_DISCOUNTS || []).filter((d) => String(d.status || "").toLowerCase() === "active").length;
+
+  const currentDashboardData = {
+    ...baseDashboardData,
+    metrics: [
+      { id: "revenue", icon: "💰", label: "TOTAL REVENUE", value: isHydrating ? "..." : formatINR(dashRevenue), color: "#a78bfa" },
+      { id: "orders", icon: "📦", label: "TOTAL ORDER", value: isHydrating ? "..." : String(dashPeriodOrders.length), color: "#38bdf8" },
+      { id: "delivered_orders", icon: "✅", label: "TOTAL DELIVERED ORDER", value: isHydrating ? "..." : String(dashDelivered), color: "#34d399" },
+      { id: "inprogress_orders", icon: "⏳", label: "TOTAL INPROGRESS ORDER", value: isHydrating ? "..." : String(dashInProgress), color: "#fbbf24" },
+      { id: "cancel_orders", icon: "❌", label: "TOTAL CANCEL ORDER", value: isHydrating ? "..." : String(dashCancelled), color: "#f87171" },
+      { id: "customers", icon: "👥", label: "TOTAL CUSTOMER", value: isHydrating ? "..." : String(dashTotalCustomers), color: "#818cf8" },
+      { id: "active_customers", icon: "🟢", label: "TOTAL ACTIVE CUSTOMER", value: isHydrating ? "..." : String(dashActiveCustomers), color: "#34d399" },
+      { id: "active_coupons", icon: "🏷️", label: "TOTAL ACTIVE DISCOUNT COUPON", value: isHydrating ? "..." : String(dashActiveCoupons), color: "#e879f9" },
+    ],
+  };
 
   if (!isAuthenticated) {
     return (
@@ -6209,9 +6558,6 @@ export default function AdminPanel() {
               } else if (item.id === "queries") {
                 badgeCount = queriesList.filter(q => q.status === "new" || q.status === "in_progress").length;
                 badgeColor = "#38bdf8";
-              } else if (item.id === "notifications-send") {
-                badgeCount = unreadNotifCount;
-                badgeColor = "#e879f9";
               }
 
               return (
@@ -6896,6 +7242,7 @@ export default function AdminPanel() {
 
         {/* Page content with Routes */}
         <main className="admin-content">
+          <RouteErrorBoundary>
           <Routes>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
@@ -7094,7 +7441,7 @@ export default function AdminPanel() {
                           <span>TOTAL CATEGORIES</span>
                         </span>
                       </div>
-                      <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{totalCategoriesCount}</div>
+                      <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isHydrating ? "..." : totalCategoriesCount}</div>
                       <div className="stat-period" style={{ marginTop: "0.25rem" }}>All registered departments</div>
                     </div>
 
@@ -7126,7 +7473,7 @@ export default function AdminPanel() {
                           <span>ACTIVE CATEGORIES</span>
                         </span>
                       </div>
-                      <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{activeCategoriesCount}</div>
+                      <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : activeCategoriesCount}</div>
                       <div className="stat-period" style={{ marginTop: "0.25rem" }}>Visible on storefront</div>
                     </div>
 
@@ -7158,7 +7505,7 @@ export default function AdminPanel() {
                           <span>INACTIVE CATEGORIES</span>
                         </span>
                       </div>
-                      <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{inactiveCategoriesCount}</div>
+                      <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : inactiveCategoriesCount}</div>
                       <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive or archived</div>
                     </div>
                   </div>
@@ -7209,7 +7556,6 @@ export default function AdminPanel() {
                         <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
                         <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
                         <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
-                        <option value="archived" style={{ background: "#161922", color: "#fff" }}>Archived</option>
                       </select>
                     </div>
                   </div>
@@ -7313,13 +7659,18 @@ export default function AdminPanel() {
                               </td>
                               <td style={{ textAlign: "center" }}>
                                 <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                                  {c.count || 0} items
+                                  {productsList.filter(p => p.category === c.name).length} items
                                 </span>
                               </td>
                               <td style={{ textAlign: "center" }}>
-                                <span className={`status-badge status-${c.status || "active"}`} style={{ margin: "0 auto" }}>
+                                <span
+                                  className={`status-badge status-${c.status || "active"}`}
+                                  style={{ margin: "0 auto", cursor: "pointer" }}
+                                  onClick={() => handleToggleCategoryStatus(c)}
+                                  title="Click to toggle Active / Inactive"
+                                >
                                   <span className="status-dot" />
-                                  {c.status === "active" ? "Active" : c.status === "archived" ? "Archived" : "Inactive"}
+                                  {c.status === "active" ? "Active" : "Inactive"}
                                 </span>
                               </td>
                               <td style={{ textAlign: "center" }}>
@@ -7900,7 +8251,7 @@ export default function AdminPanel() {
                           <span>TOTAL PRODUCTS</span>
                         </span>
                       </div>
-                      <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{totalProductsCount}</div>
+                      <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isHydrating ? "..." : totalProductsCount}</div>
                       <div className="stat-period" style={{ marginTop: "0.25rem" }}>All catalog items</div>
                     </div>
 
@@ -7932,7 +8283,7 @@ export default function AdminPanel() {
                           <span>ACTIVE PRODUCTS</span>
                         </span>
                       </div>
-                      <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{activeProductsCount}</div>
+                      <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : activeProductsCount}</div>
                       <div className="stat-period" style={{ marginTop: "0.25rem" }}>Live &amp; purchasable</div>
                     </div>
 
@@ -7964,7 +8315,7 @@ export default function AdminPanel() {
                           <span>INACTIVE PRODUCTS</span>
                         </span>
                       </div>
-                      <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{inactiveProductsCount}</div>
+                      <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : inactiveProductsCount}</div>
                       <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive, draft &amp; archived</div>
                     </div>
 
@@ -8086,8 +8437,8 @@ export default function AdminPanel() {
                         >
                           <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
                           <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
-                          <option value="draft" style={{ background: "#161922", color: "#fff" }}>Draft</option>
-                          <option value="archived" style={{ background: "#161922", color: "#fff" }}>Archived</option>
+                          <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
+                          <option value="outstock" style={{ background: "#161922", color: "#fff" }}>Out of Stock</option>
                         </select>
                       </div>
                     </div>
@@ -8209,7 +8560,12 @@ export default function AdminPanel() {
                                 </span>
                               </td>
                               <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <span className={`status-badge status-${p.status}`} style={{ margin: "0 auto" }}>
+                                <span
+                                  className={`status-badge status-${p.status}`}
+                                  style={{ margin: "0 auto", cursor: "pointer" }}
+                                  onClick={() => handleToggleProductStatus(p)}
+                                  title="Click to toggle Active / Inactive"
+                                >
                                   <span className="status-dot" />
                                   {statusLabel(p.status)}
                                 </span>
@@ -9033,6 +9389,7 @@ export default function AdminPanel() {
                 <CustomersPage
                   customers={customersList}
                   setCustomers={setCustomersList}
+                  isLoading={isHydrating}
                 />
               }
             />
@@ -9062,7 +9419,7 @@ export default function AdminPanel() {
             <Route path="/content" element={<ContentCMSPage />} />
 
             {/* ════════ FINANCES ROUTE ════════ */}
-            <Route path="/finances" element={<FinancesPage />} />
+            <Route path="/finances" element={<FinancesPage isLoading={isHydrating} />} />
             <Route path="/finances/khatabook" element={<KhatabookSubpage />} />
 
             {/* ════════ DISCOUNTS ROUTE (Before Notifications Send) ════════ */}
@@ -9095,7 +9452,7 @@ export default function AdminPanel() {
             />
 
             {/* ════════ QUERIES ROUTE (After Notifications Send) ════════ */}
-            <Route path="/queries" element={<QueriesPage />} />
+            <Route path="/queries" element={<QueriesPage isLoading={isHydrating} />} />
             <Route path="/queries/:queryId" element={<QueryReplySubpage />} />
 
             {/* ════════ ACTIVITY LOG ROUTE ════════ */}
@@ -9309,7 +9666,6 @@ export default function AdminPanel() {
               element={
                 <ProductDetailsSubpage
                   productsList={productsList}
-                  onArchiveProduct={handleArchiveProduct}
                   isLoading={isHydrating}
                 />
               }
@@ -9354,6 +9710,7 @@ export default function AdminPanel() {
             {/* Catch-all redirect */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </RouteErrorBoundary>
         </main>
       </div>
 
@@ -9484,299 +9841,28 @@ export default function AdminPanel() {
         </div>
       )}
 
-      {/* ════════ ARCHIVE PRODUCT CONFIRMATION MODAL ════════ */}
-      {productToArchive && (
+      {productToast && (
         <div
-          className="order-modal-overlay"
-          onClick={() => setProductToArchive(null)}
           style={{
             position: "fixed",
-            inset: 0,
-            background: "rgba(10, 14, 26, 0.65)",
-            backdropFilter: "blur(6px)",
-            WebkitBackdropFilter: "blur(6px)",
-            backdropFilter: "blur(8px)",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(239, 68, 68, 0.95)",
+            color: "#fff",
+            padding: "0.85rem 1.25rem",
+            borderRadius: "10px",
+            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
+            fontWeight: 600,
+            fontSize: "0.88rem",
+            maxWidth: "380px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: "1rem",
-            animation: "fadeIn 0.15s ease-out",
+            gap: "0.5rem",
           }}
         >
-          <div
-            className="archive-modal-content"
-            onClick={e => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: "430px",
-              background: "#161b2e",
-              border: productToArchive.status === "archived"
-                ? "1px solid rgba(52, 211, 153, 0.35)"
-                : "1px solid rgba(251, 191, 36, 0.35)",
-              borderRadius: "18px",
-              boxShadow: productToArchive.status === "archived"
-                ? "0 20px 50px rgba(0, 0, 0, 0.7), 0 0 25px rgba(52, 211, 153, 0.15)"
-                : "0 20px 50px rgba(0, 0, 0, 0.7), 0 0 25px rgba(251, 191, 36, 0.15)",
-              overflow: "hidden",
-              animation: "scaleUp 0.2s ease-out",
-            }}
-          >
-            {/* Modal Header */}
-            <div
-              style={{
-                padding: "1.5rem 1.5rem 1rem",
-                textAlign: "center",
-              }}
-            >
-              <div
-                style={{
-                  width: "56px",
-                  height: "56px",
-                  borderRadius: "50%",
-                  background: productToArchive.status === "archived"
-                    ? "rgba(52, 211, 153, 0.15)"
-                    : "rgba(251, 191, 36, 0.15)",
-                  border: productToArchive.status === "archived"
-                    ? "1px solid rgba(52, 211, 153, 0.3)"
-                    : "1px solid rgba(251, 191, 36, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  margin: "0 auto 1rem",
-                  fontSize: "1.75rem",
-                }}
-              >
-                {productToArchive.status === "archived" ? "📦" : "📁"}
-              </div>
-              <h3 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#fff", margin: "0 0 0.4rem" }}>
-                {productToArchive.status === "archived" ? "Unarchive Product?" : "Archive Product?"}
-              </h3>
-              <p style={{ margin: "0 0 0.75rem", color: "var(--text-muted)", fontSize: "0.88rem", lineHeight: 1.5 }}>
-                {productToArchive.status === "archived"
-                  ? `Restore "${productToArchive.name}" back to product list?`
-                  : `Are you sure you want to archive "${productToArchive.name}"?`}
-              </p>
-              <div
-                style={{
-                  display: "inline-block",
-                  padding: "0.25rem 0.75rem",
-                  borderRadius: "6px",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  fontSize: "0.78rem",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                SKU: <strong>{productToArchive.sku}</strong> • Price: <strong>{formatCurrencyString(productToArchive.price)}</strong>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "0.75rem",
-                padding: "1rem 1.5rem",
-                background: "rgba(0, 0, 0, 0.25)",
-                borderTop: "1px solid var(--border)",
-              }}
-            >
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => setProductToArchive(null)}
-                style={{
-                  flex: 1,
-                  padding: "0.65rem 1rem",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textAlign: "center",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmArchiveProduct}
-                style={{
-                  flex: 1,
-                  background: productToArchive.status === "archived"
-                    ? "linear-gradient(135deg, #10b981, #059669)"
-                    : "linear-gradient(135deg, #f59e0b, #d97706)",
-                  border: "none",
-                  borderRadius: "8px",
-                  color: "#fff",
-                  padding: "0.65rem 1rem",
-                  fontWeight: 600,
-                  fontSize: "0.9rem",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textAlign: "center",
-                  boxShadow: productToArchive.status === "archived"
-                    ? "0 4px 15px rgba(16, 185, 129, 0.4)"
-                    : "0 4px 15px rgba(245, 158, 11, 0.4)",
-                  transition: "opacity 0.15s ease",
-                }}
-                onMouseEnter={e => (e.currentTarget.style.opacity = "0.9")}
-                onMouseLeave={e => (e.currentTarget.style.opacity = "1")}
-              >
-                {productToArchive.status === "archived" ? "Yes, Unarchive" : "Yes, Archive"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ════════ ARCHIVE CATEGORY CONFIRMATION MODAL ════════ */}
-      {categoryToArchive && (
-        <div
-          className="order-modal-overlay"
-          onClick={() => setCategoryToArchive(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(10, 14, 26, 0.65)",
-            backdropFilter: "blur(6px)",
-            WebkitBackdropFilter: "blur(6px)",
-            backdropFilter: "blur(8px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            zIndex: 9999,
-            padding: "1rem",
-            animation: "fadeIn 0.15s ease-out",
-          }}
-        >
-          <div
-            className="archive-modal-content"
-            onClick={e => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: "430px",
-              background: "#161b2e",
-              border: categoryToArchive.status === "archived"
-                ? "1px solid rgba(52, 211, 153, 0.35)"
-                : "1px solid rgba(251, 191, 36, 0.35)",
-              borderRadius: "18px",
-              boxShadow: categoryToArchive.status === "archived"
-                ? "0 20px 50px rgba(0, 0, 0, 0.7), 0 0 25px rgba(52, 211, 153, 0.15)"
-                : "0 20px 50px rgba(0, 0, 0, 0.7), 0 0 25px rgba(251, 191, 36, 0.15)",
-              overflow: "hidden",
-              animation: "scaleUp 0.2s ease-out",
-            }}
-          >
-            {/* Modal Header */}
-            <div
-              style={{
-                padding: "1.5rem 1.5rem 1rem",
-                textAlign: "center",
-              }}
-            >
-              <div
-                style={{
-                  width: "56px",
-                  height: "56px",
-                  borderRadius: "50%",
-                  background: categoryToArchive.status === "archived"
-                    ? "rgba(52, 211, 153, 0.15)"
-                    : "rgba(251, 191, 36, 0.15)",
-                  border: categoryToArchive.status === "archived"
-                    ? "1px solid rgba(52, 211, 153, 0.3)"
-                    : "1px solid rgba(251, 191, 36, 0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  margin: "0 auto 1rem",
-                  fontSize: "1.75rem",
-                }}
-              >
-                {categoryToArchive.status === "archived" ? "📦" : "📁"}
-              </div>
-              <h3 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#fff", margin: "0 0 0.4rem" }}>
-                {categoryToArchive.status === "archived" ? "Unarchive Category?" : "Archive Category?"}
-              </h3>
-              <p style={{ margin: "0 0 0.75rem", color: "var(--text-muted)", fontSize: "0.88rem", lineHeight: 1.5 }}>
-                {categoryToArchive.status === "archived"
-                  ? `Restore "${categoryToArchive.name}" back to category list?`
-                  : `Are you sure you want to archive "${categoryToArchive.name}"?`}
-              </p>
-              <div
-                style={{
-                  display: "inline-block",
-                  padding: "0.25rem 0.75rem",
-                  borderRadius: "6px",
-                  background: "rgba(255, 255, 255, 0.05)",
-                  fontSize: "0.78rem",
-                  color: "var(--text-secondary)",
-                }}
-              >
-                Slug: <strong>/{categoryToArchive.slug}</strong> • Total Items: <strong>{categoryToArchive.count || 0}</strong>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "0.75rem",
-                padding: "1rem 1.5rem",
-                background: "rgba(0, 0, 0, 0.25)",
-                borderTop: "1px solid var(--border)",
-              }}
-            >
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => setCategoryToArchive(null)}
-                style={{
-                  flex: 1,
-                  padding: "0.65rem 1rem",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textAlign: "center",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={confirmArchiveCategory}
-                style={{
-                  flex: 1,
-                  background: categoryToArchive.status === "archived"
-                    ? "linear-gradient(135deg, #10b981, #059669)"
-                    : "linear-gradient(135deg, #f59e0b, #d97706)",
-                  border: "none",
-                  borderRadius: "8px",
-                  color: "#fff",
-                  padding: "0.65rem 1rem",
-                  fontWeight: 600,
-                  fontSize: "0.9rem",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  textAlign: "center",
-                  boxShadow: categoryToArchive.status === "archived"
-                    ? "0 4px 15px rgba(16, 185, 129, 0.4)"
-                    : "0 4px 15px rgba(245, 158, 11, 0.4)",
-                  transition: "opacity 0.15s ease",
-                }}
-                onMouseEnter={e => (e.currentTarget.style.opacity = "0.9")}
-                onMouseLeave={e => (e.currentTarget.style.opacity = "1")}
-              >
-                {categoryToArchive.status === "archived" ? "Yes, Unarchive" : "Yes, Archive"}
-              </button>
-            </div>
-          </div>
+          <span>⚠️</span>
+          <span>{productToast}</span>
         </div>
       )}
     </div>

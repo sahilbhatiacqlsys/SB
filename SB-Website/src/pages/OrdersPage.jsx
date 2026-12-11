@@ -19,6 +19,9 @@ export default function OrdersPage() {
   const [ratingValue, setRatingValue] = useState(5);
   const [ratingComment, setRatingComment] = useState("");
   const [ratingSubmitting, setRatingSubmitting] = useState(false);
+  const [ratingAttachments, setRatingAttachments] = useState([]);
+  const [ratingError, setRatingError] = useState("");
+  const [mediaPreview, setMediaPreview] = useState(null); // { list, idx }
 
   const formatPdfINR = (val) => {
     const num = Number(val) || 0;
@@ -776,20 +779,34 @@ export default function OrdersPage() {
                           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
                             {entry.attachments.map((att, aIdx) =>
                               att.type === "video" ? (
-                                <video
+                                <button
                                   key={aIdx}
-                                  src={att.dataUrl}
-                                  controls
-                                  style={{ width: "110px", height: "72px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)" }}
-                                />
+                                  type="button"
+                                  onClick={() => setMediaPreview({ list: entry.attachments, idx: aIdx })}
+                                  title="Click to preview video"
+                                  style={{ position: "relative", padding: 0, border: "none", background: "transparent", cursor: "pointer", borderRadius: "8px", overflow: "hidden" }}
+                                >
+                                  <video
+                                    src={att.dataUrl}
+                                    muted
+                                    style={{ width: "110px", height: "72px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)", display: "block" }}
+                                  />
+                                  <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "rgba(0,0,0,0.35)", color: "#fff", fontSize: "1.1rem" }}>▶</span>
+                                </button>
                               ) : (
-                                <a key={aIdx} href={att.dataUrl} target="_blank" rel="noopener noreferrer">
+                                <button
+                                  key={aIdx}
+                                  type="button"
+                                  onClick={() => setMediaPreview({ list: entry.attachments, idx: aIdx })}
+                                  title="Click to preview image"
+                                  style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", borderRadius: "8px", overflow: "hidden" }}
+                                >
                                   <img
                                     src={att.dataUrl}
                                     alt={att.name || "Attachment"}
-                                    style={{ width: "64px", height: "64px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)" }}
+                                    style={{ width: "64px", height: "64px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)", display: "block" }}
                                   />
-                                </a>
+                                </button>
                               )
                             )}
                           </div>
@@ -1207,116 +1224,79 @@ export default function OrdersPage() {
         </div>,
         document.body
       )}
-      {/* Rate & Review Modal */}
-      {ratingModalOrderId && createPortal(
+      {/* Attachment Media Lightbox Modal */}
+      {mediaPreview && mediaPreview.list?.[mediaPreview.idx] && createPortal(
         <div
           onClick={(e) => {
-            if (e.target === e.currentTarget) setRatingModalOrderId(null);
+            if (e.target === e.currentTarget) setMediaPreview(null);
           }}
           style={{
             position: "fixed",
             inset: 0,
             background: "rgba(10, 14, 26, 0.72)",
             backdropFilter: "blur(6px)",
-            display: "grid",
-            placeItems: "center",
-            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 10000,
             padding: "1.5rem",
           }}
         >
-          <div
-            className="glass-panel"
-            style={{
-              width: "100%",
-              maxWidth: "440px",
-              borderRadius: "18px",
-              padding: "1.5rem",
-              background: "#131b2e",
-              border: "1px solid rgba(251, 191, 36, 0.4)",
-            }}
-          >
-            <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "0.35rem" }}>
-              Rate &amp; Review Order
-            </h3>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.82rem", marginBottom: "1rem" }}>
-              Order {ratingModalOrderId}
-            </p>
-            <div style={{ display: "flex", gap: "8px", marginBottom: "1rem" }}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <button
-                  key={star}
-                  type="button"
-                  onClick={() => setRatingValue(star)}
-                  style={{
-                    fontSize: "1.6rem",
-                    lineHeight: 1,
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    color: star <= ratingValue ? "#fbbf24" : "rgba(255, 255, 255, 0.2)",
-                    padding: "2px 4px",
-                  }}
-                >
-                  ★
-                </button>
-              ))}
-            </div>
-            <label style={{ display: "block", color: "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, marginBottom: "6px" }}>
-              Your Review (Optional)
-            </label>
-            <textarea
-              rows={3}
-              value={ratingComment}
-              onChange={(e) => setRatingComment(e.target.value)}
-              placeholder="Share your experience with the product and delivery..."
+          <div style={{ position: "relative", maxWidth: "90vw", maxHeight: "88vh", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem" }}>
+            <button
+              type="button"
+              onClick={() => setMediaPreview(null)}
               style={{
-                width: "100%",
-                padding: "0.7rem 0.85rem",
-                borderRadius: "10px",
-                background: "rgba(255, 255, 255, 0.05)",
-                border: "1px solid var(--border)",
+                position: "absolute",
+                top: "-14px",
+                right: "-14px",
+                width: "34px",
+                height: "34px",
+                borderRadius: "50%",
+                background: "#ef4444",
                 color: "#fff",
-                fontSize: "0.85rem",
-                resize: "vertical",
-                marginBottom: "1rem",
-                boxSizing: "border-box",
+                border: "none",
+                fontSize: "1rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                zIndex: 2,
               }}
-            />
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
-              <button
-                type="button"
-                onClick={() => setRatingModalOrderId(null)}
-                style={{
-                  padding: "0.5rem 1rem",
-                  borderRadius: "8px",
-                  background: "rgba(255, 255, 255, 0.06)",
-                  border: "1px solid var(--border)",
-                  color: "var(--text-secondary)",
-                  fontSize: "0.84rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                disabled={ratingSubmitting}
-                onClick={async () => {
-                  setRatingSubmitting(true);
-                  try {
-                    await submitOrderRating(ratingModalOrderId, ratingValue, ratingComment);
-                    setRatingModalOrderId(null);
-                  } finally {
-                    setRatingSubmitting(false);
-                  }
-                }}
-                style={{ padding: "0.5rem 1.15rem", fontSize: "0.84rem" }}
-              >
-                {ratingSubmitting ? "Submitting..." : "Submit Review"}
-              </button>
-            </div>
+            >
+              ✕
+            </button>
+            {mediaPreview.list[mediaPreview.idx].type === "video" ? (
+              <video
+                src={mediaPreview.list[mediaPreview.idx].dataUrl}
+                controls
+                autoPlay
+                style={{ maxWidth: "85vw", maxHeight: "78vh", borderRadius: "12px", background: "#000" }}
+              />
+            ) : (
+              <img
+                src={mediaPreview.list[mediaPreview.idx].dataUrl}
+                alt={mediaPreview.list[mediaPreview.idx].name || "Attachment"}
+                style={{ maxWidth: "85vw", maxHeight: "78vh", borderRadius: "12px", objectFit: "contain" }}
+              />
+            )}
+            {mediaPreview.list.length > 1 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "1rem", color: "#fff", fontSize: "0.85rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setMediaPreview((p) => ({ ...p, idx: (p.idx - 1 + p.list.length) % p.list.length }))}
+                  style={{ padding: "0.35rem 0.85rem", borderRadius: "8px", background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer" }}
+                >
+                  ← Prev
+                </button>
+                <span>{mediaPreview.idx + 1} / {mediaPreview.list.length}</span>
+                <button
+                  type="button"
+                  onClick={() => setMediaPreview((p) => ({ ...p, idx: (p.idx + 1) % p.list.length }))}
+                  style={{ padding: "0.35rem 0.85rem", borderRadius: "8px", background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer" }}
+                >
+                  Next →
+                </button>
+              </div>
+            )}
           </div>
         </div>,
         document.body
@@ -1396,6 +1376,121 @@ export default function OrdersPage() {
                 boxSizing: "border-box",
               }}
             />
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+              <label style={{ color: "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600 }}>
+                Photo / Video Attachments (Optional)
+              </label>
+              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                {ratingAttachments.length}/5 (Max 5)
+              </span>
+            </div>
+            {ratingError && (
+              <div style={{ color: "#fca5a5", fontSize: "0.78rem", marginBottom: "0.5rem" }}>
+                ⚠️ {ratingError}
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/*,video/*,.heic,.heif,.avif,.mkv,.avi,.mov,.wmv,.flv,.3gp,.m4v"
+              multiple
+              disabled={ratingAttachments.length >= 5}
+              onChange={(e) => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = "";
+                if (files.length === 0) return;
+                const isVideoFile = (f) =>
+                  String(f.type || "").startsWith("video/") ||
+                  /\.(mp4|mov|avi|mkv|webm|flv|wmv|m4v|3gp|mpeg|mpg|ogv)$/i.test(f.name || "");
+                const isImageFile = (f) =>
+                  String(f.type || "").startsWith("image/") ||
+                  /\.(jpg|jpeg|png|gif|webp|bmp|svg|heic|heif|avif|tiff|tif|ico)$/i.test(f.name || "");
+                const invalid = files.find((f) => !isImageFile(f) && !isVideoFile(f));
+                if (invalid) {
+                  setRatingError("Only photo and video files are allowed.");
+                  return;
+                }
+                if (ratingAttachments.length + files.length > 5) {
+                  setRatingError("Maximum 5 attachments allowed.");
+                  return;
+                }
+                setRatingError("");
+                files.forEach((file) => {
+                  const reader = new FileReader();
+                  reader.onload = (ev) => {
+                    const dataUrl = ev.target?.result;
+                    if (!dataUrl) return;
+                    setRatingAttachments((prev) => {
+                      if (prev.length >= 5) return prev;
+                      return [
+                        ...prev,
+                        {
+                          name: file.name,
+                          type: isVideoFile(file) ? "video" : "image",
+                          dataUrl,
+                        },
+                      ];
+                    });
+                  };
+                  reader.readAsDataURL(file);
+                });
+              }}
+              style={{
+                width: "100%",
+                padding: "0.55rem 0.75rem",
+                borderRadius: "10px",
+                background: "rgba(255, 255, 255, 0.04)",
+                border: "1px dashed rgba(139, 92, 246, 0.45)",
+                color: "#cbd5e1",
+                fontSize: "0.8rem",
+                marginBottom: "0.75rem",
+                boxSizing: "border-box",
+              }}
+            />
+            {ratingAttachments.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "1rem" }}>
+                {ratingAttachments.map((att, idx) => (
+                  <div key={idx} style={{ position: "relative", width: "64px", height: "64px" }}>
+                    {att.type === "video" ? (
+                      <video
+                        src={att.dataUrl}
+                        style={{ width: "64px", height: "64px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)" }}
+                      />
+                    ) : (
+                      <img
+                        src={att.dataUrl}
+                        alt={att.name}
+                        style={{ width: "64px", height: "64px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)" }}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setRatingAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Remove attachment"
+                      style={{
+                        position: "absolute",
+                        top: "-6px",
+                        right: "-6px",
+                        width: "20px",
+                        height: "20px",
+                        borderRadius: "50%",
+                        background: "#ef4444",
+                        color: "#fff",
+                        border: "none",
+                        fontSize: "0.7rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
               <button
                 type="button"
@@ -1420,8 +1515,318 @@ export default function OrdersPage() {
                 onClick={async () => {
                   setRatingSubmitting(true);
                   try {
-                    await submitOrderRating(ratingModalOrderId, ratingValue, ratingComment);
+                    await submitOrderRating(ratingModalOrderId, ratingValue, ratingComment, ratingAttachments);
                     setRatingModalOrderId(null);
+                    setRatingAttachments([]);
+                    setRatingError("");
+                  } finally {
+                    setRatingSubmitting(false);
+                  }
+                }}
+                style={{ padding: "0.5rem 1.15rem", fontSize: "0.84rem" }}
+              >
+                {ratingSubmitting ? "Submitting..." : "Submit Review"}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {/* Attachment Media Lightbox Modal */}
+      {mediaPreview && mediaPreview.list?.[mediaPreview.idx] && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMediaPreview(null);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(10, 14, 26, 0.72)",
+            backdropFilter: "blur(6px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 10000,
+            padding: "1.5rem",
+          }}
+        >
+          <div style={{ position: "relative", maxWidth: "90vw", maxHeight: "88vh", display: "flex", flexDirection: "column", alignItems: "center", gap: "0.75rem" }}>
+            <button
+              type="button"
+              onClick={() => setMediaPreview(null)}
+              style={{
+                position: "absolute",
+                top: "-14px",
+                right: "-14px",
+                width: "34px",
+                height: "34px",
+                borderRadius: "50%",
+                background: "#ef4444",
+                color: "#fff",
+                border: "none",
+                fontSize: "1rem",
+                fontWeight: 700,
+                cursor: "pointer",
+                zIndex: 2,
+              }}
+            >
+              ✕
+            </button>
+            {mediaPreview.list[mediaPreview.idx].type === "video" ? (
+              <video
+                src={mediaPreview.list[mediaPreview.idx].dataUrl}
+                controls
+                autoPlay
+                style={{ maxWidth: "85vw", maxHeight: "78vh", borderRadius: "12px", background: "#000" }}
+              />
+            ) : (
+              <img
+                src={mediaPreview.list[mediaPreview.idx].dataUrl}
+                alt={mediaPreview.list[mediaPreview.idx].name || "Attachment"}
+                style={{ maxWidth: "85vw", maxHeight: "78vh", borderRadius: "12px", objectFit: "contain" }}
+              />
+            )}
+            {mediaPreview.list.length > 1 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "1rem", color: "#fff", fontSize: "0.85rem" }}>
+                <button
+                  type="button"
+                  onClick={() => setMediaPreview((p) => ({ ...p, idx: (p.idx - 1 + p.list.length) % p.list.length }))}
+                  style={{ padding: "0.35rem 0.85rem", borderRadius: "8px", background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer" }}
+                >
+                  ← Prev
+                </button>
+                <span>{mediaPreview.idx + 1} / {mediaPreview.list.length}</span>
+                <button
+                  type="button"
+                  onClick={() => setMediaPreview((p) => ({ ...p, idx: (p.idx + 1) % p.list.length }))}
+                  style={{ padding: "0.35rem 0.85rem", borderRadius: "8px", background: "rgba(255,255,255,0.12)", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", cursor: "pointer" }}
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
+      {/* Rate & Review Modal */}
+      {ratingModalOrderId && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setRatingModalOrderId(null);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(10, 14, 26, 0.72)",
+            backdropFilter: "blur(6px)",
+            display: "grid",
+            placeItems: "center",
+            zIndex: 9999,
+            padding: "1.5rem",
+          }}
+        >
+          <div
+            className="glass-panel"
+            style={{
+              width: "100%",
+              maxWidth: "440px",
+              borderRadius: "18px",
+              padding: "1.5rem",
+              background: "#131b2e",
+              border: "1px solid rgba(251, 191, 36, 0.4)",
+            }}
+          >
+            <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "0.35rem" }}>
+              Rate &amp; Review Order
+            </h3>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.82rem", marginBottom: "1rem" }}>
+              Order {ratingModalOrderId}
+            </p>
+            <div style={{ display: "flex", gap: "8px", marginBottom: "1rem" }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => setRatingValue(star)}
+                  style={{
+                    fontSize: "1.6rem",
+                    lineHeight: 1,
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    color: star <= ratingValue ? "#fbbf24" : "rgba(255, 255, 255, 0.2)",
+                    padding: "2px 4px",
+                  }}
+                >
+                  ★
+                </button>
+              ))}
+            </div>
+            <label style={{ display: "block", color: "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600, marginBottom: "6px" }}>
+              Your Review (Optional)
+            </label>
+            <textarea
+              rows={3}
+              value={ratingComment}
+              onChange={(e) => setRatingComment(e.target.value)}
+              placeholder="Share your experience with the product and delivery..."
+              style={{
+                width: "100%",
+                padding: "0.7rem 0.85rem",
+                borderRadius: "10px",
+                background: "rgba(255, 255, 255, 0.05)",
+                border: "1px solid var(--border)",
+                color: "#fff",
+                fontSize: "0.85rem",
+                resize: "vertical",
+                marginBottom: "1rem",
+                boxSizing: "border-box",
+              }}
+            />
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+              <label style={{ color: "var(--text-secondary)", fontSize: "0.82rem", fontWeight: 600 }}>
+                Photo / Video Attachments (Optional)
+              </label>
+              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                {ratingAttachments.length}/5 (Max 5)
+              </span>
+            </div>
+            {ratingError && (
+              <div style={{ color: "#fca5a5", fontSize: "0.78rem", marginBottom: "0.5rem" }}>
+                ⚠️ {ratingError}
+              </div>
+            )}
+            <input
+              type="file"
+              accept="image/*,video/*,.heic,.heif,.avif,.mkv,.avi,.mov,.wmv,.flv,.3gp,.m4v"
+              multiple
+              disabled={ratingAttachments.length >= 5}
+              onChange={(e) => {
+                const files = Array.from(e.target.files || []);
+                e.target.value = "";
+                if (files.length === 0) return;
+                const isVideoFile = (f) =>
+                  String(f.type || "").startsWith("video/") ||
+                  /\.(mp4|mov|avi|mkv|webm|flv|wmv|m4v|3gp|mpeg|mpg|ogv)$/i.test(f.name || "");
+                const isImageFile = (f) =>
+                  String(f.type || "").startsWith("image/") ||
+                  /\.(jpg|jpeg|png|gif|webp|bmp|svg|heic|heif|avif|tiff|tif|ico)$/i.test(f.name || "");
+                const invalid = files.find((f) => !isImageFile(f) && !isVideoFile(f));
+                if (invalid) {
+                  setRatingError("Only photo and video files are allowed.");
+                  return;
+                }
+                if (ratingAttachments.length + files.length > 5) {
+                  setRatingError("Maximum 5 attachments allowed.");
+                  return;
+                }
+                setRatingError("");
+                files.forEach((file) => {
+                  const reader = new FileReader();
+                  reader.onload = (ev) => {
+                    const dataUrl = ev.target?.result;
+                    if (!dataUrl) return;
+                    setRatingAttachments((prev) => {
+                      if (prev.length >= 5) return prev;
+                      return [
+                        ...prev,
+                        {
+                          name: file.name,
+                          type: isVideoFile(file) ? "video" : "image",
+                          dataUrl,
+                        },
+                      ];
+                    });
+                  };
+                  reader.readAsDataURL(file);
+                });
+              }}
+              style={{
+                width: "100%",
+                padding: "0.55rem 0.75rem",
+                borderRadius: "10px",
+                background: "rgba(255, 255, 255, 0.04)",
+                border: "1px dashed rgba(139, 92, 246, 0.45)",
+                color: "#cbd5e1",
+                fontSize: "0.8rem",
+                marginBottom: "0.75rem",
+                boxSizing: "border-box",
+              }}
+            />
+            {ratingAttachments.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "1rem" }}>
+                {ratingAttachments.map((att, idx) => (
+                  <div key={idx} style={{ position: "relative", width: "64px", height: "64px" }}>
+                    {att.type === "video" ? (
+                      <video
+                        src={att.dataUrl}
+                        style={{ width: "64px", height: "64px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)" }}
+                      />
+                    ) : (
+                      <img
+                        src={att.dataUrl}
+                        alt={att.name}
+                        style={{ width: "64px", height: "64px", borderRadius: "8px", objectFit: "cover", border: "1px solid var(--border)" }}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setRatingAttachments((prev) => prev.filter((_, i) => i !== idx))}
+                      title="Remove attachment"
+                      style={{
+                        position: "absolute",
+                        top: "-6px",
+                        right: "-6px",
+                        width: "20px",
+                        height: "20px",
+                        borderRadius: "50%",
+                        background: "#ef4444",
+                        color: "#fff",
+                        border: "none",
+                        fontSize: "0.7rem",
+                        fontWeight: 700,
+                        cursor: "pointer",
+                        display: "grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+              <button
+                type="button"
+                onClick={() => setRatingModalOrderId(null)}
+                style={{
+                  padding: "0.5rem 1rem",
+                  borderRadius: "8px",
+                  background: "rgba(255, 255, 255, 0.06)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text-secondary)",
+                  fontSize: "0.84rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={ratingSubmitting}
+                onClick={async () => {
+                  setRatingSubmitting(true);
+                  try {
+                    await submitOrderRating(ratingModalOrderId, ratingValue, ratingComment, ratingAttachments);
+                    setRatingModalOrderId(null);
+                    setRatingAttachments([]);
+                    setRatingError("");
                   } finally {
                     setRatingSubmitting(false);
                   }

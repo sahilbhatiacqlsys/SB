@@ -108,7 +108,7 @@ const formatQueryDisplayId = (id) => {
   return id.startsWith("#") ? id : "#" + id;
 };
 
-export default function QueriesPage() {
+export default function QueriesPage({ isLoading = false }) {
   const navigate = useNavigate();
   const [queries, setQueries] = useState([]);
 
@@ -278,7 +278,7 @@ export default function QueriesPage() {
               <span>TOTAL QUERIES</span>
             </span>
           </div>
-          <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{totalCount}</div>
+          <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isLoading ? "..." : totalCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>All customer tickets</div>
         </div>
 
@@ -302,7 +302,7 @@ export default function QueriesPage() {
               <span>NEW / UNRESOLVED</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#f87171", margin: "0.5rem 0 0" }}>{newCount}</div>
+          <div className="stat-value" style={{ color: "#f87171", margin: "0.5rem 0 0" }}>{isLoading ? "..." : newCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>Awaiting first reply</div>
         </div>
 
@@ -326,7 +326,7 @@ export default function QueriesPage() {
               <span>IN PROGRESS</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{inProgressCount}</div>
+          <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isLoading ? "..." : inProgressCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>Assigned to team</div>
         </div>
 
@@ -350,7 +350,7 @@ export default function QueriesPage() {
               <span>RESOLVED TICKETS</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{resolvedCount}</div>
+          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isLoading ? "..." : resolvedCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>Successfully closed</div>
         </div>
       </div>

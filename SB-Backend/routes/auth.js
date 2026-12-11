@@ -98,10 +98,10 @@ router.get("/check-phone", async (req, res) => {
   }
 });
 
-// Customer OTP Login / Auto-Register
+// Customer Password / Registration Login
 router.post("/customer/login", async (req, res) => {
   try {
-    const { phone, name, email } = req.body;
+    const { phone, name, email, password } = req.body;
     const cleanDigits = (phone || "").replace(/\D/g, "").slice(-10);
     if (cleanDigits.length < 10) {
       return res.status(400).json({ error: "Valid 10-digit phone number required" });
@@ -120,6 +120,15 @@ router.post("/customer/login", async (req, res) => {
       if (customer.status && customer.status !== "active") {
         return res.status(403).json({ error: `Your account is ${customer.status}. Please contact support.` });
       }
+      if (password !== undefined) {
+        if (!customer.password_hash) {
+          return res.status(401).json({ error: "No password set for this account. Please use Forgot Password." });
+        }
+        const valid = await bcrypt.compare(password, customer.password_hash);
+        if (!valid) {
+          return res.status(401).json({ error: "Incorrect password. Please try again." });
+        }
+      }
       if (name || email) {
         await pool.query(
           `UPDATE customers SET name = COALESCE(NULLIF(?, ''), name), email = COALESCE(NULLIF(?, ''), email) WHERE id = ?`,
@@ -133,15 +142,17 @@ router.post("/customer/login", async (req, res) => {
       const { dateLabel } = getTodayFormatted();
       const displayName = (name || "").trim() || `User ${cleanDigits.slice(-4)}`;
       const custEmail = (email || "").trim() || `user.${cleanDigits}@sbstore.in`;
+      const passwordHash = password ? await bcrypt.hash(password, 10) : null;
       await pool.query(
-        `INSERT INTO customers (id, name, email, phone, city, location, joined_date, orders_count, total_spent, status, avatar, notes)
-         VALUES (?, ?, ?, ?, '', '', ?, 0, 0, 'active', ?, 'Registered via Website OTP Login')`,
+        `INSERT INTO customers (id, name, email, phone, city, location, joined_date, orders_count, total_spent, status, password_hash, avatar, notes)
+         VALUES (?, ?, ?, ?, '', '', ?, 0, 0, 'active', ?, ?, 'Registered via Website')`,
         [
           custId,
           displayName,
           custEmail,
           formattedPhone || altPhone,
           dateLabel,
+          passwordHash,
           "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'><rect width='128' height='128' rx='64' fill='%231e2438'/><circle cx='64' cy='46' r='22' fill='%2394a3b8'/><path d='M24 114c0-22 18-36 40-36s40 14 40 36' fill='%2394a3b8'/></svg>",
         ]
       );
@@ -172,6 +183,32 @@ router.post("/customer/login", async (req, res) => {
         })),
       },
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Customer Reset / Change Password (after Forgot Password OTP)
+router.post("/customer/reset-password", async (req, res) => {
+  try {
+    const { phone, newPassword } = req.body;
+    const cleanDigits = (phone || "").replace(/\D/g, "").slice(-10);
+    if (cleanDigits.length < 10) {
+      return res.status(400).json({ error: "Valid 10-digit phone number required" });
+    }
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ error: "Password must be at least 6 characters" });
+    }
+    const [rows] = await pool.query(
+      `SELECT id FROM customers WHERE REPLACE(REPLACE(phone, ' ', ''), '+91', '') LIKE ? LIMIT 1`,
+      [`%${cleanDigits}`]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Account not found" });
+    }
+    const hash = await bcrypt.hash(newPassword, 10);
+    await pool.query(`UPDATE customers SET password_hash = ? WHERE id = ?`, [hash, rows[0].id]);
+    res.json({ success: true, message: "Password updated successfully" });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

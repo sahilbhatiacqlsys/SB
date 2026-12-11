@@ -69,7 +69,7 @@ export function StoreProvider({ children }) {
     apiFetch("/products")
       .then((data) => {
         if (Array.isArray(data)) {
-          const activeProducts = data.filter((p) => p.status === "active");
+          const activeProducts = data.filter((p) => p.status === "active" || p.status === "outstock");
           setProducts(activeProducts);
           setCart((prevCart) => {
             let changed = false;
@@ -297,7 +297,7 @@ export function StoreProvider({ children }) {
   };
 
   // Login with phone number (syncs with MySQL customers, orders, and queries)
-  const loginWithPhone = (phoneNumber, name = "", email = "", avatar = "") => {
+  const loginWithPhone = async (phoneNumber, name = "", email = "", avatar = "", password = undefined) => {
     const cleanPhone = phoneNumber.trim();
     const userName = name.trim() || `User ${cleanPhone.slice(-4)}`;
     const newUser = {
@@ -308,16 +308,23 @@ export function StoreProvider({ children }) {
       isProfileComplete: Boolean(name.trim() && email.trim()),
       addresses: []
     };
-    setUser(newUser);
-    localStorage.setItem("sb_user", JSON.stringify(newUser));
-    showToast(`Welcome, ${newUser.name}! ✨`);
+    if (password === undefined) {
+      setUser(newUser);
+      localStorage.setItem("sb_user", JSON.stringify(newUser));
+      showToast(`Welcome, ${newUser.name}! ✨`);
+    }
 
-    apiFetch("/auth/customer/login", {
-      method: "POST",
-      body: JSON.stringify({ phone: cleanPhone, name: name.trim(), email: email.trim() }),
-    })
-      .then((res) => {
-        if (res && res.user) {
+    try {
+      const res = await apiFetch("/auth/customer/login", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: cleanPhone,
+          name: name.trim(),
+          email: email.trim(),
+          ...(password !== undefined ? { password } : {}),
+        }),
+      });
+      if (res && res.user) {
           const syncedUser = {
             ...newUser,
             ...res.user,
@@ -332,6 +339,9 @@ export function StoreProvider({ children }) {
           };
           setUser(syncedUser);
           localStorage.setItem("sb_user", JSON.stringify(syncedUser));
+          if (password !== undefined) {
+            showToast(`Welcome, ${syncedUser.name}! ✨`);
+          }
 
           // Restore user's saved cart & wishlist and merge with any guest items
           const uKey = res.user.id || cleanPhone;
@@ -377,11 +387,11 @@ export function StoreProvider({ children }) {
               }
             })
             .catch(() => { });
-        }
-      })
-      .catch(() => { });
-
-    return newUser;
+      }
+      return { ok: true, user: res?.user || newUser };
+    } catch (err) {
+      return { ok: false, error: err?.message || "Authentication failed" };
+    }
   };
 
   const logout = () => {
@@ -397,6 +407,42 @@ export function StoreProvider({ children }) {
     localStorage.removeItem("sb_queries");
     showToast("Logged out successfully");
   };
+
+  // Auto-logout if the logged-in customer is inactivated by admin
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    const checkCustomerStatus = () => {
+      apiFetch("/customers")
+        .then((list) => {
+          if (cancelled || !Array.isArray(list)) return;
+          const cust = list.find((c) => c.id === user.id);
+          if (!cust) return;
+          if (cust.status === "inactive" || cust.status === "archived") {
+            setUser(null);
+            setCart([]);
+            setWishlist([]);
+            setOrders([]);
+            setQueries([]);
+            localStorage.removeItem("sb_user");
+            localStorage.removeItem("sb_cart");
+            localStorage.removeItem("sb_wishlist");
+            localStorage.removeItem("sb_orders");
+            localStorage.removeItem("sb_queries");
+            showToast("Your account has been deactivated by the administrator. Please contact support.", "error");
+          }
+        })
+        .catch(() => { });
+    };
+    checkCustomerStatus();
+    const interval = setInterval(checkCustomerStatus, 5000);
+    window.addEventListener("focus", checkCustomerStatus);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      window.removeEventListener("focus", checkCustomerStatus);
+    };
+  }, [user?.id]);
 
   const compactCartForStorage = (items) =>
     items.map((item) => {
@@ -766,13 +812,18 @@ export function StoreProvider({ children }) {
     showToast(isReplace ? "Replacement request submitted!" : "Return request submitted!");
   };
 
-  const submitOrderRating = async (orderId, rating, ratingComment = "") => {
+  const submitOrderRating = async (orderId, rating, ratingComment = "", attachments = []) => {
     const cleanRating = Math.min(5, Math.max(1, Number(rating) || 5));
     const cleanComment = String(ratingComment || "").trim();
+    const cleanAttachments = Array.isArray(attachments) ? attachments.slice(0, 5) : [];
     try {
       const updated = await apiFetch(`/orders/${encodeURIComponent(orderId)}`, {
         method: "PUT",
-        body: JSON.stringify({ rating: cleanRating, ratingComment: cleanComment }),
+        body: JSON.stringify({
+          rating: cleanRating,
+          ratingComment: cleanComment,
+          ...(cleanAttachments.length > 0 ? { attachments: cleanAttachments } : {}),
+        }),
       });
       const normalized = normalizeApiOrder(updated);
       setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...normalized } : o)));

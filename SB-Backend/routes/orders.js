@@ -213,8 +213,8 @@ router.get("/", async (req, res) => {
       if (clauses.length > 0) sql += ` WHERE ` + clauses.join(" OR ");
     }
 
-    sql += ` ORDER BY created_at DESC`;
     const [orders] = await pool.query(sql, params);
+    orders.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     const [items] = await pool.query(`SELECT * FROM order_items`);
     const itemMap = {};
     for (const it of items) {
@@ -517,6 +517,43 @@ router.put("/:id", async (req, res) => {
 
     const [updated] = await pool.query(`SELECT * FROM orders WHERE id = ?`, [orderId]);
     const [items] = await pool.query(`SELECT * FROM order_items WHERE order_id = ?`, [orderId]);
+
+    // Sync order rating & review (with attachments) into product_reviews for each product in the order
+    if (rating !== undefined) {
+      const reviewDate = new Date().toISOString().split("T")[0];
+      const reviewAtts = cleanAttachments.map((a) => ({
+        url: a.dataUrl,
+        type: a.type,
+        name: a.name,
+      }));
+      const seenProducts = new Set();
+      for (const it of items) {
+        if (!it.product_id || seenProducts.has(it.product_id)) continue;
+        seenProducts.add(it.product_id);
+        const revId = `REV-${orderId}-${it.product_id}`;
+        await pool
+          .query(
+            `INSERT INTO product_reviews (id, product_id, customer_name, customer_email, rating, review_date, comment, attachments)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE
+               rating = VALUES(rating),
+               review_date = VALUES(review_date),
+               comment = VALUES(comment),
+               attachments = VALUES(attachments)`,
+            [
+              revId,
+              it.product_id,
+              o.customer_name || "Customer",
+              o.email || "",
+              Math.min(5, Math.max(1, Number(rating) || 5)),
+              reviewDate,
+              String(ratingComment || "").trim(),
+              reviewAtts.length > 0 ? JSON.stringify(reviewAtts) : null,
+            ]
+          )
+          .catch(() => {});
+      }
+    }
     const [redRows] = await pool
       .query(
         `SELECT c.code AS coupon_code

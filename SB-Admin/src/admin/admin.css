@@ -1346,6 +1346,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  vertical-align: middle;
+  margin: 0 auto;
   gap: 0.45rem;
   padding: 0.42rem 0.85rem;
   font-size: 0.78rem;
@@ -1367,6 +1369,11 @@
 }
 .order-view-details-btn:active {
   transform: translateY(0);
+}
+.order-view-details-btn span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .order-modal-backdrop {
