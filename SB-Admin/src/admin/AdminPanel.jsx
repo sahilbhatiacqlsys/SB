@@ -2086,30 +2086,6 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
           </button>
         </div>
       </form>
-      {productToast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "1.5rem",
-            right: "1.5rem",
-            zIndex: 9999,
-            background: "rgba(239, 68, 68, 0.95)",
-            color: "#fff",
-            padding: "0.85rem 1.25rem",
-            borderRadius: "10px",
-            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-            fontWeight: 600,
-            fontSize: "0.88rem",
-            maxWidth: "380px",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
-          <span>⚠️</span>
-          <span>{productToast}</span>
-        </div>
-      )}
     </div>
   );
 }
@@ -2645,30 +2621,6 @@ function ProductDetailsSubpage({ productsList, isLoading = false }) {
               ›
             </button>
           )}
-        </div>
-      )}
-      {productToast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "1.5rem",
-            right: "1.5rem",
-            zIndex: 9999,
-            background: "rgba(239, 68, 68, 0.95)",
-            color: "#fff",
-            padding: "0.85rem 1.25rem",
-            borderRadius: "10px",
-            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-            fontWeight: 600,
-            fontSize: "0.88rem",
-            maxWidth: "380px",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
-          <span>⚠️</span>
-          <span>{productToast}</span>
         </div>
       )}
     </div>
@@ -3739,30 +3691,6 @@ function ProductReviewsSubpage({ productsList, onDeleteReview, onAddReviews, isL
               </button>
             </div>
           </div>
-        </div>
-      )}
-      {productToast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "1.5rem",
-            right: "1.5rem",
-            zIndex: 9999,
-            background: "rgba(239, 68, 68, 0.95)",
-            color: "#fff",
-            padding: "0.85rem 1.25rem",
-            borderRadius: "10px",
-            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-            fontWeight: 600,
-            fontSize: "0.88rem",
-            maxWidth: "380px",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
-          <span>⚠️</span>
-          <span>{productToast}</span>
         </div>
       )}
     </div>
@@ -5093,30 +5021,6 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct, 
           </button>
         </div>
       </form>
-      {productToast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "1.5rem",
-            right: "1.5rem",
-            zIndex: 9999,
-            background: "rgba(239, 68, 68, 0.95)",
-            color: "#fff",
-            padding: "0.85rem 1.25rem",
-            borderRadius: "10px",
-            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-            fontWeight: 600,
-            fontSize: "0.88rem",
-            maxWidth: "380px",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
-          <span>⚠️</span>
-          <span>{productToast}</span>
-        </div>
-      )}
     </div>
   );
 }
@@ -5626,30 +5530,6 @@ function CategoryFormSubpage({ categoriesList, onSaveCategory, isLoading = false
           </button>
         </div>
       </form>
-      {productToast && (
-        <div
-          style={{
-            position: "fixed",
-            bottom: "1.5rem",
-            right: "1.5rem",
-            zIndex: 9999,
-            background: "rgba(239, 68, 68, 0.95)",
-            color: "#fff",
-            padding: "0.85rem 1.25rem",
-            borderRadius: "10px",
-            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.45)",
-            fontWeight: 600,
-            fontSize: "0.88rem",
-            maxWidth: "380px",
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-          }}
-        >
-          <span>⚠️</span>
-          <span>{productToast}</span>
-        </div>
-      )}
     </div>
   );
 }
@@ -9865,6 +9745,7 @@ export default function AdminPanel() {
           <span>{productToast}</span>
         </div>
       )}
+
     </div>
   );
 }

@@ -47,6 +47,22 @@ function CheckoutContent() {
   const [paymentMode, setPaymentMode] = useState("upi"); // 'upi', 'card', 'cod'
   const [upiId, setUpiId] = useState("customer@okhdfcbank");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [pendingNavUrl, setPendingNavUrl] = useState(null);
+
+  useEffect(() => {
+    if (isProcessing) return;
+    const handleDocumentClick = (e) => {
+      const anchor = e.target.closest("a[href]");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || !href.startsWith("/") || href.startsWith("/checkout") || anchor.target === "_blank") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingNavUrl(href);
+    };
+    document.addEventListener("click", handleDocumentClick, true);
+    return () => document.removeEventListener("click", handleDocumentClick, true);
+  }, [isProcessing]);
 
   // In-Page Add Address Modal State
   const [showAddressModal, setShowAddressModal] = useState(false);
@@ -834,6 +850,79 @@ function CheckoutContent() {
         </div>,
         document.body
       )}
+
+      {/* Leave Checkout Confirmation Modal */}
+      {pendingNavUrl &&
+        createPortal(
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(10, 14, 26, 0.7)",
+              backdropFilter: "blur(6px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 9999,
+              padding: "1rem",
+            }}
+            onClick={() => setPendingNavUrl(null)}
+          >
+            <div
+              className="glass-panel"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                width: "100%",
+                maxWidth: "400px",
+                borderRadius: "20px",
+                padding: "1.75rem",
+                background: "linear-gradient(145deg, rgba(15, 20, 36, 0.98), rgba(20, 27, 48, 0.98))",
+                border: "1px solid rgba(139, 92, 246, 0.35)",
+                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.7)",
+                textAlign: "center",
+              }}
+            >
+              <div style={{ fontSize: "2.25rem", marginBottom: "0.75rem" }}>⚠️</div>
+              <h3 style={{ color: "#fff", fontSize: "1.2rem", marginBottom: "0.5rem" }}>
+                Leave Checkout?
+              </h3>
+              <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", lineHeight: 1.5, marginBottom: "1.5rem" }}>
+                You are in the middle of checkout. Do you want to stay here or leave this page?
+              </p>
+              <div style={{ display: "flex", gap: "0.75rem" }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setPendingNavUrl(null)}
+                  style={{ flex: 1, padding: "0.75rem", justifyContent: "center" }}
+                >
+                  Stay Here
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = pendingNavUrl;
+                    setPendingNavUrl(null);
+                    navigate(target);
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: "0.75rem",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.06)",
+                    border: "1px solid var(--border)",
+                    color: "#fff",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Leave
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

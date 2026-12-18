@@ -60,8 +60,19 @@ export default function LoginPage() {
     }
   };
 
+  const hasUnsavedLoginInput = Boolean(
+    phone.trim() ||
+    otp.some(Boolean) ||
+    fullName.trim() ||
+    email.trim() ||
+    regPassword ||
+    loginPassword ||
+    newPassword ||
+    confirmPassword
+  );
+
   useEffect(() => {
-    if (user || (!hasUnsavedLoginInput && step === 1)) return;
+    if (user) return;
     const handleDocumentClick = (e) => {
       const anchor = e.target.closest("a[href]");
       if (!anchor) return;
@@ -73,7 +84,7 @@ export default function LoginPage() {
     };
     document.addEventListener("click", handleDocumentClick, true);
     return () => document.removeEventListener("click", handleDocumentClick, true);
-  }, [user, hasUnsavedLoginInput, step]);
+  }, [user]);
 
   const handlePhoneSubmit = async (e) => {
     e.preventDefault();
@@ -307,15 +318,15 @@ export default function LoginPage() {
                 : "Enter your mobile number to access your orders. Quick and secure."
             ) : step === 2 ? (
               <span>
-                Enter the 4-digit code sent to <strong style={{ color: "#fff" }}>+91 ••••••{phone.slice(-4)}</strong>
+                Enter the 4-digit code sent to <strong style={{ color: "#fff" }}>+91 ******{phone.slice(-4)}</strong>
               </span>
             ) : step === "password" ? (
               <span>
-                Welcome back! Enter password for <strong style={{ color: "#fff" }}>+91 ••••••{phone.slice(-4)}</strong>
+                Welcome back! Enter password for <strong style={{ color: "#fff" }}>+91 ******{phone.slice(-4)}</strong>
               </span>
             ) : step === "reset" ? (
               <span>
-                Create a new password (minimum 6 characters) for <strong style={{ color: "#fff", whiteSpace: "nowrap" }}>+91 ••••••{phone.slice(-4)}</strong>
+                Create a new password (minimum 6 characters) for <strong style={{ color: "#fff", whiteSpace: "nowrap" }}>+91 ******{phone.slice(-4)}</strong>
               </span>
             ) : (
               <span>
@@ -960,7 +971,7 @@ export default function LoginPage() {
                 onClick={() => setPendingNavUrl(null)}
                 style={{ flex: 1, padding: "0.75rem", justifyContent: "center" }}
               >
-                Stay &amp; Complete
+                Stay
               </button>
               <button
                 type="button"
