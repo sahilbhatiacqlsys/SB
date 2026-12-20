@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import DOMPurify from "dompurify";
 import { apiFetch } from "../api/client";
 
 // The 3 required pages: Terms and Conditions, Privacy Policy, About Us
@@ -123,13 +124,16 @@ Founded in 2024 by acoustic engineers and industrial designers, SB was created w
 function renderMultiFormatText(raw) {
   if (!raw) return <p style={{ color: "var(--text-muted)", fontStyle: "italic" }}>No content entered yet.</p>;
 
-  // Check if string contains HTML tags
-  const hasHtml = /<\/?(h[1-6]|p|div|ul|ol|li|strong|b|em|i|blockquote|pre|code|a|br|hr)[\s>]/i.test(raw);
+  // Check if string contains pure HTML (not mixed with markdown bold/headings/lists)
+  const hasHtml =
+    /<\/?(h[1-6]|p|ul|ol|li|strong|b|em|i|blockquote|pre|code|a|br|hr)[\s>]/i.test(raw) &&
+    !/^(#|\*|-|\d+\.|>)\s/m.test(raw) &&
+    !/\*\*[^*]+\*\*/.test(raw);
   if (hasHtml) {
     return (
       <div
         className="cms-preview-rendered"
-        dangerouslySetInnerHTML={{ __html: raw }}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(raw) }}
       />
     );
   }
@@ -141,6 +145,8 @@ function renderMultiFormatText(raw) {
   let listType = null;
   let inCodeBlock = false;
   let codeBlockLines = [];
+  let align = null;
+  const alignStyle = () => (align ? { textAlign: align } : undefined);
 
   const flushList = () => {
     if (currentList.length > 0) {
@@ -167,7 +173,7 @@ function renderMultiFormatText(raw) {
 
   const formatInline = (text) => {
     if (!text) return "";
-    const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g);
+    const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|<u>.*?<\/u>|\[[^\]]+\]\([^)]+\))/gi);
     return parts.map((part, i) => {
       if (!part) return null;
       if (part.startsWith("`") && part.endsWith("`")) {
@@ -178,6 +184,9 @@ function renderMultiFormatText(raw) {
       }
       if (part.startsWith("*") && part.endsWith("*")) {
         return <em key={i}>{part.slice(1, -1)}</em>;
+      }
+      if (/^<u>.*<\/u>$/i.test(part)) {
+        return <u key={i}>{formatInline(part.slice(3, -4))}</u>;
       }
       const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       if (linkMatch) {
@@ -193,6 +202,28 @@ function renderMultiFormatText(raw) {
 
   lines.forEach((line, index) => {
     const trimmed = line.trim();
+
+    const alignOpen = trimmed.match(/^<div\s+style=["']text-align\s*:\s*(left|center|right)["']\s*>$/i);
+    if (alignOpen) {
+      flushList();
+      align = alignOpen[1].toLowerCase();
+      return;
+    }
+    if (/^<\/div>$/i.test(trimmed) && align) {
+      flushList();
+      align = null;
+      return;
+    }
+    const singleLineAlign = trimmed.match(/^<div\s+style=["']text-align\s*:\s*(left|center|right)["']\s*>(.*)<\/div>$/i);
+    if (singleLineAlign) {
+      flushList();
+      elements.push(
+        <p key={`p-align-${index}`} style={{ textAlign: singleLineAlign[1].toLowerCase() }}>
+          {formatInline(singleLineAlign[2])}
+        </p>
+      );
+      return;
+    }
 
     if (trimmed.startsWith("```")) {
       flushList();
@@ -223,24 +254,24 @@ function renderMultiFormatText(raw) {
 
     if (trimmed.startsWith("# ")) {
       flushList();
-      elements.push(<h1 key={`h1-${index}`}>{formatInline(trimmed.substring(2))}</h1>);
+      elements.push(<h1 key={`h1-${index}`} style={alignStyle()}>{formatInline(trimmed.substring(2))}</h1>);
       return;
     }
     if (trimmed.startsWith("## ")) {
       flushList();
-      elements.push(<h2 key={`h2-${index}`}>{formatInline(trimmed.substring(3))}</h2>);
+      elements.push(<h2 key={`h2-${index}`} style={alignStyle()}>{formatInline(trimmed.substring(3))}</h2>);
       return;
     }
     if (trimmed.startsWith("### ")) {
       flushList();
-      elements.push(<h3 key={`h3-${index}`}>{formatInline(trimmed.substring(4))}</h3>);
+      elements.push(<h3 key={`h3-${index}`} style={alignStyle()}>{formatInline(trimmed.substring(4))}</h3>);
       return;
     }
 
     if (trimmed.startsWith("> ")) {
       flushList();
       elements.push(
-        <blockquote key={`bq-${index}`}>
+        <blockquote key={`bq-${index}`} style={alignStyle()}>
           {formatInline(trimmed.substring(2))}
         </blockquote>
       );
@@ -267,7 +298,7 @@ function renderMultiFormatText(raw) {
     }
 
     flushList();
-    elements.push(<p key={`p-${index}`}>{formatInline(line)}</p>);
+    elements.push(<p key={`p-${index}`} style={alignStyle()}>{formatInline(line)}</p>);
   });
 
   flushList();
@@ -341,6 +372,26 @@ export default function ContentCMSPage() {
         start + prefix.length + selectedText.length
       );
     }, 0);
+  };
+
+  const handleToggleStatus = async (page) => {
+    const nextStatus = page.status === "published" ? "draft" : "published";
+    // Optimistically update UI
+    setPages((prev) =>
+      prev.map((p) => (p.id === page.id ? { ...p, status: nextStatus } : p))
+    );
+    try {
+      const updated = await apiFetch(`/cms/${encodeURIComponent(page.id)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setPages((prev) => prev.map((p) => (p.id === page.id ? updated : p)));
+    } catch {
+      // Revert on failure
+      setPages((prev) =>
+        prev.map((p) => (p.id === page.id ? { ...p, status: page.status } : p))
+      );
+    }
   };
 
   const handleSave = async (e) => {
@@ -443,10 +494,51 @@ export default function ContentCMSPage() {
                 </div>
               </div>
 
-              <span className={`status-badge status-${page.status === "published" ? "active" : "draft"}`}>
-                <span className="status-dot" />
-                {page.status.toUpperCase()}
-              </span>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.45rem" }}>
+                <span className={`status-badge status-${page.status === "published" ? "active" : "draft"}`}>
+                  <span className="status-dot" />
+                  {page.status === "published" ? "VISIBLE" : "HIDDEN"}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={page.status === "published"}
+                  onClick={() => handleToggleStatus(page)}
+                  title={
+                    page.status === "published"
+                      ? "Click to hide this page from the website"
+                      : "Click to show this page on the website"
+                  }
+                  style={{
+                    width: "44px",
+                    height: "24px",
+                    borderRadius: "999px",
+                    border: "1px solid rgba(255,255,255,0.12)",
+                    background:
+                      page.status === "published"
+                        ? "linear-gradient(135deg, #10b981, #059669)"
+                        : "rgba(255,255,255,0.12)",
+                    position: "relative",
+                    cursor: "pointer",
+                    transition: "background 0.2s ease",
+                    padding: 0,
+                  }}
+                >
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: "2px",
+                      left: page.status === "published" ? "22px" : "2px",
+                      width: "18px",
+                      height: "18px",
+                      borderRadius: "50%",
+                      background: "#fff",
+                      boxShadow: "0 1px 4px rgba(0,0,0,0.35)",
+                      transition: "left 0.2s ease",
+                    }}
+                  />
+                </button>
+              </div>
             </div>
 
             <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary, #94a3b8)", lineHeight: 1.5 }}>
@@ -608,6 +700,39 @@ export default function ContentCMSPage() {
                           onClick={() => insertFormatting("*", "*", "Italic Text")}
                         >
                           <em>I</em>
+                        </button>
+                        <button
+                          type="button"
+                          className="cms-tool-btn"
+                          title="Underline text (<u>underline</u>)"
+                          onClick={() => insertFormatting("<u>", "</u>", "Underlined Text")}
+                        >
+                          <span style={{ textDecoration: "underline" }}>U</span>
+                        </button>
+                        <div className="cms-tool-divider" />
+                        <button
+                          type="button"
+                          className="cms-tool-btn"
+                          title="Align Left"
+                          onClick={() => insertFormatting('<div style="text-align:left">\n', "\n</div>", "Left aligned text")}
+                        >
+                          ≡L
+                        </button>
+                        <button
+                          type="button"
+                          className="cms-tool-btn"
+                          title="Align Center"
+                          onClick={() => insertFormatting('<div style="text-align:center">\n', "\n</div>", "Centered text")}
+                        >
+                          ≡C
+                        </button>
+                        <button
+                          type="button"
+                          className="cms-tool-btn"
+                          title="Align Right"
+                          onClick={() => insertFormatting('<div style="text-align:right">\n', "\n</div>", "Right aligned text")}
+                        >
+                          ≡R
                         </button>
                         <div className="cms-tool-divider" />
                         <button

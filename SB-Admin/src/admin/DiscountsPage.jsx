@@ -2,6 +2,9 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { formatINR, formatCurrencyString, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
+import { EditIcon, PauseIcon, PlayIcon, TrashIcon } from "./ActionIcons";
+import { wrapTooltip } from "../utils/wrapTooltip";
+import Pagination, { usePagination } from "./Pagination";
 
 const formatDisplayDate = (isoStr) => {
   if (!isoStr) return "";
@@ -279,6 +282,8 @@ export default function DiscountsPage() {
     return true;
   });
 
+  const discountsPagination = usePagination(filteredDiscounts, 10);
+
   const handleCopyCode = (code) => {
     navigator.clipboard?.writeText(code);
     setCopiedCode(code);
@@ -447,7 +452,7 @@ export default function DiscountsPage() {
 
   const handleToggleStatus = async (id) => {
     const target = discounts.find((d) => d.id === id);
-    const nextStatus = target && target.status === "active" ? "expired" : "active";
+    const nextStatus = target && target.status === "active" ? "inactive" : "active";
     try {
       await apiFetch(`/coupons/${encodeURIComponent(id)}`, {
         method: "PUT",
@@ -641,29 +646,21 @@ export default function DiscountsPage() {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             style={{
-              background: "#151928",
+              background: "var(--bg-card)",
               color: statusFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius-md)",
-              padding: "0.45rem 2.2rem 0.45rem 0.85rem",
+              padding: "0.45rem 0.85rem",
               fontSize: "0.84rem",
               cursor: "pointer",
               outline: "none",
               fontWeight: statusFilter !== "all" ? 600 : 500,
-              appearance: "none",
-              WebkitAppearance: "none",
-              MozAppearance: "none",
-              backgroundImage:
-                "url(\"data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a78bfa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e\")",
-              backgroundRepeat: "no-repeat",
-              backgroundPosition: "right 0.75rem center",
-              backgroundSize: "0.9rem",
             }}
           >
-            <option value="all" style={{ background: "#111422", color: "#fff" }}>All</option>
-            <option value="active" style={{ background: "#111422", color: "#fff" }}>Active</option>
-            <option value="scheduled" style={{ background: "#111422", color: "#fff" }}>Schedule</option>
-            <option value="expired" style={{ background: "#111422", color: "#fff" }}>Expire</option>
+            <option value="all" style={{ background: "#1c1c1e", color: "#f5f5f7" }}>All</option>
+            <option value="active" style={{ background: "#1c1c1e", color: "#f5f5f7" }}>Active</option>
+            <option value="scheduled" style={{ background: "#1c1c1e", color: "#f5f5f7" }}>Schedule</option>
+            <option value="expired" style={{ background: "#1c1c1e", color: "#f5f5f7" }}>Expire</option>
           </select>
         </div>
       </div>
@@ -699,7 +696,7 @@ export default function DiscountsPage() {
                 </td>
               </tr>
             ) : (
-              filteredDiscounts.map((d) => {
+              discountsPagination.paginatedItems.map((d) => {
                 const usagePercent = Math.min(100, Math.round((d.usageCount / d.usageLimit) * 100));
                 return (
                   <tr key={d.id}>
@@ -794,37 +791,47 @@ export default function DiscountsPage() {
                       {d.startDate} → {d.endDate}
                     </td>
                     <td style={{ textAlign: "center" }}>
-                      <span
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStatus(d.id)}
+                        title={d.status === "active" ? "Click to set Inactive" : "Click to set Active"}
                         className={`status-badge status-${d.status === "active" ? "active" : d.status === "scheduled" ? "inactive" : "outstock"
                           }`}
-                        style={{ margin: "0 auto" }}
+                        style={{
+                          margin: "0 auto",
+                          cursor: "pointer",
+                          transition: "transform 0.15s ease, opacity 0.15s ease",
+                        }}
                       >
                         <span className="status-dot" />
                         {d.status.toUpperCase()}
-                      </span>
+                      </button>
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <div style={{ display: "inline-flex", gap: "0.4rem", justifyContent: "center" }}>
                         <button
                           className="row-action-btn"
                           title="Edit promotion"
+                          aria-label="Edit promotion"
                           onClick={() => navigate(`/discounts/edit/${d.id}`)}
                         >
-                          ✏️
+                          <EditIcon />
                         </button>
                         <button
                           className="row-action-btn"
                           title={d.status === "active" ? "Pause promotion" : "Activate promotion"}
+                          aria-label={d.status === "active" ? "Pause promotion" : "Activate promotion"}
                           onClick={() => handleToggleStatus(d.id)}
                         >
-                          {d.status === "active" ? "⏸️" : "▶️"}
+                          {d.status === "active" ? <PauseIcon /> : <PlayIcon />}
                         </button>
                         <button
                           className="row-action-btn delete"
                           title="Delete promotion"
+                          aria-label="Delete promotion"
                           onClick={() => handleDeleteClick(d)}
                         >
-                          🗑️
+                          <TrashIcon />
                         </button>
                       </div>
                     </td>
@@ -835,6 +842,14 @@ export default function DiscountsPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={discountsPagination.page}
+        totalItems={discountsPagination.totalItems}
+        pageSize={discountsPagination.pageSize}
+        onPageChange={discountsPagination.setPage}
+        onPageSizeChange={discountsPagination.setPageSize}
+      />
 
       {/* Create Promotional Discount Modal with Interactive Calendars & Bidirectional Validation */}
       {showAddModal && (
@@ -1462,11 +1477,26 @@ export default function DiscountsPage() {
                           <div style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>{r.customerPhone}</div>
                         </td>
                         <td style={{ textAlign: "left" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                            <span style={{ fontSize: "1.2rem" }}>{r.productImg || "📦"}</span>
-                            <div>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+                            {/^(https?:\/\/|data:image\/|\/)/i.test(String(r.productImg || "")) ? (
+                              <img
+                                src={r.productImg}
+                                alt={r.productName || "Product"}
+                                style={{
+                                  width: "36px",
+                                  height: "36px",
+                                  borderRadius: "8px",
+                                  objectFit: "cover",
+                                  flexShrink: 0,
+                                  border: "1px solid var(--border)",
+                                }}
+                              />
+                            ) : (
+                              <span style={{ fontSize: "1.2rem", flexShrink: 0 }}>{r.productImg || "📦"}</span>
+                            )}
+                            <div style={{ minWidth: 0 }}>
                               <div
-                                title={r.productName}
+                                title={wrapTooltip(r.productName)}
                                 style={{
                                   fontWeight: 600,
                                   color: "#fff",

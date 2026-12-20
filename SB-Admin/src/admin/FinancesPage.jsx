@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { formatINR, formatCurrencyString } from "../utils/currency";
+import Pagination, { usePagination } from "./Pagination";
 
 const getRelativeDate = (daysAgo) => {
   const date = new Date();
@@ -271,14 +272,76 @@ const parseNum = (str) => {
 export default function FinancesPage() {
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState([]);
+  const [gatewayFeeType, setGatewayFeeType] = useState("percent");
+  const [gatewayFeeValue, setGatewayFeeValue] = useState("");
+  const [savedGatewayFee, setSavedGatewayFee] = useState({ type: "percent", value: 0 });
+  const [gatewayFeeLoaded, setGatewayFeeLoaded] = useState(false);
+  const [gatewayFeeError, setGatewayFeeError] = useState("");
+  const [gatewayFeeSaving, setGatewayFeeSaving] = useState(false);
+  const [gatewayFeeSavedMsg, setGatewayFeeSavedMsg] = useState("");
 
-  useEffect(() => {
+  const loadFinances = () => {
     apiFetch("/finances")
       .then((data) => {
         if (Array.isArray(data)) setTransactions(data);
       })
       .catch(() => { });
+  };
+
+  useEffect(() => {
+    loadFinances();
+    apiFetch("/finances/gateway-fee")
+      .then((gf) => {
+        if (gf && (gf.type === "percent" || gf.type === "amount")) {
+          const val = Number(gf.value ?? 0);
+          setGatewayFeeType(gf.type);
+          setGatewayFeeValue(String(val));
+          setSavedGatewayFee({ type: gf.type, value: val });
+        }
+        setGatewayFeeLoaded(true);
+      })
+      .catch(() => {
+        setGatewayFeeLoaded(true);
+      });
   }, []);
+
+  const handleApplyGatewayFee = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setGatewayFeeSavedMsg("");
+    const trimmed = String(gatewayFeeValue ?? "").trim();
+    if (trimmed === "") {
+      setGatewayFeeError(
+        `Please enter gateway fee in ${gatewayFeeType === "percent" ? "Percentage (%)" : "Rupees (₹)"}`
+      );
+      return;
+    }
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num < 0) {
+      setGatewayFeeError("Enter a valid non-negative number");
+      return;
+    }
+    if (gatewayFeeType === "percent" && num > 100) {
+      setGatewayFeeError("Percentage fee cannot exceed 100%");
+      return;
+    }
+    setGatewayFeeError("");
+    setGatewayFeeSaving(true);
+    try {
+      const updated = await apiFetch("/finances/gateway-fee", {
+        method: "PUT",
+        body: JSON.stringify({ type: gatewayFeeType, value: num }),
+      });
+      setSavedGatewayFee({ type: updated.type, value: Number(updated.value) });
+      setGatewayFeeValue(String(updated.value));
+      setGatewayFeeSavedMsg("Applied to transactions!");
+      loadFinances();
+      setTimeout(() => setGatewayFeeSavedMsg(""), 2800);
+    } catch (err) {
+      setGatewayFeeError(err.message || "Failed to update gateway fee");
+    } finally {
+      setGatewayFeeSaving(false);
+    }
+  };
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
   // Period filter & Custom Range state
@@ -335,43 +398,88 @@ export default function FinancesPage() {
     if (timeFilter === "today") {
       return txnDate === todayStr;
     } else if (timeFilter === "7days") {
-      const d7 = new Date();
-      d7.setDate(d7.getDate() - 7);
-      return txnDate >= d7.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 7);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "14days") {
-      const d14 = new Date();
-      d14.setDate(d14.getDate() - 14);
-      return txnDate >= d14.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 14);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "1month") {
-      const d30 = new Date();
-      d30.setDate(d30.getDate() - 30);
-      return txnDate >= d30.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 30);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "3months") {
-      const d90 = new Date();
-      d90.setDate(d90.getDate() - 90);
-      return txnDate >= d90.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 90);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "6months") {
-      const d180 = new Date();
-      d180.setDate(d180.getDate() - 180);
-      return txnDate >= d180.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 180);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "1year") {
-      const d365 = new Date();
-      d365.setDate(d365.getDate() - 365);
-      return txnDate >= d365.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 365);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "2years") {
-      const d730 = new Date();
-      d730.setDate(d730.getDate() - 730);
-      return txnDate >= d730.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 730);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "3years") {
-      const d1095 = new Date();
-      d1095.setDate(d1095.getDate() - 1095);
-      return txnDate >= d1095.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 1095);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "custom") {
       if (!isCustomRangeValid) return true; // Show all when range incomplete
       return txnDate >= customStartDate && txnDate <= customEndDate;
     }
     return true;
   });
+
+  // Live dynamic gateway fee calculator (updates cards + table immediately as you type)
+  const activeFeeConfig = (() => {
+    const trimmed = String(gatewayFeeValue ?? "").trim();
+    const num = Number(trimmed);
+    const isValid =
+      trimmed !== "" &&
+      Number.isFinite(num) &&
+      num >= 0 &&
+      (gatewayFeeType !== "percent" || num <= 100);
+    if (isValid) {
+      return { type: gatewayFeeType, value: num };
+    }
+    return savedGatewayFee;
+  })();
+
+  const getTxnDynamicAmounts = (t) => {
+    const grossVal = parseNum(t.amount);
+    const storedFeeVal = Math.abs(parseNum(t.fee));
+    const storedNetVal = parseNum(t.net);
+    const st = String(t.status || "").toLowerCase();
+    const isCodTxn = Boolean(t.channel && t.channel.toLowerCase().includes("cod"));
+
+    if (t.type === "Sale" && !isCodTxn && st !== "cancelled" && st !== "cancel" && gatewayFeeLoaded) {
+      const feeAbs =
+        activeFeeConfig.type === "amount"
+          ? Math.round(Math.min(Math.max(0, grossVal), activeFeeConfig.value))
+          : Math.round(Math.max(0, grossVal) * (activeFeeConfig.value / 100));
+      return {
+        grossVal,
+        feeVal: feeAbs,
+        netVal: grossVal - feeAbs,
+        feeLabel: feeAbs === 0 ? "₹0" : `-${formatINR(feeAbs)}`,
+        netLabel: formatINR(grossVal - feeAbs),
+      };
+    }
+
+    return {
+      grossVal,
+      feeVal: storedFeeVal,
+      netVal: storedNetVal,
+      feeLabel: formatCurrencyString(t.fee),
+      netLabel: formatCurrencyString(t.net),
+    };
+  };
 
   // 2. Derive metrics dynamically from periodTxns (Preset or Custom Range)
   const currentFinancesData = (() => {
@@ -381,6 +489,7 @@ export default function FinancesPage() {
         netRevenue: "₹0",
         paidRevenue: "₹0",
         codRevenue: "₹0",
+        totalRefunds: "₹0",
         refundRatio: "0.00%",
         fees: "₹0",
         withdrawalBalance: "₹0",
@@ -394,12 +503,17 @@ export default function FinancesPage() {
     let txnRefundSum = 0;
 
     periodTxns.forEach((t) => {
-      const netVal = parseNum(t.net);
-      const feeVal = Math.abs(parseNum(t.fee));
-      const grossVal = parseNum(t.amount);
+      const { grossVal, feeVal, netVal } = getTxnDynamicAmounts(t);
 
       if (t.type === "Sale") {
-        if (t.channel && t.channel.toLowerCase().includes("cod")) {
+        const st = String(t.status || "").toLowerCase();
+        // Exclude cancelled orders from Net Revenue, Paid, COD, and Fees
+        if (st === "cancelled" || st === "cancel") return;
+        const isCodTxn = t.channel && t.channel.toLowerCase().includes("cod");
+        // Exclude pending (uncollected) COD orders from Net Revenue until delivered
+        if (isCodTxn && st === "pending") return;
+
+        if (isCodTxn) {
           txnCodSum += grossVal;
         } else {
           txnPaidSum += grossVal;
@@ -426,6 +540,7 @@ export default function FinancesPage() {
       netRevenue: formatINR(Math.max(0, txnNetSum)),
       paidRevenue: formatINR(Math.max(0, txnPaidSum)),
       codRevenue: formatINR(Math.max(0, txnCodSum)),
+      totalRefunds: formatINR(Math.max(0, txnRefundSum)),
       refundRatio: refundRatioPercent,
       fees: formatINR(Math.max(0, txnFeeSum)),
       withdrawalBalance: formatINR(calcWithdrawal),
@@ -434,7 +549,8 @@ export default function FinancesPage() {
 
   // 3. Transactions filtered by Period + Type + Search Query
   const filteredTxns = periodTxns.filter(t => {
-    // Type filter
+    // Type filter (hide Refund rows from default "all" transactions list)
+    if (typeFilter === "all" && String(t.type || "").toLowerCase() === "refund") return false;
     if (typeFilter !== "all" && t.type.toLowerCase() !== typeFilter.toLowerCase()) return false;
 
     // Search query
@@ -444,6 +560,8 @@ export default function FinancesPage() {
     }
     return true;
   });
+
+  const txnsPagination = usePagination(filteredTxns, 10);
 
   return (
     <div className="page-container">
@@ -554,6 +672,180 @@ export default function FinancesPage() {
             </button>
           ))}
         </div>
+
+        {/* Gateway Fee Config (% or ₹ — one required) */}
+        <form
+          onSubmit={handleApplyGatewayFee}
+          style={{
+            marginTop: "1rem",
+            paddingTop: "1rem",
+            borderTop: "1px solid rgba(255,255,255,0.08)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.75rem",
+            flexWrap: "wrap",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <span className="dashboard-filter-title" style={{ margin: 0 }}>
+              <span>⚡</span> Gateway Fee:
+            </span>
+
+            <div style={{ display: "inline-flex", gap: "0.45rem" }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setGatewayFeeType("percent");
+                  setGatewayFeeError("");
+                }}
+                style={{
+                  height: "34px",
+                  padding: "0 0.9rem",
+                  borderRadius: "9999px",
+                  fontSize: "0.82rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                  border:
+                    gatewayFeeType === "percent"
+                      ? "1px solid #bae6fd"
+                      : "1px solid rgba(255,255,255,0.14)",
+                  background:
+                    gatewayFeeType === "percent"
+                      ? "linear-gradient(135deg, #e0f2fe, #bae6fd)"
+                      : "rgba(255,255,255,0.06)",
+                  color: gatewayFeeType === "percent" ? "#0c4a6e" : "#e2e8f0",
+                  boxShadow:
+                    gatewayFeeType === "percent"
+                      ? "0 0 12px rgba(186, 230, 253, 0.3)"
+                      : "none",
+                }}
+              >
+                % Percent
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGatewayFeeType("amount");
+                  setGatewayFeeError("");
+                }}
+                style={{
+                  height: "34px",
+                  padding: "0 0.9rem",
+                  borderRadius: "9999px",
+                  fontSize: "0.82rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  transition: "all 0.2s ease",
+                  border:
+                    gatewayFeeType === "amount"
+                      ? "1px solid #bae6fd"
+                      : "1px solid rgba(255,255,255,0.14)",
+                  background:
+                    gatewayFeeType === "amount"
+                      ? "linear-gradient(135deg, #e0f2fe, #bae6fd)"
+                      : "rgba(255,255,255,0.06)",
+                  color: gatewayFeeType === "amount" ? "#0c4a6e" : "#e2e8f0",
+                  boxShadow:
+                    gatewayFeeType === "amount"
+                      ? "0 0 12px rgba(186, 230, 253, 0.3)"
+                      : "none",
+                }}
+              >
+                ₹ Rupees
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                background: "rgba(255,255,255,0.09)",
+                border: gatewayFeeError ? "1px solid #f87171" : "1px solid rgba(186, 230, 253, 0.35)",
+                borderRadius: "10px",
+                padding: "0 0.7rem",
+                height: "34px",
+                gap: "0.35rem",
+              }}
+            >
+              {gatewayFeeType === "amount" && (
+                <span style={{ color: "#bae6fd", fontSize: "0.86rem", fontWeight: 700 }}>₹</span>
+              )}
+              <input
+                type="number"
+                step="any"
+                min="0"
+                max={gatewayFeeType === "percent" ? "100" : undefined}
+                required
+                placeholder={gatewayFeeType === "percent" ? "e.g. 2" : "e.g. 50"}
+                value={gatewayFeeValue}
+                onChange={(e) => {
+                  setGatewayFeeValue(e.target.value);
+                  if (gatewayFeeError) setGatewayFeeError("");
+                }}
+                style={{
+                  width: "84px",
+                  background: "transparent",
+                  border: "none",
+                  outline: "none",
+                  color: "#fff",
+                  fontSize: "0.88rem",
+                  fontWeight: 600,
+                }}
+              />
+              {gatewayFeeType === "percent" && (
+                <span style={{ color: "#bae6fd", fontSize: "0.86rem", fontWeight: 700 }}>%</span>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={gatewayFeeSaving}
+              style={{
+                height: "34px",
+                padding: "0 1.15rem",
+                fontSize: "0.83rem",
+                fontWeight: 700,
+                borderRadius: "10px",
+                border: "1px solid #bbf7d0",
+                background: "linear-gradient(135deg, #f0fdf4, #bbf7d0)",
+                color: "#064e3b",
+                cursor: gatewayFeeSaving ? "not-allowed" : "pointer",
+                opacity: gatewayFeeSaving ? 0.7 : 1,
+                boxShadow: "0 2px 12px rgba(187, 247, 208, 0.28)",
+                transition: "all 0.2s ease",
+              }}
+            >
+              {gatewayFeeSaving ? "Applying..." : "✓ Apply Fee"}
+            </button>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+            <span
+              style={{
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                color: "#f87171",
+                background: "rgba(248, 113, 113, 0.14)",
+                padding: "4px 10px",
+                borderRadius: "9999px",
+              }}
+            >
+              Active: {activeFeeConfig.type === "amount" ? `₹${activeFeeConfig.value}` : `${activeFeeConfig.value}%`}
+            </span>
+            {gatewayFeeSavedMsg && (
+              <span style={{ fontSize: "0.76rem", color: "#34d399", fontWeight: 600 }}>
+                ✓ {gatewayFeeSavedMsg}
+              </span>
+            )}
+            {gatewayFeeError && (
+              <span style={{ fontSize: "0.76rem", color: "#f87171", fontWeight: 600 }}>
+                ⚠️ {gatewayFeeError}
+              </span>
+            )}
+          </div>
+        </form>
       </div>
 
       {/* 5 Financial Metric Cards without subtext */}
@@ -660,6 +952,40 @@ export default function FinancesPage() {
           </div>
         </div>
 
+        {/* TOTAL REFUNDS */}
+        <div className="stat-card metric-card" style={{ borderLeft: "3px solid #f43f5e" }}>
+          <div className="stat-header">
+            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#fb7185" }}>
+              <span
+                style={{
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: "26px",
+                  height: "26px",
+                  minWidth: "26px",
+                  minHeight: "26px",
+                  borderRadius: "6px",
+                  background: "rgba(244, 63, 94, 0.15)",
+                  border: "1px solid rgba(244, 63, 94, 0.3)",
+                  fontSize: "0.85rem",
+                  lineHeight: "1",
+                  boxSizing: "border-box",
+                  padding: 0,
+                  margin: 0,
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                  ↩️
+                </span>
+              </span>
+              <span>TOTAL REFUNDS</span>
+            </span>
+          </div>
+          <div className="stat-value" style={{ color: "#fb7185", margin: "0.5rem 0 0" }}>
+            {currentFinancesData.totalRefunds}
+          </div>
+        </div>
+
         {/* REFUND RATIO */}
         <div className="stat-card metric-card" style={{ borderLeft: "3px solid #fbbf24" }}>
           <div className="stat-header">
@@ -720,7 +1046,9 @@ export default function FinancesPage() {
                   ⚡
                 </span>
               </span>
-              <span>GATEWAY FEES</span>
+              <span>
+                GATEWAY FEES ({activeFeeConfig.type === "amount" ? `₹${activeFeeConfig.value}` : `${activeFeeConfig.value}%`})
+              </span>
             </span>
           </div>
           <div className="stat-value" style={{ color: "#f87171", margin: "0.5rem 0 0" }}>
@@ -814,8 +1142,9 @@ export default function FinancesPage() {
                 </td>
               </tr>
             ) : (
-              filteredTxns.map(t => {
+              txnsPagination.paginatedItems.map(t => {
                 const isPositive = t.amount.startsWith("+");
+                const dyn = getTxnDynamicAmounts(t);
                 return (
                   <tr key={t.id}>
                     <td style={{ textAlign: "center" }}>
@@ -836,8 +1165,22 @@ export default function FinancesPage() {
                     <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
                       {t.date}
                     </td>
-                    <td style={{ textAlign: "center" }}>
-                      <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.88rem" }}>{t.title}</div>
+                    <td style={{ textAlign: "center", maxWidth: "280px" }}>
+                      <div
+                        title={t.title}
+                        style={{
+                          fontWeight: 600,
+                          color: "#fff",
+                          fontSize: "0.88rem",
+                          maxWidth: "260px",
+                          margin: "0 auto",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {t.title}
+                      </div>
                       <span
                         style={{
                           fontSize: "0.7rem",
@@ -871,14 +1214,19 @@ export default function FinancesPage() {
                       {formatCurrencyString(t.amount)}
                     </td>
                     <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                      {formatCurrencyString(t.fee)}
+                      {dyn.feeLabel}
                     </td>
                     <td style={{ textAlign: "center", fontWeight: 700, color: "#fff", fontSize: "0.92rem" }}>
-                      {formatCurrencyString(t.net)}
+                      {dyn.netLabel}
                     </td>
                     <td style={{ textAlign: "center" }}>
                       <span
-                        className={`status-badge status-${t.status === "completed" ? "active" : "inactive"}`}
+                        className={`status-badge status-${t.status === "completed"
+                          ? "active"
+                          : t.status === "cancelled" || t.status === "cancel"
+                            ? "outstock"
+                            : "inactive"
+                          }`}
                       >
                         <span className="status-dot" />
                         {t.status.toUpperCase()}
@@ -891,6 +1239,13 @@ export default function FinancesPage() {
           </tbody>
         </table>
       </div>
+      <Pagination
+        page={txnsPagination.page}
+        totalItems={txnsPagination.totalItems}
+        pageSize={txnsPagination.pageSize}
+        onPageChange={txnsPagination.setPage}
+        onPageSizeChange={txnsPagination.setPageSize}
+      />
     </div>
   );
 }

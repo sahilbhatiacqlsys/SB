@@ -1,7 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatCurrencyString } from "../utils/currency";
 import { apiFetch } from "../api/client";
+import DeleteConfirmModal from "./DeleteConfirmModal";
+import { EyeIcon, TrashIcon } from "./ActionIcons";
+import Pagination, { usePagination } from "./Pagination";
 
 // Mock customer data
 export const INITIAL_CUSTOMERS = [
@@ -102,6 +105,24 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all"); // 'all' | 'active' | 'inactive'
+  const [customerToDelete, setCustomerToDelete] = useState(null);
+  const [isDeletingCustomer, setIsDeletingCustomer] = useState(false);
+
+  const handleConfirmDeleteCustomer = async () => {
+    if (!customerToDelete) return;
+    setIsDeletingCustomer(true);
+    try {
+      await apiFetch(`/customers/${encodeURIComponent(customerToDelete.id)}`, { method: "DELETE" });
+      if (setCustomers) {
+        setCustomers((prev) => prev.filter((c) => c.id !== customerToDelete.id));
+      }
+      setCustomerToDelete(null);
+    } catch (err) {
+      alert(err.message || "Failed to delete customer");
+    } finally {
+      setIsDeletingCustomer(false);
+    }
+  };
 
   const handleToggleStatus = (customer) => {
     const newStatus = customer.status === "active" ? "inactive" : "active";
@@ -118,12 +139,29 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
 
   // Dynamic counts for stat cards
   const totalCustomersCount = customers.length;
+  const onlineCustomersCount = customers.filter(c => Boolean(c.isOnline)).length;
   const activeCustomersCount = customers.filter(c => c.status === "active").length;
   const inactiveCustomersCount = customers.filter(c => c.status === "inactive" || c.status === "archived").length;
 
-  // Filter logic: search + status (All / Active / Inactive / Archived)
+  // Fetch immediately on mount + poll every 10s for live Online status
+  useEffect(() => {
+    if (!setCustomers) return;
+    const refresh = () => {
+      apiFetch("/customers")
+        .then((list) => {
+          if (Array.isArray(list)) setCustomers(list);
+        })
+        .catch(() => {});
+    };
+    refresh();
+    const interval = setInterval(refresh, 10000);
+    return () => clearInterval(interval);
+  }, [setCustomers]);
+
+  // Filter logic: search + status (All / Online / Active / Inactive)
   const filteredCustomers = customers.filter(c => {
-    if (statusFilter !== "all" && c.status !== statusFilter) return false;
+    if (statusFilter === "online" && !c.isOnline) return false;
+    if (statusFilter !== "all" && statusFilter !== "online" && c.status !== statusFilter) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const matchName = c.name.toLowerCase().includes(q);
@@ -135,6 +173,8 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
     }
     return true;
   });
+
+  const customersPagination = usePagination(filteredCustomers, 10);
 
   return (
     <div className="page-container">
@@ -151,8 +191,11 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
         </div>
       </div>
 
-      {/* 3 Metric Stat Cards: Identical icon box styling as other pages, without vs and % */}
-      <div className="stats-row stats-row-3">
+      {/* 4 Metric Stat Cards including Live Online Customers */}
+      <div
+        className="stats-row"
+        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}
+      >
         {/* TOTAL CUSTOMERS */}
         <div className="stat-card" style={{ borderLeft: "3px solid var(--purple)" }}>
           <div className="stat-header">
@@ -166,8 +209,7 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
                   minWidth: "26px",
                   minHeight: "26px",
                   borderRadius: "6px",
-                  background: "rgba(139, 92, 246, 0.15)",
-                  border: "1px solid rgba(139, 92, 246, 0.3)",
+                  background: "rgba(10, 132, 255, 0.14)",
                   fontSize: "0.85rem",
                   lineHeight: "1",
                   boxSizing: "border-box",
@@ -184,6 +226,52 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
           </div>
           <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isLoading ? "..." : totalCustomersCount}</div>
           <div className="stat-period" style={{ marginTop: "0.25rem" }}>All registered accounts</div>
+        </div>
+
+        {/* ONLINE CUSTOMERS */}
+        <div
+          className="stat-card"
+          onClick={() => setStatusFilter((prev) => (prev === "online" ? "all" : "online"))}
+          title="Click to filter online customers"
+          style={{
+            borderLeft: "3px solid #30d158",
+            cursor: "pointer",
+            outline: statusFilter === "online" ? "1px solid rgba(48, 209, 88, 0.5)" : "none",
+          }}
+        >
+          <div className="stat-header">
+            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#30d158" }}>
+              <span
+                style={{
+                  display: "inline-grid",
+                  placeItems: "center",
+                  width: "26px",
+                  height: "26px",
+                  minWidth: "26px",
+                  minHeight: "26px",
+                  borderRadius: "6px",
+                  background: "rgba(48, 209, 88, 0.14)",
+                  lineHeight: "1",
+                  boxSizing: "border-box",
+                  padding: 0,
+                  margin: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: "10px",
+                    height: "10px",
+                    borderRadius: "50%",
+                    background: "#30d158",
+                    display: "inline-block",
+                  }}
+                />
+              </span>
+              <span>ONLINE NOW</span>
+            </span>
+          </div>
+          <div className="stat-value" style={{ color: "#30d158", margin: "0.5rem 0 0" }}>{isLoading ? "..." : onlineCustomersCount}</div>
+          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Active in last 5 mins</div>
         </div>
 
         {/* ACTIVE CUSTOMER */}
@@ -297,8 +385,9 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
             }}
           >
             <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
-            <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
-            <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
+            <option value="online" style={{ background: "#1c1c1e", color: "#30d158" }}>Online Now</option>
+            <option value="active" style={{ background: "#1c1c1e", color: "#f5f5f7" }}>Active</option>
+            <option value="inactive" style={{ background: "#1c1c1e", color: "#f5f5f7" }}>Inactive</option>
           </select>
         </div>
       </div>
@@ -326,22 +415,40 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
                 </td>
               </tr>
             ) : (
-              filteredCustomers.map(c => (
+              customersPagination.paginatedItems.map(c => (
                 <tr key={c.id}>
-                  {/* Left-aligned customer profile name & avatar */}
+                  {/* Left-aligned customer profile name & avatar with live Online dot */}
                   <td style={{ textAlign: "left", paddingLeft: "1.25rem" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                      <img
-                        src={c.avatar}
-                        alt={c.name}
-                        style={{
-                          width: "36px",
-                          height: "36px",
-                          borderRadius: "50%",
-                          objectFit: "cover",
-                          border: "1px solid var(--border-purple)",
-                        }}
-                      />
+                      <div style={{ position: "relative", width: "36px", height: "36px", flexShrink: 0 }}>
+                        <img
+                          src={c.avatar}
+                          alt={c.name}
+                          style={{
+                            width: "36px",
+                            height: "36px",
+                            borderRadius: "50%",
+                            objectFit: "cover",
+                            border: "1px solid var(--border)",
+                            display: "block",
+                          }}
+                        />
+                        {c.isOnline && (
+                          <span
+                            title="Online now"
+                            style={{
+                              position: "absolute",
+                              right: "0px",
+                              bottom: "0px",
+                              width: "10px",
+                              height: "10px",
+                              borderRadius: "50%",
+                              background: "#30d158",
+                              border: "2px solid #1c1c1e",
+                            }}
+                          />
+                        )}
+                      </div>
                       <div>
                         <div style={{ fontWeight: 600, color: "#fff" }}>{c.name}</div>
                         <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
@@ -385,18 +492,33 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
                     </span>
                   </td>
 
-                  {/* Center aligned Actions: View Details button only (archive button removed) */}
+                  {/* Center aligned Actions: View Details + Delete */}
                   <td style={{ textAlign: "center" }}>
-                    <button
-                      type="button"
-                      className="order-view-details-btn"
-                      title="View Customer Details Subpage"
-                      onClick={() => navigate(`/customers/${encodeURIComponent(c.id)}`)}
-                      style={{ margin: "0 auto" }}
-                    >
-                      <span>👁</span>
-                      <span>View Details</span>
-                    </button>
+                    <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}>
+                      <button
+                        type="button"
+                        className="order-view-details-btn"
+                        title="View customer details"
+                        aria-label="View customer details"
+                        onClick={() => navigate(`/customers/${encodeURIComponent(c.id)}`)}
+                      >
+                        <span><EyeIcon /></span>
+                      </button>
+                      <button
+                        type="button"
+                        className="order-view-details-btn"
+                        title="Delete customer"
+                        aria-label="Delete customer"
+                        onClick={() => setCustomerToDelete(c)}
+                        style={{
+                          color: "#f87171",
+                          borderColor: "rgba(248, 113, 113, 0.3)",
+                          background: "rgba(248, 113, 113, 0.08)",
+                        }}
+                      >
+                        <span><TrashIcon /></span>
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -404,6 +526,24 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={customersPagination.page}
+        totalItems={customersPagination.totalItems}
+        pageSize={customersPagination.pageSize}
+        onPageChange={customersPagination.setPage}
+        onPageSizeChange={customersPagination.setPageSize}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(customerToDelete)}
+        title="Delete Customer?"
+        itemLabel={customerToDelete ? `${customerToDelete.name} (${customerToDelete.id})` : ""}
+        description="This customer profile and saved addresses will be permanently removed."
+        isDeleting={isDeletingCustomer}
+        onCancel={() => setCustomerToDelete(null)}
+        onConfirm={handleConfirmDeleteCustomer}
+      />
     </div>
   );
 }

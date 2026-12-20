@@ -1,0 +1,3 @@
+# Block all search engine bots from indexing the private Admin Panel
+User-agent: *
+Disallow: /

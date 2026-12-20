@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { EditIcon, PauseIcon, PlayIcon, TrashIcon } from "./ActionIcons";
+import Pagination, { usePagination } from "./Pagination";
 
 const INITIAL_BROADCASTS = [
   {
@@ -74,7 +76,9 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
               ...n,
               targetLabel: n.target || "All App Users",
               sentBy: "Admin John",
-              reach: String(n.sentCount || 1240),
+              reach: String(n.sentCount ?? 0),
+              clickCount: Number(n.clickCount ?? 0),
+              status: String(n.status || "active").toLowerCase() === "inactive" ? "inactive" : "active",
               link: n.targetRoute || "/shop",
             }))
           );
@@ -85,6 +89,7 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [showComposeModal, setShowComposeModal] = useState(false);
+  const [editingNotif, setEditingNotif] = useState(null);
   const [successToast, setSuccessToast] = useState("");
 
   // Form State
@@ -105,44 +110,115 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
     return true;
   });
 
+  const broadcastsPagination = usePagination(filteredBroadcasts, 10);
+
+  const handleEditClick = (notif) => {
+    setEditingNotif(notif);
+    setFormData({
+      title: notif.title || "",
+      message: notif.message || "",
+      type: notif.type || "offer",
+      target: notif.target || "all",
+      link: notif.link || "",
+    });
+    setShowComposeModal(true);
+  };
+
+  const handleToggleStatus = async (id) => {
+    const target = broadcasts.find((b) => b.id === id);
+    const currentStatus = String(target?.status || "active").toLowerCase();
+    const nextStatus = currentStatus === "inactive" ? "active" : "inactive";
+    setBroadcasts((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, status: nextStatus } : b))
+    );
+    try {
+      await apiFetch(`/notifications/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      setSuccessToast(`Notification marked as ${nextStatus.toUpperCase()}`);
+      setTimeout(() => setSuccessToast(""), 2500);
+    } catch {
+      setBroadcasts((prev) =>
+        prev.map((b) => (b.id === id ? { ...b, status: currentStatus } : b))
+      );
+    }
+  };
+
   const handleSendNotification = async (e) => {
     e.preventDefault();
     if (!formData.title.trim() || !formData.message.trim()) return;
 
+    if (editingNotif) {
+      try {
+        const updated = await apiFetch(`/notifications/${encodeURIComponent(editingNotif.id)}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            title: formData.title.trim(),
+            message: formData.message.trim(),
+            type: formData.type,
+            targetRoute: formData.link.trim() || "/shop",
+          }),
+        });
+        setBroadcasts((prev) =>
+          prev.map((b) =>
+            b.id === editingNotif.id
+              ? {
+                  ...b,
+                  title: updated.title,
+                  message: updated.message,
+                  type: updated.type,
+                  link: updated.targetRoute,
+                  status: updated.status === "inactive" ? "inactive" : "active",
+                }
+              : b
+          )
+        );
+        setSuccessToast("Notification updated successfully!");
+        setTimeout(() => setSuccessToast(""), 3000);
+      } catch {}
+      setEditingNotif(null);
+      setShowComposeModal(false);
+      return;
+    }
+
     const targetLabels = {
-      all: "All App & Web Users (3,240)",
-      customers: "Active Customers (2,890)",
-      vip: "VIP Members (420)",
-      abandoned: "Cart Abandoners (184)",
+      all: "All Users",
+      customers: "Active Customers",
+      vip: "VIP Members",
+      abandoned: "Cart Abandoners",
     };
 
-    const newBroadcast = {
-      id: `NOTIF-B${broadcasts.length + 1}`,
-      title: formData.title.trim(),
-      message: formData.message.trim(),
-      type: formData.type,
-      target: formData.target,
-      targetLabel: targetLabels[formData.target] || "All Users",
-      sentAt: "Just now",
-      sentBy: "Admin John",
-      status: "delivered",
-      reach: formData.target === "vip" ? "420" : formData.target === "abandoned" ? "184" : "3,240",
-      openRate: "0.0%",
-      link: formData.link.trim(),
-    };
-
+    let created = null;
     try {
-      await apiFetch("/notifications", {
+      created = await apiFetch("/notifications", {
         method: "POST",
         body: JSON.stringify({
           title: formData.title.trim(),
           message: formData.message.trim(),
           type: formData.type,
-          target: targetLabels[formData.target] || "All App Users",
+          target: targetLabels[formData.target] || "All Users",
           targetRoute: formData.link.trim() || "/shop",
         }),
       });
     } catch {}
+
+    const newBroadcast = {
+      id: created?.id || `NOTIF-B${Date.now()}`,
+      title: created?.title || formData.title.trim(),
+      message: created?.message || formData.message.trim(),
+      type: created?.type || formData.type,
+      target: formData.target,
+      targetLabel: created?.target || targetLabels[formData.target] || "All Users",
+      sentAt: created?.sentAt || "Just now",
+      sentBy: "Admin John",
+      status: created?.status || "sent",
+      reach: String(created?.sentCount ?? 0),
+      sentCount: Number(created?.sentCount ?? 0),
+      clickCount: Number(created?.clickCount ?? 0),
+      openRate: created?.openRate || "0.0%",
+      link: created?.targetRoute || formData.link.trim(),
+    };
 
     setBroadcasts([newBroadcast, ...broadcasts]);
 
@@ -174,10 +250,15 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
     setNotifToDelete(notif);
   };
 
-  const handleConfirmDelete = () => {
-    if (notifToDelete) {
-      setBroadcasts(broadcasts.filter(b => b.id !== notifToDelete.id));
-      setNotifToDelete(null);
+  const handleConfirmDelete = async () => {
+    if (!notifToDelete) return;
+    const idToDelete = notifToDelete.id;
+    setBroadcasts((prev) => prev.filter((b) => b.id !== idToDelete));
+    setNotifToDelete(null);
+    try {
+      await apiFetch(`/notifications/${encodeURIComponent(idToDelete)}`, { method: "DELETE" });
+    } catch {
+      // Ignore if already deleted
     }
   };
 
@@ -268,8 +349,10 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
               <span>TOTAL AUDIENCE REACH</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#38bdf8", margin: "0.5rem 0 0" }}>3,240</div>
-          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Subscribed device tokens</div>
+          <div className="stat-value" style={{ color: "#38bdf8", margin: "0.5rem 0 0" }}>
+            {broadcasts.reduce((sum, b) => sum + (Number(b.clickCount) || 0), 0).toLocaleString("en-IN")}
+          </div>
+          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Users who clicked</div>
         </div>
 
         <div className="stat-card" style={{ borderLeft: "3px solid #fbbf24" }}>
@@ -292,8 +375,15 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
               <span>AVG OPEN RATE</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>54.1%</div>
-          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Click-through rate</div>
+          <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>
+            {broadcasts.length > 0
+              ? `${(
+                  broadcasts.reduce((sum, b) => sum + (parseFloat(b.openRate) || 0), 0) /
+                  broadcasts.length
+                ).toFixed(1)}%`
+              : "0.0%"}
+          </div>
+          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Average open rate</div>
         </div>
       </div>
 
@@ -357,19 +447,20 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
               <th style={{ textAlign: "center", minWidth: "130px", whiteSpace: "nowrap" }}>Target Audience</th>
               <th style={{ textAlign: "center", minWidth: "140px", whiteSpace: "nowrap" }}>Sent Time</th>
               <th style={{ textAlign: "center", minWidth: "120px", whiteSpace: "nowrap" }}>Audience Reach</th>
-              <th style={{ textAlign: "center", minWidth: "110px", whiteSpace: "nowrap" }}>Actions</th>
+              <th style={{ textAlign: "center", minWidth: "110px", whiteSpace: "nowrap" }}>Status</th>
+              <th style={{ textAlign: "center", minWidth: "130px", whiteSpace: "nowrap" }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {filteredBroadcasts.length === 0 ? (
               <tr>
-                <td colSpan="6" style={{ textAlign: "center", padding: "3rem", color: "var(--text-muted)" }}>
+                <td colSpan="7" style={{ textAlign: "center", padding: "3rem", color: "var(--text-muted)" }}>
                   <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📢</div>
                   No broadcast notifications found matching your search.
                 </td>
               </tr>
             ) : (
-              filteredBroadcasts.map(b => (
+              broadcastsPagination.paginatedItems.map(b => (
                 <tr key={b.id}>
                   <td style={{ textAlign: "center", maxWidth: "340px" }}>
                     <div style={{ display: "inline-block", textAlign: "center" }}>
@@ -381,7 +472,15 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
                       </div>
                       {b.link && (
                         <div style={{ fontSize: "0.72rem", color: "var(--purple-light)", marginTop: "4px" }}>
-                          Target: {b.link}
+                          Target:{" "}
+                          <a
+                            href={/^https?:\/\//i.test(b.link) || b.link.startsWith("/") ? b.link : `https://${b.link}`}
+                            target={b.link.startsWith("/") ? undefined : "_blank"}
+                            rel={b.link.startsWith("/") ? undefined : "noopener noreferrer"}
+                            style={{ color: "var(--purple-light)", textDecoration: "underline" }}
+                          >
+                            {b.link}
+                          </a>
                         </div>
                       )}
                     </div>
@@ -414,26 +513,62 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
                     <div>{b.sentAt}</div>
                   </td>
 
-                  <td style={{ textAlign: "center", fontWeight: 700, color: "#fff" }}>
-                    {b.reach} users
+                  <td style={{ textAlign: "center" }}>
+                    <div style={{ fontWeight: 700, color: "#fff", fontSize: "0.9rem" }}>
+                      {Number(b.clickCount) || 0} / {Number(b.reach) || 0} {(Number(b.reach) || 0) === 1 ? "user" : "users"}
+                    </div>
+                    <div style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: "2px" }}>
+                      {(Number(b.clickCount) || 0) === 0 ? "No clicks yet" : `${b.openRate || "0.0%"} clicked`}
+                    </div>
                   </td>
 
                   <td style={{ textAlign: "center" }}>
                     <button
                       type="button"
-                      className="order-view-details-btn"
-                      title="Delete Notification Record"
-                      onClick={() => handleDeleteClick(b)}
+                      onClick={() => handleToggleStatus(b.id)}
+                      title={b.status === "inactive" ? "Click to set Active" : "Click to set Inactive"}
+                      className={`status-badge status-${b.status === "inactive" ? "outstock" : "active"}`}
                       style={{
-                        color: "#f87171",
-                        borderColor: "rgba(248, 113, 113, 0.3)",
-                        background: "rgba(248, 113, 113, 0.08)",
                         margin: "0 auto",
+                        cursor: "pointer",
+                        transition: "transform 0.15s ease, opacity 0.15s ease",
                       }}
                     >
-                      <span>🗑️</span>
-                      <span>Delete</span>
+                      <span className="status-dot" />
+                      {b.status === "inactive" ? "INACTIVE" : "ACTIVE"}
                     </button>
+                  </td>
+
+                  <td style={{ textAlign: "center" }}>
+                    <div style={{ display: "inline-flex", gap: "0.4rem", justifyContent: "center" }}>
+                      <button
+                        type="button"
+                        className="row-action-btn"
+                        title="Edit notification"
+                        aria-label="Edit notification"
+                        onClick={() => handleEditClick(b)}
+                      >
+                        <EditIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className="row-action-btn"
+                        title={b.status === "inactive" ? "Activate notification" : "Pause notification"}
+                        aria-label={b.status === "inactive" ? "Activate notification" : "Pause notification"}
+                        onClick={() => handleToggleStatus(b.id)}
+                      >
+                        {b.status === "inactive" ? <PlayIcon /> : <PauseIcon />}
+                      </button>
+                      <button
+                        type="button"
+                        className="row-action-btn delete"
+                        title="Delete notification"
+                        aria-label="Delete notification"
+                        onClick={() => handleDeleteClick(b)}
+                      >
+                        <TrashIcon />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -442,18 +577,26 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
         </table>
       </div>
 
+      <Pagination
+        page={broadcastsPagination.page}
+        totalItems={broadcastsPagination.totalItems}
+        pageSize={broadcastsPagination.pageSize}
+        onPageChange={broadcastsPagination.setPage}
+        onPageSizeChange={broadcastsPagination.setPageSize}
+      />
+
       {/* Compose Notification Modal */}
       {showComposeModal && (
-        <div className="page-modal-overlay" onClick={() => setShowComposeModal(false)}>
+        <div className="page-modal-overlay" onClick={() => { setShowComposeModal(false); setEditingNotif(null); }}>
           <div className="page-modal-card" onClick={e => e.stopPropagation()} style={{ maxWidth: "560px" }}>
             <form onSubmit={handleSendNotification}>
               <div className="page-modal-header">
                 <div className="page-modal-title">
-                  <span>📢</span> Send Customer Notification
+                  <span>{editingNotif ? "✏️" : "📢"}</span> {editingNotif ? "Edit Notification" : "Send Customer Notification"}
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowComposeModal(false)}
+                  onClick={() => { setShowComposeModal(false); setEditingNotif(null); }}
                   style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "1.2rem", cursor: "pointer" }}
                 >
                   ✕

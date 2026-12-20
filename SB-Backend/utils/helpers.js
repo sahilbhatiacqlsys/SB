@@ -11,7 +11,7 @@ function getTodayFormatted() {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const dd = String(d.getDate()).padStart(2, "0");
   return {
-    rawDate: d.toISOString().split("T")[0],
+    rawDate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
     dateLabel: `${dd} ${months[d.getMonth()]}, ${d.getFullYear()}`,
     webDateLabel: `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`,
   };

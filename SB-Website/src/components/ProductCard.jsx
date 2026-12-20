@@ -1,5 +1,6 @@
 // src/components/ProductCard.jsx
 import React from "react";
+import { wrapTooltip } from "../utils/wrapTooltip";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { Heart, ShoppingBag, Star, Zap } from "lucide-react";
@@ -187,7 +188,7 @@ export default function ProductCard({ product }) {
           {/* Product Title */}
           <Link
             to={`/product/${product.id}`}
-            title={product.name}
+            title={wrapTooltip(product.name)}
             style={{
               display: "-webkit-box",
               WebkitLineClamp: 2,

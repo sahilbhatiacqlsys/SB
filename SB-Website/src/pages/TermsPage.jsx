@@ -1,7 +1,358 @@
 // src/pages/TermsPage.jsx
 import React, { useState, useEffect } from "react";
+import DOMPurify from "dompurify";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShieldCheck, FileText, Info, HelpCircle, ArrowLeft, CheckCircle2, Mail, ExternalLink } from "lucide-react";
+
+// Render mixed Markdown + basic HTML CMS content cleanly on the Website
+function renderCmsContent(raw) {
+  if (!raw || !raw.trim()) {
+    return (
+      <p style={{ color: "var(--text-muted)", fontStyle: "italic", margin: 0 }}>
+        No content published yet.
+      </p>
+    );
+  }
+
+  const formatInline = (text) => {
+    if (!text) return null;
+    const parts = text.split(
+      /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|<u>.*?<\/u>|\[[^\]]+\]\([^)]+\))/gi
+    );
+    return parts.map((part, i) => {
+      if (!part) return null;
+      if (part.startsWith("`") && part.endsWith("`")) {
+        return (
+          <code
+            key={i}
+            style={{
+              background: "rgba(139, 92, 246, 0.16)",
+              color: "#c4b5fd",
+              padding: "2px 6px",
+              borderRadius: "5px",
+              fontSize: "0.88em",
+            }}
+          >
+            {part.slice(1, -1)}
+          </code>
+        );
+      }
+      if (part.startsWith("**") && part.endsWith("**")) {
+        return (
+          <strong key={i} style={{ color: "#fff", fontWeight: 700 }}>
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (part.startsWith("*") && part.endsWith("*")) {
+        return (
+          <em key={i} style={{ color: "#e2e8f0" }}>
+            {part.slice(1, -1)}
+          </em>
+        );
+      }
+      if (/^<u>.*<\/u>$/i.test(part)) {
+        return (
+          <u key={i} style={{ textDecoration: "underline" }}>
+            {formatInline(part.slice(3, -4))}
+          </u>
+        );
+      }
+      const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (linkMatch) {
+        return (
+          <a
+            key={i}
+            href={linkMatch[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ color: "#38bdf8", textDecoration: "underline" }}
+          >
+            {linkMatch[1]}
+          </a>
+        );
+      }
+      return part;
+    });
+  };
+
+  // Support pure HTML content (excluding our simple alignment wrapper divs)
+  const isPureHtml =
+    /<\/?(h[1-6]|p|ul|ol|li|strong|b|em|i|blockquote|pre|code|a|br|hr|table|tr|td|th)[\s>]/i.test(raw) &&
+    !/^(#|\*|-|\d+\.|>)\s/m.test(raw) &&
+    !/\*\*[^*]+\*\*/.test(raw);
+  if (isPureHtml) {
+    return (
+      <div
+        className="cms-website-content"
+        style={{ color: "var(--text-secondary)", fontSize: "0.94rem", lineHeight: 1.75 }}
+        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(raw) }}
+      />
+    );
+  }
+
+  const lines = raw.split("\n");
+  const elements = [];
+  let currentList = [];
+  let listType = null;
+  let align = null;
+  let inCodeBlock = false;
+  let codeBlockLines = [];
+
+  const alignStyle = (extra = {}) => (align ? { textAlign: align, ...extra } : extra);
+
+  const flushList = () => {
+    if (currentList.length > 0) {
+      if (listType === "ol") {
+        elements.push(
+          <ol
+            key={`ol-${elements.length}`}
+            style={alignStyle({
+              margin: "0.5rem 0 1rem 1.35rem",
+              padding: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.45rem",
+              color: "var(--text-secondary)",
+            })}
+          >
+            {currentList}
+          </ol>
+        );
+      } else {
+        elements.push(
+          <ul
+            key={`ul-${elements.length}`}
+            style={alignStyle({
+              margin: "0.5rem 0 1rem 1.35rem",
+              padding: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.45rem",
+              color: "var(--text-secondary)",
+            })}
+          >
+            {currentList}
+          </ul>
+        );
+      }
+      currentList = [];
+      listType = null;
+    }
+  };
+
+  const flushCodeBlock = () => {
+    if (codeBlockLines.length > 0) {
+      elements.push(
+        <pre
+          key={`pre-${elements.length}`}
+          style={{
+            background: "rgba(10, 13, 24, 0.85)",
+            border: "1px solid var(--border)",
+            borderRadius: "10px",
+            padding: "0.85rem 1rem",
+            overflowX: "auto",
+            color: "#e2e8f0",
+            fontSize: "0.86rem",
+            margin: "0.75rem 0",
+          }}
+        >
+          <code>{codeBlockLines.join("\n")}</code>
+        </pre>
+      );
+      codeBlockLines = [];
+    }
+  };
+
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+
+    // Handle alignment wrapper divs: <div style="text-align:center"> ... </div>
+    const alignOpen = trimmed.match(/^<div\s+style=["']text-align\s*:\s*(left|center|right)["']\s*>$/i);
+    if (alignOpen) {
+      flushList();
+      align = alignOpen[1].toLowerCase();
+      return;
+    }
+    if (/^<\/div>$/i.test(trimmed) && align) {
+      flushList();
+      align = null;
+      return;
+    }
+    const singleLineAlign = trimmed.match(/^<div\s+style=["']text-align\s*:\s*(left|center|right)["']\s*>(.*)<\/div>$/i);
+    if (singleLineAlign) {
+      flushList();
+      elements.push(
+        <p
+          key={`p-align-${index}`}
+          style={{
+            textAlign: singleLineAlign[1].toLowerCase(),
+            margin: "0.4rem 0 0.9rem",
+            color: "var(--text-secondary)",
+            lineHeight: 1.75,
+          }}
+        >
+          {formatInline(singleLineAlign[2])}
+        </p>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("```")) {
+      flushList();
+      if (inCodeBlock) {
+        flushCodeBlock();
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+      }
+      return;
+    }
+
+    if (inCodeBlock) {
+      codeBlockLines.push(line);
+      return;
+    }
+
+    if (!trimmed) {
+      flushList();
+      return;
+    }
+
+    if (trimmed === "---" || trimmed === "***" || trimmed === "___") {
+      flushList();
+      elements.push(
+        <hr
+          key={`hr-${index}`}
+          style={{
+            border: "none",
+            borderTop: "1px solid rgba(255, 255, 255, 0.1)",
+            margin: "1.25rem 0",
+          }}
+        />
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("# ")) {
+      flushList();
+      elements.push(
+        <h1
+          key={`h1-${index}`}
+          style={alignStyle({
+            fontSize: "1.55rem",
+            color: "#fff",
+            fontWeight: 800,
+            margin: "1rem 0 0.65rem",
+            lineHeight: 1.3,
+          })}
+        >
+          {formatInline(trimmed.substring(2))}
+        </h1>
+      );
+      return;
+    }
+    if (trimmed.startsWith("## ")) {
+      flushList();
+      elements.push(
+        <h2
+          key={`h2-${index}`}
+          style={alignStyle({
+            fontSize: "1.3rem",
+            color: "#fff",
+            fontWeight: 700,
+            margin: "1rem 0 0.55rem",
+            lineHeight: 1.35,
+          })}
+        >
+          {formatInline(trimmed.substring(3))}
+        </h2>
+      );
+      return;
+    }
+    if (trimmed.startsWith("### ")) {
+      flushList();
+      elements.push(
+        <h3
+          key={`h3-${index}`}
+          style={alignStyle({
+            fontSize: "1.08rem",
+            color: "#c4b5fd",
+            fontWeight: 700,
+            margin: "1rem 0 0.45rem",
+            lineHeight: 1.4,
+          })}
+        >
+          {formatInline(trimmed.substring(4))}
+        </h3>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("> ")) {
+      flushList();
+      elements.push(
+        <blockquote
+          key={`bq-${index}`}
+          style={alignStyle({
+            borderLeft: "3px solid #8b5cf6",
+            background: "rgba(139, 92, 246, 0.08)",
+            padding: "0.75rem 1rem",
+            margin: "0.75rem 0",
+            borderRadius: "0 10px 10px 0",
+            color: "#e2e8f0",
+            fontStyle: "italic",
+          })}
+        >
+          {formatInline(trimmed.substring(2))}
+        </blockquote>
+      );
+      return;
+    }
+
+    if (trimmed.startsWith("* ") || trimmed.startsWith("- ")) {
+      if (listType !== "ul") flushList();
+      listType = "ul";
+      currentList.push(
+        <li key={`li-${index}`} style={{ lineHeight: 1.65 }}>
+          {formatInline(trimmed.substring(2))}
+        </li>
+      );
+      return;
+    }
+
+    const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+    if (numMatch) {
+      if (listType !== "ol") flushList();
+      listType = "ol";
+      currentList.push(
+        <li key={`li-${index}`} style={{ lineHeight: 1.65 }}>
+          {formatInline(numMatch[2])}
+        </li>
+      );
+      return;
+    }
+
+    flushList();
+    elements.push(
+      <p
+        key={`p-${index}`}
+        style={alignStyle({
+          margin: "0.35rem 0 0.85rem",
+          color: "var(--text-secondary)",
+          lineHeight: 1.75,
+        })}
+      >
+        {formatInline(line)}
+      </p>
+    );
+  });
+
+  flushList();
+  if (inCodeBlock) flushCodeBlock();
+
+  return <div className="cms-website-content" style={{ fontSize: "0.94rem" }}>{elements}</div>;
+}
 
 export default function TermsPage() {
   const location = useLocation();
@@ -22,6 +373,42 @@ export default function TermsPage() {
   };
 
   const [activeTab, setActiveTab] = useState(getTabFromLocation);
+  const [cmsPages, setCmsPages] = useState([]);
+  const [cmsLoading, setCmsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadCms = (showLoader = false) => {
+      if (showLoader) setCmsLoading(true);
+      fetch("http://localhost:5000/api/cms", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          if (active && Array.isArray(data)) setCmsPages(data);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active && showLoader) setCmsLoading(false);
+        });
+    };
+
+    loadCms(true);
+    const onFocus = () => loadCms(false);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+
+  const aboutPage = cmsPages.find((p) => (p.slug === "about-us" || p.id === "PAGE-3") && p.status === "published");
+  const privacyPage = cmsPages.find((p) => (p.slug === "privacy-policy" || p.id === "PAGE-2") && p.status === "published");
+  const termsPage = cmsPages.find((p) => (p.slug === "terms-and-conditions" || p.id === "PAGE-1") && p.status === "published");
+  const availableTabs = [
+    ...(aboutPage || privacyPage || termsPage ? [{ id: "all", label: "Complete Overview" }] : []),
+    ...(aboutPage ? [{ id: "about", label: aboutPage.title || "About Us" }] : []),
+    ...(privacyPage ? [{ id: "privacy", label: privacyPage.title || "Privacy Policy" }] : []),
+    ...(termsPage ? [{ id: "terms", label: termsPage.title || "Terms of Service" }] : []),
+  ];
 
   // Sync tab whenever URL pathname or search changes
   useEffect(() => {
@@ -93,7 +480,8 @@ export default function TermsPage() {
           All-in-one comprehensive disclosure: Our company story, customer privacy protections, and purchase terms in one unified agreement.
         </p>
 
-        {/* Filter Tabs */}
+        {/* Filter Tabs (only shows pages toggled ON in Admin) */}
+        {availableTabs.length > 0 && (
         <div
           style={{
             display: "flex",
@@ -103,12 +491,7 @@ export default function TermsPage() {
             flexWrap: "wrap"
           }}
         >
-          {[
-            { id: "all", label: "Complete Overview" },
-            { id: "about", label: "About Us & Story" },
-            { id: "privacy", label: "Privacy Policy" },
-            { id: "terms", label: "Terms of Service" }
-          ].map((tab) => (
+          {availableTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
@@ -129,150 +512,152 @@ export default function TermsPage() {
             </button>
           ))}
         </div>
+        )}
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
-        {/* SECTION 1: ABOUT US */}
-        {(activeTab === "all" || activeTab === "about") && (
+        {cmsLoading ? (
           <div
             className="glass-panel"
             style={{
               borderRadius: "20px",
-              padding: "2rem 2.25rem",
+              padding: "3rem 2rem",
+              textAlign: "center",
+              color: "var(--text-muted)",
               background: "rgba(15, 20, 36, 0.75)",
               border: "1px solid var(--border)"
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "1.25rem" }}>
-              <span style={{ fontSize: "1.6rem" }}>🚀</span>
-              <div>
-                <h2 style={{ fontSize: "1.35rem", color: "#fff", fontWeight: 700, margin: 0 }}>
-                  1. About Us &amp; Our Mission
-                </h2>
-                <span style={{ fontSize: "0.8rem", color: "#38bdf8" }}>Company Identity &amp; Engineering Ethos</span>
-              </div>
-            </div>
-
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem", lineHeight: 1.7, marginBottom: "1.2rem" }}>
-              Welcome to <strong>SB Store (Sound &amp; Beyond)</strong>. We are a direct-to-consumer technology and lifestyle brand dedicated to engineering top-tier consumer electronics, audiophile sound gear, and precision athletic footwear.
-            </p>
-
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "1rem", margin: "1.5rem 0" }}>
-              <div style={{ padding: "1rem", borderRadius: "14px", background: "rgba(255, 255, 255, 0.03)", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "4px" }}>🎯 Zero Compromise Build</strong>
-                <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Aerospace-grade materials, carbon composites, and verified quality controls.</span>
-              </div>
-              <div style={{ padding: "1rem", borderRadius: "14px", background: "rgba(255, 255, 255, 0.03)", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "4px" }}>💡 Direct Value</strong>
-                <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Curated flagship selections delivered directly to consumers with zero middlemen markups.</span>
-              </div>
-              <div style={{ padding: "1rem", borderRadius: "14px", background: "rgba(255, 255, 255, 0.03)", border: "1px solid rgba(255, 255, 255, 0.06)" }}>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "4px" }}>🤝 Dedicated Support</strong>
-                <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Live ticket tracking and direct technical guidance from verified support engineers.</span>
-              </div>
-            </div>
+            Loading page content...
           </div>
-        )}
-
-        {/* SECTION 2: PRIVACY POLICY */}
-        {(activeTab === "all" || activeTab === "privacy") && (
-          <div
-            className="glass-panel"
-            style={{
-              borderRadius: "20px",
-              padding: "2rem 2.25rem",
-              background: "rgba(15, 20, 36, 0.75)",
-              border: "1px solid var(--border)"
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "1.25rem" }}>
-              <span style={{ fontSize: "1.6rem" }}>🛡️</span>
-              <div>
-                <h2 style={{ fontSize: "1.35rem", color: "#fff", fontWeight: 700, margin: 0 }}>
-                  2. Privacy Policy &amp; Data Security
-                </h2>
-                <span style={{ fontSize: "0.8rem", color: "#34d399" }}>User Protection &amp; Confidentiality Guarantee</span>
+        ) : (
+          <>
+            {/* Dynamic CMS Sections from Admin */}
+            {(activeTab === "all" || activeTab === "about") && aboutPage && (
+              <div
+                className="glass-panel"
+                style={{
+                  borderRadius: "20px",
+                  padding: "2rem 2.25rem",
+                  background: "rgba(15, 20, 36, 0.75)",
+                  border: "1px solid var(--border)"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "1.25rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <span style={{ fontSize: "1.6rem" }}>{aboutPage.icon || "🚀"}</span>
+                    <div>
+                      <h2 style={{ fontSize: "1.35rem", color: "#fff", fontWeight: 700, margin: 0 }}>
+                        {aboutPage.title}
+                      </h2>
+                      {aboutPage.summary && (
+                        <span style={{ fontSize: "0.8rem", color: "#38bdf8" }}>{aboutPage.summary}</span>
+                      )}
+                    </div>
+                  </div>
+                  {aboutPage.updatedAt && (
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      Updated: {aboutPage.updatedAt}
+                    </span>
+                  )}
+                </div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "0.94rem", lineHeight: 1.75 }}>
+                  {renderCmsContent(aboutPage.content)}
+                </div>
               </div>
-            </div>
+            )}
 
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem", lineHeight: 1.7, marginBottom: "1.2rem" }}>
-              At SB, customer privacy is paramount. We adhere to high data privacy standards and clear user consent rules:
-            </p>
-
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "1rem" }}>
-              <li style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-                <CheckCircle2 size={18} color="#34d399" style={{ flexShrink: 0, marginTop: "2px" }} />
-                <span style={{ fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  <strong style={{ color: "#fff" }}>Data We Collect:</strong> Only necessary order information (mobile number, delivery address, recipient name). We never sell or rent your personal contact information to third parties.
-                </span>
-              </li>
-              <li style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-                <CheckCircle2 size={18} color="#34d399" style={{ flexShrink: 0, marginTop: "2px" }} />
-                <span style={{ fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  <strong style={{ color: "#fff" }}>Secure Transactions:</strong> All payments through UPI, Cards, and Net Banking are 100% tokenized via PCI-DSS certified payment gateways. No sensitive payment credentials or CVVs are stored on our servers.
-                </span>
-              </li>
-              <li style={{ display: "flex", alignItems: "flex-start", gap: "10px" }}>
-                <CheckCircle2 size={18} color="#34d399" style={{ flexShrink: 0, marginTop: "2px" }} />
-                <span style={{ fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  <strong style={{ color: "#fff" }}>User Preference Controls:</strong> You can manage or toggle your notification channels (SMS, WhatsApp, Email alerts) directly from your Profile settings at any time.
-                </span>
-              </li>
-            </ul>
-          </div>
-        )}
-
-        {/* SECTION 3: TERMS OF SERVICE */}
-        {(activeTab === "all" || activeTab === "terms") && (
-          <div
-            className="glass-panel"
-            style={{
-              borderRadius: "20px",
-              padding: "2rem 2.25rem",
-              background: "rgba(15, 20, 36, 0.75)",
-              border: "1px solid var(--border)"
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "1.25rem" }}>
-              <span style={{ fontSize: "1.6rem" }}>⚖️</span>
-              <div>
-                <h2 style={{ fontSize: "1.35rem", color: "#fff", fontWeight: 700, margin: 0 }}>
-                  3. Terms of Service &amp; Conditions
-                </h2>
-                <span style={{ fontSize: "0.8rem", color: "#a78bfa" }}>Purchasing, Orders &amp; Guarantee Policies</span>
+            {(activeTab === "all" || activeTab === "privacy") && privacyPage && (
+              <div
+                className="glass-panel"
+                style={{
+                  borderRadius: "20px",
+                  padding: "2rem 2.25rem",
+                  background: "rgba(15, 20, 36, 0.75)",
+                  border: "1px solid var(--border)"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "1.25rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <span style={{ fontSize: "1.6rem" }}>{privacyPage.icon || "🛡️"}</span>
+                    <div>
+                      <h2 style={{ fontSize: "1.35rem", color: "#fff", fontWeight: 700, margin: 0 }}>
+                        {privacyPage.title}
+                      </h2>
+                      {privacyPage.summary && (
+                        <span style={{ fontSize: "0.8rem", color: "#34d399" }}>{privacyPage.summary}</span>
+                      )}
+                    </div>
+                  </div>
+                  {privacyPage.updatedAt && (
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      Updated: {privacyPage.updatedAt}
+                    </span>
+                  )}
+                </div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "0.94rem", lineHeight: 1.75 }}>
+                  {renderCmsContent(privacyPage.content)}
+                </div>
               </div>
-            </div>
+            )}
 
-            <p style={{ color: "var(--text-secondary)", fontSize: "0.92rem", lineHeight: 1.7, marginBottom: "1.2rem" }}>
-              By accessing our store, creating an account, or placing an order, you agree to the following operational terms:
-            </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              <div>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "3px" }}>A. Order Fulfillment &amp; Pricing</strong>
-                All prices listed in Indian Rupees (₹) include applicable GST taxes. Orders are dispatched with live courier tracking. We reserve the right to cancel orders flagged for fraudulent activity.
+            {(activeTab === "all" || activeTab === "terms") && termsPage && (
+              <div
+                className="glass-panel"
+                style={{
+                  borderRadius: "20px",
+                  padding: "2rem 2.25rem",
+                  background: "rgba(15, 20, 36, 0.75)",
+                  border: "1px solid var(--border)"
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "1.25rem" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <span style={{ fontSize: "1.6rem" }}>{termsPage.icon || "⚖️"}</span>
+                    <div>
+                      <h2 style={{ fontSize: "1.35rem", color: "#fff", fontWeight: 700, margin: 0 }}>
+                        {termsPage.title}
+                      </h2>
+                      {termsPage.summary && (
+                        <span style={{ fontSize: "0.8rem", color: "#a78bfa" }}>{termsPage.summary}</span>
+                      )}
+                    </div>
+                  </div>
+                  {termsPage.updatedAt && (
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      Updated: {termsPage.updatedAt}
+                    </span>
+                  )}
+                </div>
+                <div style={{ color: "var(--text-secondary)", fontSize: "0.94rem", lineHeight: 1.75 }}>
+                  {renderCmsContent(termsPage.content)}
+                </div>
               </div>
-
-              <div>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "3px" }}>B. Returns &amp; Replacement Assurance</strong>
-                All eligible products feature a 7-Day Replacement &amp; Return window covering manufacturing defects or incorrect shipments. Items must remain in original packaging with serial tags intact.
+            )}
+            {((activeTab === "all" && !aboutPage && !privacyPage && !termsPage) ||
+              (activeTab === "about" && !aboutPage) ||
+              (activeTab === "privacy" && !privacyPage) ||
+              (activeTab === "terms" && !termsPage)) && (
+              <div
+                className="glass-panel"
+                style={{
+                  borderRadius: "20px",
+                  padding: "3rem 2rem",
+                  textAlign: "center",
+                  color: "var(--text-muted)",
+                  background: "rgba(15, 20, 36, 0.75)",
+                  border: "1px solid var(--border)"
+                }}
+              >
+                <p style={{ fontSize: "1rem", color: "#fff", fontWeight: 600, marginBottom: "0.4rem" }}>
+                  This section is currently hidden.
+                </p>
+                <p style={{ fontSize: "0.88rem", margin: 0 }}>
+                  Please check back later or select another available tab above.
+                </p>
               </div>
-
-              <div>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "3px" }}>C. Limited Hardware Warranty</strong>
-                All electronics and flagship smart devices carry a 1-Year Limited Manufacturer Warranty for hardware issues.
-              </div>
-
-              <div>
-                <strong style={{ color: "#fff", display: "block", marginBottom: "3px" }}>D. Helpdesk Inquiries</strong>
-                Have questions or need assistance? Reach our customer care team anytime via the{" "}
-                <Link to="/contact" style={{ color: "#38bdf8", textDecoration: "none", fontWeight: 600 }}>
-                  Support &amp; Queries Portal
-                </Link>{" "}
-                or email us at <code>support@sb-store.com</code>.
-              </div>
-            </div>
-          </div>
+            )}
+          </>
         )}
       </div>
     </div>

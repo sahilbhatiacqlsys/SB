@@ -61,12 +61,10 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(10, 12, 22, 0.3) 0%,
-    rgba(10, 12, 22, 0.75) 50%,
-    rgba(9, 10, 18, 0.96) 100%
-  );
+  background: linear-gradient(180deg,
+      rgba(10, 12, 22, 0.3) 0%,
+      rgba(10, 12, 22, 0.75) 50%,
+      rgba(9, 10, 18, 0.96) 100%);
 }
 
 .visual-content {
@@ -102,9 +100,20 @@
 }
 
 @keyframes pulse {
-  0% { transform: scale(0.95); opacity: 0.8; }
-  50% { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(0.95); opacity: 0.8; }
+  0% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
+
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 0.8;
+  }
 }
 
 .visual-title {
@@ -426,7 +435,9 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .login-footer {
@@ -449,9 +460,11 @@
     grid-template-columns: 1fr;
     max-width: 480px;
   }
+
   .login-visual-side {
     display: none;
   }
+
   .login-form-side {
     padding: 2.5rem 1.75rem;
   }

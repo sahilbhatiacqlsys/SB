@@ -1,66 +1,83 @@
-/* design.css – SB Admin Light Design System */
+/* design.css – SB Admin Apple Human Interface Guidelines (HIG) Dark System */
 
-/* ─── Color tokens ─── */
-/* ─── Color tokens: Premium Deep Dark + Cyber Purple ─── */
+/* ─── Color tokens: Apple macOS / iPadOS Dark + Apple Blue ─── */
 :root {
-  --purple: #8b5cf6;
-  --purple-glow: rgba(139, 92, 246, 0.45);
-  --purple-dark: #6d28d9;
-  --purple-light: #a78bfa;
-  --accent: #8b5cf6;
-  --accent-light: #c084fc;
-  --accent-dark: #7c3aed;
+  --purple: #0071e3;
+  --purple-glow: rgba(0, 113, 227, 0.22);
+  --purple-dark: #0066cc;
+  --purple-light: #2997ff;
+  --accent: #0a84ff;
+  --accent-light: #64d2ff;
+  --accent-dark: #0071e3;
 
-  /* Deep Black & Midnight surfaces */
-  --bg: #090a0f;
-  --bg-sidebar: #0d0f17;
-  --bg-card: rgba(19, 22, 35, 0.7);
-  --bg-card-hover: rgba(28, 32, 51, 0.85);
-  --bg-white: #131623;
-  --bg-hover: rgba(139, 92, 246, 0.08);
-  --bg-active-purple: rgba(139, 92, 246, 0.16);
+  /* Apple OLED & Elevated Carbon Surfaces */
+  --bg: #000000;
+  --bg-sidebar: #111113;
+  --bg-card: rgba(28, 28, 30, 0.85);
+  --bg-card-hover: rgba(44, 44, 46, 0.92);
+  --bg-white: #1c1c1e;
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-active-purple: rgba(10, 132, 255, 0.16);
 
-  --blue: #38bdf8;
-  --orange: #fbbf24;
-  --red: #f87171;
-  --green: #34d399;
+  /* HIG Dark System Semantic Colors */
+  --blue: #0a84ff;
+  --orange: #ffd60a;
+  --red: #ff453a;
+  --green: #30d158;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-green: #34d399;
-  --text-red: #f87171;
-  --text-orange: #fbbf24;
+  /* Apple Typography Neutrals */
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-muted: #86868b;
+  --text-green: #30d158;
+  --text-red: #ff453a;
+  --text-orange: #ffd60a;
 
-  --border: rgba(255, 255, 255, 0.08);
-  --border-light: rgba(255, 255, 255, 0.05);
-  --border-purple: rgba(139, 92, 246, 0.3);
-  --border-focus: rgba(168, 85, 247, 0.6);
+  /* Crisp 1px Hairline Borders */
+  --border: rgba(255, 255, 255, 0.1);
+  --border-light: rgba(255, 255, 255, 0.06);
+  --border-purple: rgba(41, 151, 255, 0.32);
+  --border-focus: rgba(41, 151, 255, 0.7);
 
+  /* Calm Elevation (No Neon Glow) */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(139, 92, 246, 0.15);
-  --shadow-toast: 0 8px 30px rgba(0, 0, 0, 0.65);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 14px 32px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-toast: 0 12px 32px rgba(0, 0, 0, 0.6);
 
-  --radius-sm: 8px;
+  --radius-sm: 10px;
   --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 18px;
   --radius-full: 9999px;
 
-  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition: 0.2s cubic-bezier(0.28, 0.11, 0.32, 1);
 }
 
 /* ─── Reset ─── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  overflow-x: clip;
+}
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;
   background: var(--bg);
   color: var(--text-primary);
   min-height: 100vh;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.47;
+  letter-spacing: -0.011em;
+  font-variant-numeric: tabular-nums;
 }
 
 #root {
@@ -74,16 +91,78 @@ body {
 }
 
 /* ─── Scrollbar ─── */
-::-webkit-scrollbar { width: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
 
 /* ─── Animations ─── */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
+
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Apple HIG Focus & Reduced Motion ─── */
+select {
+  color-scheme: dark;
+}
+
+select option {
+  background: #1c1c1e;
+  color: #f5f5f7;
+}
+
+select:focus,
+select:focus-visible {
+  outline: none;
+  border-color: var(--purple-light);
+}
+
+:where(a, button, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #2997ff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

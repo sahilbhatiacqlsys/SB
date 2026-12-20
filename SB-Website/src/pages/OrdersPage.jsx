@@ -1,11 +1,13 @@
 // src/pages/OrdersPage.jsx
 import React, { useState, useEffect } from "react";
+import { wrapTooltip } from "../utils/wrapTooltip";
 import { createPortal } from "react-dom";
 import { useSearchParams, Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { Package, Truck, CheckCircle2, Clock, ChevronRight, ShieldCheck, ArrowRight } from "lucide-react";
+import { Package, Truck, CheckCircle2, Clock, ChevronRight, ChevronDown, ShieldCheck, ArrowRight } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { formatINR } from "../utils/currency";
+import Pagination, { usePagination } from "../components/Pagination";
 
 export default function OrdersPage() {
   const { orders, products, refreshOrders, cancelOrder, requestOrderAction, submitOrderRating, showToast } = useStore();
@@ -22,6 +24,8 @@ export default function OrdersPage() {
   const [ratingAttachments, setRatingAttachments] = useState([]);
   const [ratingError, setRatingError] = useState("");
   const [mediaPreview, setMediaPreview] = useState(null); // { list, idx }
+  const [showTrackingHistory, setShowTrackingHistory] = useState(false);
+  const ordersPagination = usePagination(orders, 10);
 
   const formatPdfINR = (val) => {
     const num = Number(val) || 0;
@@ -132,7 +136,9 @@ export default function OrdersPage() {
     items.forEach((item, idx) => {
       const qty = Number(item.quantity || 1);
       const price = Number(item.price || 0);
-      const nameLines = doc.splitTextToSize(String(item.name || "Item"), pageW - margin * 2 - 230);
+      const variantLabel = String(item.variant || item.color || item.selectedVariant || "").trim();
+      const displayName = variantLabel ? `${String(item.name || "Item")}\nColor: ${variantLabel}` : String(item.name || "Item");
+      const nameLines = doc.splitTextToSize(displayName, pageW - margin * 2 - 230);
       if (y + nameLines.length * 13 > 740) {
         doc.addPage();
         y = 50;
@@ -186,10 +192,23 @@ export default function OrdersPage() {
     doc.save(`Invoice-${cleanId}.pdf`);
     showToast?.(`PDF Invoice downloaded for ${order.id}`);
   };
-  const [searchParams] = useSearchParams();
-  const successOrderId = searchParams.get("success");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [bannerOrderId, setBannerOrderId] = useState(null);
 
-  const [selectedOrderId, setSelectedOrderId] = useState(() => successOrderId || null);
+  useEffect(() => {
+    const incoming = searchParams.get("success");
+    if (!incoming) return;
+    setBannerOrderId(incoming);
+    // Strip ?success=... from URL immediately so refresh / back never re-shows the banner
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("success");
+    setSearchParams(nextParams, { replace: true });
+    // Auto-hide after 5 seconds
+    const hideTimer = setTimeout(() => setBannerOrderId(null), 5000);
+    return () => clearTimeout(hideTimer);
+  }, [searchParams, setSearchParams]);
+
+  const [selectedOrderId, setSelectedOrderId] = useState(null);
 
   useEffect(() => {
     refreshOrders?.();
@@ -199,22 +218,14 @@ export default function OrdersPage() {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => {
-    if (successOrderId) {
-      setSelectedOrderId(successOrderId);
-    }
-  }, [successOrderId]);
-
-  const selectedOrder =
-    (selectedOrderId ? orders.find((o) => o.id === selectedOrderId) : null) ||
-    (successOrderId ? orders.find((o) => o.id === successOrderId) : null) ||
-    orders[0] ||
-    null;
+  const selectedOrder = selectedOrderId
+    ? orders.find((o) => o.id === selectedOrderId) || null
+    : null;
 
   return (
     <div className="animate-fade-in" style={{ maxWidth: "1280px", margin: "0 auto", padding: "2.5rem 1.5rem 5rem" }}>
-      {/* Success Notification if redirected from checkout */}
-      {successOrderId && (
+      {/* Success Notification (auto-hides after 5s and clears URL param so refresh/back won't re-show) */}
+      {bannerOrderId && (
         <div
           style={{
             padding: "1.2rem 1.75rem",
@@ -248,16 +259,38 @@ export default function OrdersPage() {
             </div>
             <div>
               <h3 style={{ color: "#fff", fontSize: "1.15rem", marginBottom: "2px" }}>
-                Order #{String(successOrderId).replace(/^#+/, "")} Confirmed!
+                Order #{String(bannerOrderId).replace(/^#+/, "")} Confirmed!
               </h3>
               <p style={{ color: "#cbd5e1", fontSize: "0.85rem" }}>
                 Tracking updates have been dispatched to your registered email &amp; phone.
               </p>
             </div>
           </div>
-          <span className="badge badge-emerald" style={{ padding: "0.4rem 0.8rem", fontSize: "0.8rem" }}>
-            Instant Fulfillment Queued
-          </span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem" }}>
+            <span className="badge badge-emerald" style={{ padding: "0.4rem 0.8rem", fontSize: "0.8rem" }}>
+              Instant Fulfillment Queued
+            </span>
+            <button
+              type="button"
+              aria-label="Close notification"
+              onClick={() => setBannerOrderId(null)}
+              style={{
+                width: "28px",
+                height: "28px",
+                borderRadius: "50%",
+                background: "rgba(255, 255, 255, 0.08)",
+                color: "#f5f5f7",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                fontSize: "1rem",
+                lineHeight: 1,
+              }}
+            >
+              ×
+            </button>
+          </div>
         </div>
       )}
 
@@ -287,12 +320,12 @@ export default function OrdersPage() {
         >
           {/* Left Column: Order Cards List */}
           <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-            {orders.map((order) => {
+            {ordersPagination.paginatedItems.map((order) => {
               const isSelected = selectedOrder?.id === order.id;
               return (
                 <div
                   key={order.id}
-                  onClick={() => setSelectedOrderId(order.id)}
+                  onClick={() => setSelectedOrderId((prev) => (prev === order.id ? null : order.id))}
                   className="glass-card"
                   style={{
                     padding: "1.5rem",
@@ -363,7 +396,18 @@ export default function OrdersPage() {
                       />
                     ))}
                     <div
-                      title={order.items[0]?.name || ""}
+                      title={
+                        (order.items || [])
+                          .map((it, idx) => {
+                            const prefix = order.items.length > 1 ? `${idx + 1}. ` : "";
+                            const wrappedName = wrapTooltip(`${prefix}${it.name || ""}`, 44);
+                            const variant = String(it.variant || it.color || it.selectedVariant || "").trim();
+                            const qty = it.quantity ? `Qty: ${it.quantity}` : "";
+                            const meta = [variant ? `Color: ${variant}` : "", qty].filter(Boolean).join(" | ");
+                            return meta ? `${wrappedName}\n${meta}` : wrappedName;
+                          })
+                          .join("\n\n")
+                      }
                       style={{
                         flex: 1,
                         minWidth: 0,
@@ -386,6 +430,13 @@ export default function OrdersPage() {
                 </div>
               );
             })}
+            <Pagination
+              page={ordersPagination.page}
+              totalItems={ordersPagination.totalItems}
+              pageSize={ordersPagination.pageSize}
+              onPageChange={ordersPagination.setPage}
+              onPageSizeChange={ordersPagination.setPageSize}
+            />
           </div>
 
           {/* Right Column: Active Order Tracking Timeline & Details */}
@@ -399,6 +450,29 @@ export default function OrdersPage() {
                   <h3 style={{ fontSize: "1.4rem", color: "#fff" }}>{selectedOrder.id}</h3>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderId(null)}
+                    aria-label="Close order details"
+                    title="Close details"
+                    style={{
+                      width: "32px",
+                      height: "32px",
+                      borderRadius: "8px",
+                      border: "1px solid rgba(255,255,255,0.16)",
+                      background: "rgba(255,255,255,0.06)",
+                      color: "#e2e8f0",
+                      fontSize: "0.95rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      display: "inline-grid",
+                      placeItems: "center",
+                      flexShrink: 0,
+                      order: 99,
+                    }}
+                  >
+                    ✕
+                  </button>
                   {(() => {
                     const st = String(selectedOrder.status || "").toLowerCase();
                     const isShippedOrAfter =
@@ -408,14 +482,58 @@ export default function OrdersPage() {
 
                     const orderHighlights = (selectedOrder.items || []).flatMap((it) => {
                       const live = products.find((p) => String(p.id) === String(it.productId || it.id));
-                      return Array.isArray(live?.highlights)
+                      return live && Array.isArray(live.highlights)
                         ? live.highlights
                         : Array.isArray(it.highlights)
                           ? it.highlights
                           : [];
                     });
                     const replacementLabel = orderHighlights.find((h) => /replacement/i.test(String(h)));
-                    const returnLabel = orderHighlights.find((h) => /return/i.test(String(h)));
+                    const returnLabel = orderHighlights.find((h) => /return/i.test(String(h)) && !/replacement/i.test(String(h)));
+
+                    // Parse delivery date from statusHistory ('delivered' entry) with fallbacks
+                    const getDeliveredTimestamp = (ord) => {
+                      const hist = Array.isArray(ord?.statusHistory) ? ord.statusHistory : [];
+                      const delivEntry = [...hist].reverse().find(
+                        (h) => String(h?.status || "").toLowerCase() === "delivered"
+                      );
+                      const candidates = [
+                        delivEntry?.timestamp,
+                        ord?.deliveredAt,
+                        ord?.date,
+                        ord?.rawDate,
+                        ord?.createdAt,
+                      ];
+                      for (const c of candidates) {
+                        if (!c) continue;
+                        const dt = new Date(c);
+                        if (!Number.isNaN(dt.getTime())) return dt.getTime();
+                      }
+                      return null;
+                    };
+                    const getWindowDays = (label) => {
+                      const m = String(label || "").match(/(\d+)\s*day/i);
+                      return m ? Math.max(1, Number(m[1])) : 10;
+                    };
+                    // One-time policy: once a replacement or return has ever been requested/handled on this order, hide both buttons permanently
+                    const hasUsedReturnOrReplace = (() => {
+                      const hist = Array.isArray(selectedOrder?.statusHistory) ? selectedOrder.statusHistory : [];
+                      if (
+                        hist.some((h) => /replace|return|refund/i.test(String(h?.status || ""))) ||
+                        /replace|return|refund/i.test(st) ||
+                        Boolean(selectedOrder?.replacementUsed || selectedOrder?.returnUsed || selectedOrder?.returnReason || selectedOrder?.replacementReason)
+                      ) {
+                        return true;
+                      }
+                      return false;
+                    })();
+
+                    const deliveredMs = getDeliveredTimestamp(selectedOrder);
+                    const DAY_MS = 24 * 60 * 60 * 1000;
+                    const replaceWindowDays = getWindowDays(replacementLabel);
+                    const returnWindowDays = getWindowDays(returnLabel);
+                    const isReplaceExpired = deliveredMs !== null && Date.now() - deliveredMs > replaceWindowDays * DAY_MS;
+                    const isReturnExpired = deliveredMs !== null && Date.now() - deliveredMs > returnWindowDays * DAY_MS;
 
                     return (
                       <>
@@ -448,12 +566,17 @@ export default function OrdersPage() {
                             {cancellingId === selectedOrder.id ? "Cancelling..." : "Cancel Order"}
                           </button>
                         )}
-                        {isDelivered && replacementLabel && (
+                        {isDelivered && !hasUsedReturnOrReplace && replacementLabel && (
                           <button
                             type="button"
-                            disabled={actionLoadingId === selectedOrder.id}
-                            title={replacementLabel}
+                            disabled={actionLoadingId === selectedOrder.id || isReplaceExpired}
+                            title={
+                              isReplaceExpired
+                                ? `${replaceWindowDays}-day replacement window expired`
+                                : replacementLabel
+                            }
                             onClick={() => {
+                              if (isReplaceExpired) return;
                               setActionNote("");
                               setActionAttachments([]);
                               setActionError("");
@@ -462,23 +585,31 @@ export default function OrdersPage() {
                             style={{
                               padding: "0.45rem 0.85rem",
                               borderRadius: "8px",
-                              background: "rgba(139, 92, 246, 0.16)",
-                              border: "1px solid rgba(139, 92, 246, 0.45)",
-                              color: "#c084fc",
+                              background: isReplaceExpired ? "#f4f5f8" : "#111827",
+                              border: isReplaceExpired ? "1px solid #d1d5db" : "1px solid #111827",
+                              color: isReplaceExpired ? "#9ca3af" : "#ffffff",
                               fontSize: "0.8rem",
                               fontWeight: 600,
-                              cursor: "pointer",
+                              cursor: isReplaceExpired ? "not-allowed" : "pointer",
+                              opacity: isReplaceExpired ? 0.6 : 1,
                             }}
                           >
-                            🔄 Replace ({replacementLabel})
+                            {isReplaceExpired
+                              ? `Replacement Expired (${replaceWindowDays} Days)`
+                              : `Replace (${replacementLabel})`}
                           </button>
                         )}
-                        {isDelivered && returnLabel && (
+                        {isDelivered && !hasUsedReturnOrReplace && returnLabel && (
                           <button
                             type="button"
-                            disabled={actionLoadingId === selectedOrder.id}
-                            title={returnLabel}
+                            disabled={actionLoadingId === selectedOrder.id || isReturnExpired}
+                            title={
+                              isReturnExpired
+                                ? `${returnWindowDays}-day return window expired`
+                                : returnLabel
+                            }
                             onClick={() => {
+                              if (isReturnExpired) return;
                               setActionNote("");
                               setActionAttachments([]);
                               setActionError("");
@@ -487,15 +618,18 @@ export default function OrdersPage() {
                             style={{
                               padding: "0.45rem 0.85rem",
                               borderRadius: "8px",
-                              background: "rgba(251, 146, 60, 0.15)",
-                              border: "1px solid rgba(251, 146, 60, 0.45)",
-                              color: "#fb923c",
+                              background: isReturnExpired ? "#f4f5f8" : "#111827",
+                              border: isReturnExpired ? "1px solid #d1d5db" : "1px solid #111827",
+                              color: isReturnExpired ? "#9ca3af" : "#ffffff",
                               fontSize: "0.8rem",
                               fontWeight: 600,
-                              cursor: "pointer",
+                              cursor: isReturnExpired ? "not-allowed" : "pointer",
+                              opacity: isReturnExpired ? 0.6 : 1,
                             }}
                           >
-                            ↩️ Return ({returnLabel})
+                            {isReturnExpired
+                              ? `Return Expired (${returnWindowDays} Days)`
+                              : `Return (${returnLabel})`}
                           </button>
                         )}
                         {isDelivered && (
@@ -735,21 +869,58 @@ export default function OrdersPage() {
                 )}
               </div>
 
-              {/* Tracking History (Date & Time) */}
+              {/* Tracking History (Collapsible Dropdown) */}
               {Array.isArray(selectedOrder.statusHistory) && selectedOrder.statusHistory.length > 0 && (
                 <div
                   style={{
-                    marginBottom: "1.5rem",
-                    padding: "1rem 1.25rem",
-                    background: "rgba(255, 255, 255, 0.025)",
-                    borderRadius: "12px",
-                    border: "1px solid var(--border)",
+                    marginBottom: "24px",
+                    borderTop: "1px solid var(--border)",
+                    borderBottom: "1px solid var(--border)",
                   }}
                 >
-                  <h4 style={{ color: "#fff", fontSize: "0.9rem", marginBottom: "0.75rem" }}>
-                    Tracking History
-                  </h4>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                  <button
+                    type="button"
+                    aria-expanded={showTrackingHistory}
+                    onClick={() => setShowTrackingHistory((prev) => !prev)}
+                    style={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "12px",
+                      padding: "12px 0",
+                      background: "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                      color: "var(--text-primary)",
+                      textAlign: "left",
+                    }}
+                  >
+                    <span style={{ fontSize: "0.9rem", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                      <span>Tracking History</span>
+                      <span
+                        style={{
+                          fontSize: "0.75rem",
+                          fontWeight: 500,
+                          color: "var(--text-muted)",
+                        }}
+                      >
+                        ({selectedOrder.statusHistory.length})
+                      </span>
+                    </span>
+                    <ChevronDown
+                      size={18}
+                      strokeWidth={1.75}
+                      color="var(--text-secondary)"
+                      style={{
+                        transform: showTrackingHistory ? "rotate(180deg)" : "rotate(0deg)",
+                        transition: "transform 180ms ease-out",
+                        flexShrink: 0,
+                      }}
+                    />
+                  </button>
+                  {showTrackingHistory && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingBottom: "16px" }}>
                     {selectedOrder.statusHistory.map((entry, idx) => (
                       <div
                         key={idx}
@@ -814,6 +985,7 @@ export default function OrdersPage() {
                       </div>
                     ))}
                   </div>
+                  )}
                 </div>
               )}
 
@@ -858,7 +1030,7 @@ export default function OrdersPage() {
                         <img src={item.img} alt={item.name} style={{ width: "36px", height: "36px", borderRadius: "8px", objectFit: "cover", flexShrink: 0 }} />
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div
-                            title={item.name}
+                            title={wrapTooltip(item.name)}
                             style={{
                               color: "#fff",
                               display: "-webkit-box",
@@ -872,8 +1044,26 @@ export default function OrdersPage() {
                           >
                             {item.name}
                           </div>
-                          <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
-                            Qty: {item.quantity}
+                          <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                            <span>Qty: {item.quantity}</span>
+                            {(item.variant || item.color || item.selectedVariant) && (
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  padding: "1px 8px",
+                                  borderRadius: "9999px",
+                                  background: "rgba(10, 132, 255, 0.14)",
+                                  color: "#64d2ff",
+                                  fontSize: "0.72rem",
+                                  fontWeight: 600,
+                                  lineHeight: 1.4,
+                                }}
+                              >
+                                Color: {item.variant || item.color || item.selectedVariant}
+                              </span>
+                            )}
                           </div>
                         </div>
                         <div style={{ fontWeight: 700, color: "#a78bfa", flexShrink: 0 }}>{formatINR(item.price * item.quantity)}</div>

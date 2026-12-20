@@ -5,8 +5,8 @@ require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 const pool = mysql.createPool({
   host: process.env.DB_HOST || "localhost",
   port: Number(process.env.DB_PORT) || 3306,
-  user: process.env.DB_USER || "admin",
-  password: process.env.DB_PASS || "Admin@12345",
+  user: process.env.DB_USER || "root",
+  password: process.env.DB_PASS ?? "",
   database: process.env.DB_NAME || "bhatias",
   waitForConnections: true,
   connectionLimit: 10,

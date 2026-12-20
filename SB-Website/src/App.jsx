@@ -1,6 +1,7 @@
 // src/App.jsx
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { CheckCircle2, Info } from "lucide-react";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -37,6 +38,7 @@ class ErrorBoundary extends React.Component {
   }
 }
 import { StoreProvider, useStore } from "./context/StoreContext";
+import { API_BASE } from "./api/client";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import BackToTopButton from "./components/BackToTopButton";
@@ -75,28 +77,30 @@ function ToastContainer() {
         bottom: "30px",
         right: "30px",
         zIndex: 9999,
-        background: "rgba(15, 20, 36, 0.95)",
-        backdropFilter: "blur(14px)",
-        border: "1px solid rgba(139, 92, 246, 0.4)",
-        boxShadow: "0 12px 35px rgba(0, 0, 0, 0.6), 0 0 25px rgba(139, 92, 246, 0.3)",
-        borderRadius: "14px",
-        padding: "0.9rem 1.4rem",
-        color: "#fff",
-        fontSize: "0.92rem",
-        fontWeight: 600,
+        background: "rgba(28, 28, 30, 0.88)",
+        backdropFilter: "saturate(180%) blur(20px)",
+        WebkitBackdropFilter: "saturate(180%) blur(20px)",
+        border: "1px solid rgba(255, 255, 255, 0.14)",
+        boxShadow: "0 16px 40px rgba(0, 0, 0, 0.5)",
+        borderRadius: "980px",
+        padding: "0.75rem 1.3rem",
+        color: "#f5f5f7",
+        fontSize: "0.9rem",
+        fontWeight: 500,
+        letterSpacing: "-0.01em",
         lineHeight: 1.4,
-        maxWidth: "min(400px, calc(100vw - 2rem))",
+        maxWidth: "min(420px, calc(100vw - 2rem))",
         display: "flex",
         alignItems: "center",
         gap: "10px",
-        animation: isCelebration
-          ? "cutePopperBurst 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards"
-          : "fadeInDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards"
+        animation: "fadeInDown 0.25s cubic-bezier(0.28, 0.11, 0.32, 1) forwards"
       }}
     >
-      <span style={{ fontSize: "1.2rem", display: "inline-block" }}>
-        {isCelebration ? "🎉" : "⚡"}
-      </span>
+      {isCelebration ? (
+        <CheckCircle2 size={18} style={{ color: "#30d158", flexShrink: 0 }} />
+      ) : (
+        <Info size={18} style={{ color: "#2997ff", flexShrink: 0 }} />
+      )}
       <span>{toast.message}</span>
     </div>
   );
@@ -118,12 +122,73 @@ function ScrollToTop() {
   return null;
 }
 
+// Track unique daily website visitors (same guest/user counted once per day) + live Online heartbeat
+function getOrCreateVisitorId() {
+  try {
+    let vid = localStorage.getItem("sb_visitor_id");
+    if (!vid) {
+      vid = `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem("sb_visitor_id", vid);
+    }
+    return vid;
+  } catch {
+    return "";
+  }
+}
+
+function WebsiteEventTracker() {
+  const { pathname } = useLocation();
+  const { user } = useStore();
+  React.useEffect(() => {
+    const _now = new Date();
+    const todayKey = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, "0")}-${String(_now.getDate()).padStart(2, "0")}`;
+    const visitorId = getOrCreateVisitorId();
+    const actorKey = user?.id || visitorId || "guest";
+    const dailyKey = `sb_visit_day_${todayKey}_${actorKey}`;
+    if (localStorage.getItem(dailyKey)) return;
+    localStorage.setItem(dailyKey, "1");
+    fetch(`${API_BASE}/analytics/event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eventType: "visit",
+        userId: user?.id || "",
+        userName: user?.name || "Guest Visitor",
+        userEmail: user?.email || "",
+        userPhone: user?.phone || "",
+        visitorId,
+        pagePath: pathname,
+      }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [pathname, user?.id, user?.name, user?.email, user?.phone]);
+
+  // Send lightweight Online heartbeat every 30s while logged-in customer has Website open
+  React.useEffect(() => {
+    if (!user?.id && !user?.email) return;
+    const sendHeartbeat = () => {
+      fetch(`${API_BASE}/analytics/heartbeat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user?.id || "", userEmail: user?.email || "" }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    sendHeartbeat();
+    const interval = setInterval(sendHeartbeat, 30000);
+    return () => clearInterval(interval);
+  }, [user?.id, user?.email]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <StoreProvider>
       <BrowserRouter>
         <ScrollToTop />
+        <WebsiteEventTracker />
         <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
           <Navbar />
           <main style={{ flex: 1 }}>

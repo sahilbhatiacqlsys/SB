@@ -69,6 +69,9 @@ export default function SendNotificationSubpage({ onBroadcastSent, customers = I
     if (!message.trim()) {
       newErrors.message = "Notification Message / Description is required";
     }
+    if (!link.trim()) {
+      newErrors.link = "Destination Route / Action Link is required";
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -80,6 +83,7 @@ export default function SendNotificationSubpage({ onBroadcastSent, customers = I
         ? `All Users (${customers.length.toLocaleString()})`
         : `Selected Users (${selectedUserIds.length})`;
 
+    const recipientCount = targetAudience === "all" ? customers.length : selectedUserIds.length;
     const newBroadcast = {
       id: `NOTIF-B${Date.now()}`,
       title: title.trim(),
@@ -90,7 +94,8 @@ export default function SendNotificationSubpage({ onBroadcastSent, customers = I
       sentAt: "Just now",
       sentBy: "Admin",
       status: "delivered",
-      reach: targetAudience === "all" ? `${customers.length.toLocaleString()}` : `${selectedUserIds.length}`,
+      reach: String(recipientCount),
+      sentCount: recipientCount,
       openRate: "0.0%",
       link: link.trim(),
     };
@@ -102,6 +107,8 @@ export default function SendNotificationSubpage({ onBroadcastSent, customers = I
         message: message.trim(),
         type,
         target: targetLabel,
+        sentCount: recipientCount,
+        targetUserIds: targetAudience === "all" ? [] : selectedUserIds,
         targetRoute: link.trim() || "/shop",
       }),
     }).catch(() => {});
@@ -493,13 +500,20 @@ export default function SendNotificationSubpage({ onBroadcastSent, customers = I
 
           {/* Destination Route / Action Link */}
           <div className="form-field-group" style={{ marginTop: "1rem" }}>
-            <label>Destination Route / Action Link (Optional)</label>
+            <label>Destination Route / Action Link <span style={{ color: "#ef4444" }}>*</span></label>
             <input
               type="text"
               placeholder="e.g. /discounts or /shop?deal=flash25"
               value={link}
-              onChange={(e) => setLink(e.target.value)}
+              className={errors.link ? "input-error" : ""}
+              onChange={(e) => {
+                setLink(e.target.value);
+                if (errors.link) setErrors((prev) => ({ ...prev, link: "" }));
+              }}
             />
+            <div className="field-error-slot">
+              {errors.link && <span className="field-error-text">⚠️ {errors.link}</span>}
+            </div>
           </div>
 
           {/* Submit Actions */}

@@ -3,12 +3,16 @@ import { useParams, useNavigate } from "react-router-dom";
 import { INITIAL_DISCOUNTS } from "./DiscountsPage";
 import { apiFetch } from "../api/client";
 import { formatCurrencyString } from "../utils/currency";
+import { wrapTooltip } from "../utils/wrapTooltip";
+import Pagination, { usePagination } from "./Pagination";
 
 export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }) {
   const { discountId } = useParams();
   const navigate = useNavigate();
   const [liveDiscounts, setLiveDiscounts] = useState(discountsList);
   const [loading, setLoading] = useState(true);
+  const currentDiscount = liveDiscounts.find((d) => String(d.id) === String(discountId)) || null;
+  const redemptionsPagination = usePagination(currentDiscount?.redemptions || [], 10);
 
   useEffect(() => {
     apiFetch("/coupons")
@@ -180,6 +184,7 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
             </div>
           </div>
         ) : (
+          <>
           <div className="data-table-wrap" style={{ border: "1px solid rgba(255,255,255,0.06)", borderRadius: "8px" }}>
             <table className="data-table" style={{ width: "100%", fontSize: "0.88rem" }}>
               <thead>
@@ -193,7 +198,7 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
                 </tr>
               </thead>
               <tbody>
-                {redemptions.map((r, idx) => (
+                {redemptionsPagination.paginatedItems.map((r, idx) => (
                   <tr key={idx}>
                     <td style={{ textAlign: "center" }}>
                       <span
@@ -218,11 +223,26 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
                       <div style={{ fontSize: "0.74rem", color: "var(--text-secondary)" }}>{r.customerPhone}</div>
                     </td>
                     <td style={{ textAlign: "left" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                        <span style={{ fontSize: "1.35rem" }}>{r.productImg || "📦"}</span>
-                        <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
+                        {/^(https?:\/\/|data:image\/|\/)/i.test(String(r.productImg || "")) ? (
+                          <img
+                            src={r.productImg}
+                            alt={r.productName || "Product"}
+                            style={{
+                              width: "40px",
+                              height: "40px",
+                              borderRadius: "8px",
+                              objectFit: "cover",
+                              flexShrink: 0,
+                              border: "1px solid var(--border)",
+                            }}
+                          />
+                        ) : (
+                          <span style={{ fontSize: "1.35rem", flexShrink: 0 }}>{r.productImg || "📦"}</span>
+                        )}
+                        <div style={{ minWidth: 0 }}>
                           <div
-                            title={r.productName}
+                            title={wrapTooltip(r.productName)}
                             style={{
                               fontWeight: 600,
                               color: "#fff",
@@ -263,6 +283,14 @@ export default function CouponUsageSubpage({ discountsList = INITIAL_DISCOUNTS }
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={redemptionsPagination.page}
+            totalItems={redemptionsPagination.totalItems}
+            pageSize={redemptionsPagination.pageSize}
+            onPageChange={redemptionsPagination.setPage}
+            onPageSizeChange={redemptionsPagination.setPageSize}
+          />
+          </>
         )}
       </div>
     </div>

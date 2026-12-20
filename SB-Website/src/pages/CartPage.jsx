@@ -1,5 +1,6 @@
 // src/pages/CartPage.jsx
 import React, { useState, useEffect } from "react";
+import { wrapTooltip } from "../utils/wrapTooltip";
 import { Link, useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { Trash2, Plus, Minus, ArrowRight, ShieldCheck, Tag, ShoppingBag, Sparkles } from "lucide-react";
@@ -34,37 +35,39 @@ export default function CartPage() {
     if (refreshStoreCatalog) refreshStoreCatalog();
   }, []);
 
-  const handleApplyCoupon = (e) => {
+  const handleApplyCoupon = async (e) => {
     e.preventDefault();
     setCouponError("");
     if (!couponInput.trim()) return;
 
     setIsApplyingCoupon(true);
-    setTimeout(() => {
-      const res = applyCouponCode(couponInput);
-      setIsApplyingCoupon(false);
+    try {
+      const res = await applyCouponCode(couponInput);
       if (!res.success) {
         setCouponError(res.message);
       } else {
         setCouponInput("");
         firePartyPopper();
       }
-    }, 450);
+    } finally {
+      setIsApplyingCoupon(false);
+    }
   };
 
-  const handleQuickApply = (code) => {
+  const handleQuickApply = async (code) => {
     setCouponError("");
     setIsApplyingCoupon(true);
-    setTimeout(() => {
-      const res = applyCouponCode(code);
-      setIsApplyingCoupon(false);
+    try {
+      const res = await applyCouponCode(code);
       if (!res.success) {
         setCouponError(res.message);
       } else {
         setCouponError("");
         firePartyPopper();
       }
-    }, 400);
+    } finally {
+      setIsApplyingCoupon(false);
+    }
   };
 
   if (cart.length === 0) {
@@ -175,7 +178,7 @@ export default function CartPage() {
                 </span>
                 <Link
                   to={`/product/${item.product.id}`}
-                  title={item.product.name}
+                  title={wrapTooltip(item.product.name)}
                   style={{
                     display: "-webkit-box",
                     WebkitLineClamp: 2,
@@ -371,9 +374,12 @@ export default function CartPage() {
 
             {/* Quick 1-click apply suggestion pills */}
             {(() => {
-              const visibleCoupons = (couponsList || []).filter(
-                (c) => c && c.status !== "inactive" && c.status !== "expired" && c.showInCart !== false
-              );
+              const visibleCoupons = (couponsList || []).filter((c) => {
+                if (!c || c.status !== "active" || c.showInCart === false) return false;
+                const limit = Number(c.usageLimit ?? c.usage_limit ?? 0);
+                const count = Number(c.usageCount ?? c.usage_count ?? 0);
+                return !(limit > 0 && count >= limit);
+              });
               if (visibleCoupons.length === 0) return null;
               return (
                 <div style={{ marginTop: "1rem", paddingTop: "0.75rem", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
@@ -461,7 +467,7 @@ export default function CartPage() {
               )}
 
               <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
-                <span>Insured Express Shipping</span>
+                <span>Delivery Charges</span>
                 <span style={{ color: productsLoading ? "var(--text-muted)" : shippingCost === 0 ? "#34d399" : "#fff", fontWeight: 600 }}>
                   {productsLoading ? "Calculating..." : shippingCost === 0 ? "FREE" : formatINR(shippingCost)}
                 </span>

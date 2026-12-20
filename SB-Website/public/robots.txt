@@ -1,0 +1,21 @@
+# robots.txt for SB Lifestyle & Tech (Public Storefront)
+# Replace https://yourdomain.com with your live domain before deploying.
+
+User-agent: *
+Allow: /
+Allow: /shop
+Allow: /product/
+Allow: /contact
+Allow: /terms
+Allow: /privacy
+Allow: /about
+
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+Disallow: /wishlist
+Disallow: /profile
+Disallow: /login
+Disallow: /api/
+
+Sitemap: https://yourdomain.com/sitemap.xml

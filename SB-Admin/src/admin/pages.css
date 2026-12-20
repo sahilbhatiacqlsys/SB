@@ -268,30 +268,36 @@
 
 /* Action icons inside tables */
 .row-action-btn {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text-secondary);
-  padding: 0.4rem 0.65rem;
+  min-width: 34px;
+  min-height: 32px;
+  padding: 0.4rem 0.6rem;
   cursor: pointer;
   font-size: 0.82rem;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
+  vertical-align: middle;
   gap: 0.35rem;
-  transition: all var(--transition);
+  transition: background-color var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
 }
 
 .row-action-btn:hover {
-  background: rgba(139, 92, 246, 0.15);
+  background: rgba(10, 132, 255, 0.16);
   border-color: var(--purple-light);
   color: #fff;
   transform: translateY(-1px);
 }
 
 .row-action-btn.delete:hover {
-  background: rgba(248, 113, 113, 0.15);
-  border-color: #f87171;
-  color: #f87171;
+  background: rgba(255, 69, 58, 0.16);
+  border-color: #ff453a;
+  color: #ff453a;
 }
 
 /* CMS Content Grid cards */

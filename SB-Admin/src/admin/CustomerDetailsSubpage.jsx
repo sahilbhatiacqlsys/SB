@@ -2,8 +2,12 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { INITIAL_CUSTOMERS } from "./CustomersPage";
 import { formatCurrencyString } from "../utils/currency";
+import { apiFetch } from "../api/client";
+import DeleteConfirmModal from "./DeleteConfirmModal";
+import { EyeIcon, TrashIcon } from "./ActionIcons";
+import Pagination, { usePagination } from "./Pagination";
 
-export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOMERS, ordersList = [], onArchiveCustomer, isLoading = false }) {
+export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOMERS, ordersList = [], onArchiveCustomer, onDeleteOrder, isLoading = false }) {
   const { customerId } = useParams();
   const navigate = useNavigate();
 
@@ -15,6 +19,27 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
 
   const [currentCustomer, setCurrentCustomer] = useState(customer);
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState(null);
+  const [isDeletingOrder, setIsDeletingOrder] = useState(false);
+  const [deletedOrderIds, setDeletedOrderIds] = useState([]);
+
+  const handleConfirmDeleteOrder = async () => {
+    if (!orderToDelete) return;
+    setIsDeletingOrder(true);
+    try {
+      if (onDeleteOrder) {
+        await onDeleteOrder(orderToDelete.id);
+      } else {
+        await apiFetch(`/orders/${encodeURIComponent(orderToDelete.id)}`, { method: "DELETE" });
+      }
+      setDeletedOrderIds((prev) => [...prev, orderToDelete.id]);
+      setOrderToDelete(null);
+    } catch (err) {
+      alert(err.message || "Failed to delete order");
+    } finally {
+      setIsDeletingOrder(false);
+    }
+  };
 
   const cust = currentCustomer || customer;
 
@@ -22,12 +47,73 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
   const customerOrders = React.useMemo(() => {
     if (!cust || !ordersList || ordersList.length === 0) return [];
     return ordersList.filter(o => {
+      if (deletedOrderIds.includes(o.id)) return false;
       const matchId = o.customerId && cust.id && o.customerId === cust.id;
       const matchName = o.customer && cust.name && o.customer.toLowerCase().trim() === cust.name.toLowerCase().trim();
       const matchEmail = o.email && cust.email && o.email.toLowerCase().trim() === cust.email.toLowerCase().trim();
       return matchId || matchName || matchEmail;
     });
-  }, [ordersList, cust]);
+  }, [ordersList, cust, deletedOrderIds]);
+
+  const customerOrdersPagination = usePagination(customerOrders, 10);
+
+  const { lifetimeSpent, activeOrderCount, lastPurchase } = React.useMemo(() => {
+    const excluded = new Set(["cancel", "cancelled", "canceled", "refund", "refunded", "return", "returned"]);
+    let spent = 0;
+    let validCount = 0;
+    const parseAmount = (val) => {
+      if (typeof val === "number") return val;
+      const num = parseFloat(String(val || "0").replace(/[^\d.-]/g, ""));
+      return Number.isFinite(num) ? num : 0;
+    };
+    const parseOrderDate = (o) => {
+      if (o.orderDateTime) {
+        const dt = new Date(o.orderDateTime);
+        if (!Number.isNaN(dt.getTime())) return dt;
+      }
+      if (o.date) {
+        const dt = new Date(o.date);
+        if (!Number.isNaN(dt.getTime())) return dt;
+      }
+      return null;
+    };
+
+    for (const o of customerOrders) {
+      const st = String(o.status || "").toLowerCase().trim();
+      if (!excluded.has(st)) {
+        spent += parseAmount(o.amount);
+        validCount += 1;
+      }
+    }
+
+    const sorted = [...customerOrders].sort((a, b) => {
+      const da = parseOrderDate(a)?.getTime() || 0;
+      const db = parseOrderDate(b)?.getTime() || 0;
+      return db - da;
+    });
+
+    const latest = sorted[0] || null;
+    let lastLabel = "No orders yet";
+    let lastSub = "Customer has not placed any order";
+    if (latest) {
+      const dt = parseOrderDate(latest);
+      if (dt) {
+        lastLabel = dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+      } else if (latest.date) {
+        lastLabel = String(latest.date).split(",")[0].trim();
+      } else {
+        lastLabel = "Recently";
+      }
+      const stText = latest.status ? String(latest.status).toUpperCase() : "ORDER";
+      lastSub = `${latest.id || ""} • ${formatCurrencyString(latest.amount)} (${stText})`.trim();
+    }
+
+    return {
+      lifetimeSpent: spent,
+      activeOrderCount: validCount,
+      lastPurchase: { label: lastLabel, sub: lastSub },
+    };
+  }, [customerOrders]);
 
   if (isLoading && !cust) {
     return (
@@ -139,28 +225,10 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
             <span>{cust.status === "inactive" ? "🟢" : "🟡"}</span>
             <span>{cust.status === "inactive" ? "Set Active" : "Set Inactive"}</span>
           </button>
-
-          <button
-            type="button"
-            className="btn btn-outline"
-            style={{
-              color: cust.status === "archived" ? "#34d399" : "#fbbf24",
-              borderColor: cust.status === "archived" ? "rgba(52, 211, 153, 0.3)" : "rgba(251, 191, 36, 0.3)",
-              background: cust.status === "archived" ? "rgba(52, 211, 153, 0.08)" : "rgba(251, 191, 36, 0.08)",
-              cursor: "pointer",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-            }}
-            onClick={() => setShowArchiveConfirm(true)}
-          >
-            <span>{cust.status === "archived" ? "↺" : "📦"}</span>
-            <span>{cust.status === "archived" ? "Unarchive Customer" : "Archive Customer"}</span>
-          </button>
         </div>
       </div>
 
-      {/* Top Overview Cards Row: Metric Highlights */}
+      {/* Top Overview Cards Row: Clean Apple HIG Metric Highlights (100% Dynamic) */}
       <div className="stats-row stats-row-3" style={{ marginBottom: "1.75rem" }}>
         <div className="stat-card" style={{ borderLeft: "3px solid var(--purple)" }}>
           <div className="stat-header">
@@ -171,33 +239,33 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
                   placeItems: "center",
                   width: "26px",
                   height: "26px",
-                  borderRadius: "6px",
-                  background: "rgba(139, 92, 246, 0.15)",
-                  border: "1px solid rgba(139, 92, 246, 0.3)",
+                  borderRadius: "8px",
+                  background: "rgba(10, 132, 255, 0.14)",
                   fontSize: "0.85rem",
                 }}
               >
                 📦
               </span>
-              <span>COMPLETED ORDERS</span>
+              <span>TOTAL ORDERS</span>
             </span>
           </div>
-          <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{cust.ordersCount}</div>
-          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Total orders placed by customer</div>
+          <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{customerOrders.length}</div>
+          <div className="stat-period" style={{ marginTop: "0.25rem" }}>
+            {activeOrderCount} active / completed
+          </div>
         </div>
 
-        <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
+        <div className="stat-card" style={{ borderLeft: "3px solid #30d158" }}>
           <div className="stat-header">
-            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#34d399" }}>
+            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#30d158" }}>
               <span
                 style={{
                   display: "inline-grid",
                   placeItems: "center",
                   width: "26px",
                   height: "26px",
-                  borderRadius: "6px",
-                  background: "#34d39922",
-                  border: "1px solid #34d39944",
+                  borderRadius: "8px",
+                  background: "rgba(48, 209, 88, 0.14)",
                   fontSize: "0.85rem",
                 }}
               >
@@ -206,22 +274,23 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
               <span>LIFETIME SPENT</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{formatCurrencyString(cust.totalSpent)}</div>
-          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Net revenue contributed</div>
+          <div className="stat-value" style={{ color: "#30d158", margin: "0.5rem 0 0" }}>
+            {formatCurrencyString(lifetimeSpent)}
+          </div>
+          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Excludes cancelled &amp; refunded</div>
         </div>
 
-        <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
+        <div className="stat-card" style={{ borderLeft: "3px solid #64d2ff" }}>
           <div className="stat-header">
-            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#38bdf8" }}>
+            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#64d2ff" }}>
               <span
                 style={{
                   display: "inline-grid",
                   placeItems: "center",
                   width: "26px",
                   height: "26px",
-                  borderRadius: "6px",
-                  background: "#38bdf822",
-                  border: "1px solid #38bdf844",
+                  borderRadius: "8px",
+                  background: "rgba(100, 210, 255, 0.14)",
                   fontSize: "0.85rem",
                 }}
               >
@@ -230,8 +299,29 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
               <span>LAST PURCHASE</span>
             </span>
           </div>
-          <div className="stat-value" style={{ color: "#38bdf8", margin: "0.5rem 0 0", fontSize: "1.5rem" }}>{cust.lastOrder}</div>
-          <div className="stat-period" style={{ marginTop: "0.25rem" }}>Most recent order date</div>
+          <div
+            className="stat-value"
+            style={{
+              color: "#f5f5f7",
+              margin: "0.5rem 0 0",
+              fontSize: "1.4rem",
+              letterSpacing: "-0.02em",
+            }}
+          >
+            {lastPurchase.label}
+          </div>
+          <div
+            className="stat-period"
+            style={{
+              marginTop: "0.25rem",
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+            title={lastPurchase.sub}
+          >
+            {lastPurchase.sub}
+          </div>
         </div>
       </div>
 
@@ -259,12 +349,39 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
                 height: "68px",
                 borderRadius: "50%",
                 objectFit: "cover",
-                border: "2px solid var(--purple)",
-                boxShadow: "0 0 16px var(--purple-glow)",
+                border: "1px solid var(--border)",
               }}
             />
             <div>
-              <h2 style={{ color: "#fff", fontSize: "1.2rem", margin: "0 0 0.25rem" }}>{cust.name}</h2>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.25rem" }}>
+                <h2 style={{ color: "#fff", fontSize: "1.2rem", margin: 0 }}>{cust.name}</h2>
+                {cust.isOnline && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "2px 8px",
+                      borderRadius: "9999px",
+                      background: "rgba(48, 209, 88, 0.14)",
+                      color: "#30d158",
+                      fontSize: "0.7rem",
+                      fontWeight: 600,
+                      lineHeight: 1,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: "6px",
+                        height: "6px",
+                        borderRadius: "50%",
+                        background: "#30d158",
+                      }}
+                    />
+                    Online
+                  </span>
+                )}
+              </div>
               <div style={{ color: "var(--purple-light)", fontSize: "0.82rem", fontFamily: "monospace" }}>
                 {cust.id}
               </div>
@@ -362,7 +479,7 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
                     </td>
                   </tr>
                 ) : (
-                  customerOrders.map((ord, idx) => {
+                  customerOrdersPagination.paginatedItems.map((ord, idx) => {
                     const cleanId = ord.id ? ord.id.replace("#", "") : `ORD-${idx + 1001}`;
                     return (
                       <tr key={ord.id || idx}>
@@ -374,8 +491,109 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
                         <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
                           {ord.date || ord.time || "Recently"}
                         </td>
-                        <td style={{ textAlign: "left", color: "#fff" }}>
-                          {ord.items || "E-Commerce Purchased Item"}
+                        <td style={{ textAlign: "left", color: "#f5f5f7", maxWidth: "290px", minWidth: "200px" }}>
+                          {(() => {
+                            const rawItems = String(ord.items || "E-Commerce Purchased Item")
+                              .split(/(?<=\(x\d+\)),\s*/)
+                              .map((s) => s.trim())
+                              .filter(Boolean);
+                            return (
+                              <div style={{ display: "flex", flexDirection: "column", gap: "5px" }}>
+                                {rawItems.map((entry, eIdx) => {
+                                  const match = entry.match(/^(.*?)\s*(?:\[([^\]]+)\])?\s*\(x(\d+)\)\s*$/i);
+                                  const itemName = match ? match[1].trim() : entry;
+                                  const itemColor = match && match[2] ? match[2].trim() : null;
+                                  const itemQty = match ? match[3] : null;
+                                  const wrapText = (str, max = 44) => {
+                                    const words = String(str).split(/\s+/);
+                                    const lines = [];
+                                    let line = "";
+                                    for (const w of words) {
+                                      if ((line + " " + w).trim().length > max && line) {
+                                        lines.push(line);
+                                        line = w;
+                                      } else {
+                                        line = (line + " " + w).trim();
+                                      }
+                                    }
+                                    if (line) lines.push(line);
+                                    return lines.join("\n");
+                                  };
+                                  const tooltipText = [
+                                    wrapText(itemName),
+                                    itemColor ? `Color: ${itemColor}` : null,
+                                    itemQty ? `Qty: ${itemQty}` : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join("\n");
+                                  return (
+                                    <div
+                                      key={eIdx}
+                                      title={tooltipText}
+                                      style={{
+                                        display: "flex",
+                                        flexDirection: "column",
+                                        gap: "3px",
+                                        minWidth: 0,
+                                        padding: "2px 0",
+                                      }}
+                                    >
+                                      <span
+                                        style={{
+                                          overflow: "hidden",
+                                          textOverflow: "ellipsis",
+                                          whiteSpace: "nowrap",
+                                          fontSize: "0.84rem",
+                                          fontWeight: 500,
+                                          lineHeight: 1.3,
+                                          color: "#f5f5f7",
+                                          minWidth: 0,
+                                        }}
+                                      >
+                                        {itemName}
+                                      </span>
+                                      {(itemColor || itemQty) && (
+                                        <div style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                          {itemColor && (
+                                            <span
+                                              style={{
+                                                fontSize: "0.68rem",
+                                                fontWeight: 600,
+                                                color: "#64d2ff",
+                                                background: "rgba(10, 132, 255, 0.14)",
+                                                padding: "2px 7px",
+                                                borderRadius: "9999px",
+                                                lineHeight: 1.2,
+                                                whiteSpace: "nowrap",
+                                              }}
+                                            >
+                                              {itemColor}
+                                            </span>
+                                          )}
+                                          {itemQty && (
+                                            <span
+                                              style={{
+                                                fontSize: "0.68rem",
+                                                fontWeight: 600,
+                                                color: "#f5f5f7",
+                                                background: "rgba(255, 255, 255, 0.1)",
+                                                padding: "2px 7px",
+                                                borderRadius: "9999px",
+                                                lineHeight: 1.2,
+                                                whiteSpace: "nowrap",
+                                              }}
+                                            >
+                                              Qty: {itemQty}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td style={{ textAlign: "right", fontWeight: 700, color: "#fff" }}>
                           {formatCurrencyString(ord.amount)}
@@ -390,14 +608,31 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
                           </span>
                         </td>
                         <td style={{ textAlign: "center" }}>
-                          <button
-                            type="button"
-                            className="order-view-details-btn"
-                            onClick={() => navigate(`/orders/${cleanId}`)}
-                          >
-                            <span>👁</span>
-                            <span>View</span>
-                          </button>
+                          <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}>
+                            <button
+                              type="button"
+                              className="order-view-details-btn"
+                              title="View order"
+                              aria-label="View order"
+                              onClick={() => navigate(`/orders/${cleanId}`)}
+                            >
+                              <span><EyeIcon /></span>
+                            </button>
+                            <button
+                              type="button"
+                              className="order-view-details-btn"
+                              title="Delete order"
+                              aria-label="Delete order"
+                              onClick={() => setOrderToDelete(ord)}
+                              style={{
+                                color: "#f87171",
+                                borderColor: "rgba(248, 113, 113, 0.3)",
+                                background: "rgba(248, 113, 113, 0.08)",
+                              }}
+                            >
+                              <span><TrashIcon /></span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -406,6 +641,13 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
               </tbody>
             </table>
           </div>
+          <Pagination
+            page={customerOrdersPagination.page}
+            totalItems={customerOrdersPagination.totalItems}
+            pageSize={customerOrdersPagination.pageSize}
+            onPageChange={customerOrdersPagination.setPage}
+            onPageSizeChange={customerOrdersPagination.setPageSize}
+          />
         </div>
       </div>
 
@@ -482,6 +724,16 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
           </div>
         </div>
       )}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(orderToDelete)}
+        title="Delete Order?"
+        itemLabel={orderToDelete ? (orderToDelete.id || "") : ""}
+        description="Warning: This will permanently delete this order, its items, coupon redemptions, linked support tickets, and related finance/refund entries. Stock will be restored if not cancelled."
+        isDeleting={isDeletingOrder}
+        onCancel={() => setOrderToDelete(null)}
+        onConfirm={handleConfirmDeleteOrder}
+      />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // src/context/StoreContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
-import { apiFetch } from "../api/client";
+import { apiFetch, API_BASE } from "../api/client";
 import { formatINR } from "../utils/currency";
 
 const StoreContext = createContext(null);
@@ -240,10 +240,55 @@ export function StoreProvider({ children }) {
   // Applied Coupon state
   const [appliedCoupon, setAppliedCoupon] = useState(null);
 
-  // User Profile State: null if logged out, or user object
+  // Helper: deduplicate addresses & guarantee strictly ONE isDefault = true
+  const dedupeAddresses = (list) => {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const unique = [];
+    for (const a of list) {
+      if (!a) continue;
+      const key = [
+        String(a.address || "").trim().toLowerCase(),
+        String(a.city || "").trim().toLowerCase(),
+        String(a.state || "").trim().toLowerCase(),
+        String(a.pincode || "").trim(),
+      ].join("|");
+      if (!key.replace(/\|/g, "") || seen.has(key)) continue;
+      seen.add(key);
+      unique.push(a);
+    }
+    let hasDefault = false;
+    const normalized = unique.map((a) => {
+      if (a.isDefault && !hasDefault) {
+        hasDefault = true;
+        return { ...a, isDefault: true };
+      }
+      return { ...a, isDefault: false };
+    });
+    if (!hasDefault && normalized.length > 0) {
+      normalized[0].isDefault = true;
+    }
+    return normalized;
+  };
+
+  // User Profile State: null if logged out, or user object (auto-dedupes stale cached addresses)
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem("sb_user");
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    try {
+      const parsed = JSON.parse(saved);
+      if (parsed && Array.isArray(parsed.addresses)) {
+        const cleaned = dedupeAddresses(parsed.addresses);
+        if (cleaned.length !== parsed.addresses.length || cleaned.some((a, i) => a.isDefault !== parsed.addresses[i]?.isDefault)) {
+          const next = { ...parsed, addresses: cleaned };
+          localStorage.setItem("sb_user", JSON.stringify(next));
+          return next;
+        }
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
   });
 
   // User Orders state: empty by default unless user logs in or places an order
@@ -395,6 +440,15 @@ export function StoreProvider({ children }) {
   };
 
   const logout = () => {
+    const prevUser = user;
+    if (prevUser?.id || prevUser?.email) {
+      fetch(`${API_BASE}/analytics/offline`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: prevUser.id || "", userEmail: prevUser.email || "" }),
+        keepalive: true,
+      }).catch(() => {});
+    }
     setUser(null);
     setCart([]);
     setWishlist([]);
@@ -550,7 +604,20 @@ export function StoreProvider({ children }) {
   // Cart operations
   const addToCart = (product, quantity = 1, options = {}) => {
     if (!product || !product.id) return;
-    const targetVariant = options.selectedVariant || "";
+    const liveProduct = products.find((p) => String(p.id) === String(product.id)) || product;
+    const defaultVariantObj =
+      Array.isArray(liveProduct?.colorVariants) && liveProduct.colorVariants.length > 0
+        ? liveProduct.colorVariants.find((v) => v?.stock === undefined || v?.stock === null || v?.stock === "" || Number(v.stock) > 0) || liveProduct.colorVariants[0]
+        : null;
+    const targetVariant = options.selectedVariant || defaultVariantObj?.color || "";
+    const resolvedVariantObj =
+      Array.isArray(liveProduct?.colorVariants)
+        ? liveProduct.colorVariants.find((v) => v?.color === targetVariant)
+        : null;
+    const resolvedProduct =
+      resolvedVariantObj && Number(resolvedVariantObj.price) > 0
+        ? { ...product, price: Number(resolvedVariantObj.price) }
+        : product;
     const maxStock = getAvailableStock(product, targetVariant);
     const existingItem = cart.find(
       (item) => item?.product?.id === product.id && (item.selectedVariant || "") === targetVariant
@@ -576,12 +643,13 @@ export function StoreProvider({ children }) {
         const updated = [...prevCart];
         updated[existingIndex] = {
           ...updated[existingIndex],
-          product,
+          product: resolvedProduct,
+          selectedVariant: targetVariant,
           quantity: updated[existingIndex].quantity + allowedAddQty,
         };
         return updated;
       }
-      return [...prevCart, { product, quantity: allowedAddQty, ...options }];
+      return [...prevCart, { product: resolvedProduct, quantity: allowedAddQty, ...options, selectedVariant: targetVariant }];
     });
 
     const shortName =
@@ -592,6 +660,31 @@ export function StoreProvider({ children }) {
       showToast(`Only ${maxStock} available in stock. Cart updated to ${maxStock}.`);
     } else {
       showToast(`Added "${shortName}" to your cart ✨`);
+    }
+
+    // Track Add to Cart live in Website Tracking (backend ignores if tracking is OFF)
+    try {
+      const itemLabel = targetVariant
+        ? `${resolvedProduct.name} [${targetVariant}] (x${allowedAddQty})`
+        : `${resolvedProduct.name} (x${allowedAddQty})`;
+      const itemPrice = (Number(resolvedProduct.price) || 0) * allowedAddQty;
+      fetch(`${API_BASE}/analytics/event`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventType: "cart",
+          userId: user?.id || "",
+          userName: user?.name || "Guest Visitor",
+          userEmail: user?.email || "",
+          userPhone: user?.phone || "",
+          pagePath: typeof window !== "undefined" ? window.location.pathname : "/",
+          orderAmount: itemPrice,
+          orderItems: itemLabel,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch {
+      // ignore tracking errors
     }
   };
 
@@ -669,20 +762,106 @@ export function StoreProvider({ children }) {
     }
   }
 
-  // Specific express delivery charge
-  const shippingCost = isFreeShipping || cartSubtotal === 0 ? 0 : 99;
+  // Dynamic category-based delivery charges from Admin -> Settings -> Page Settings
+  const [categoryDeliveryCharges, setCategoryDeliveryCharges] = useState([]);
+  const [defaultDeliveryCharge, setDefaultDeliveryCharge] = useState({ enabled: true, amount: 99 });
+  useEffect(() => {
+    const loadSettings = () => {
+      fetch("http://localhost:5000/api/settings", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((s) => {
+          if (s && Array.isArray(s.deliveryCharges)) {
+            setCategoryDeliveryCharges(s.deliveryCharges);
+          }
+          if (s && s.defaultDeliveryCharge) {
+            setDefaultDeliveryCharge({
+              enabled: s.defaultDeliveryCharge.enabled !== false,
+              amount: Math.max(0, Number(s.defaultDeliveryCharge.amount ?? 99) || 0),
+            });
+          }
+        })
+        .catch(() => {});
+    };
+    loadSettings();
+    window.addEventListener("focus", loadSettings);
+    return () => window.removeEventListener("focus", loadSettings);
+  }, []);
+
+  const enabledDeliveryRules = categoryDeliveryCharges.filter(
+    (r) => r && r.enabled && (Number(r.percent) > 0 || Number(r.amount) > 0)
+  );
+  let hasUnmatchedPaidItem = false;
+  const categoryChargeTotal = Math.round(
+    cart.reduce((sum, item) => {
+      if (hasFreeDelivery(item)) return sum;
+      const liveProduct = products.find((p) => String(p.id) === String(item?.product?.id));
+      const prod = liveProduct || item?.product || {};
+      const cat = String(prod.category || "").trim().toLowerCase();
+      const catId = String(prod.categoryId || "").trim().toLowerCase();
+      const rule = enabledDeliveryRules.find((r) => {
+        const rName = String(r.categoryName || "").trim().toLowerCase();
+        const rId = String(r.categoryId || "").trim().toLowerCase();
+        return (
+          (cat && (rName === cat || rId === cat)) ||
+          (catId && (rId === catId || rName === catId))
+        );
+      });
+      if (!rule) {
+        hasUnmatchedPaidItem = true;
+        return sum;
+      }
+      const qty = Number(item?.quantity) || 1;
+      if (rule.chargeType === "amount" && Number(rule.amount) > 0) {
+        return sum + Number(rule.amount) * qty;
+      }
+      const unitPrice = Number(prod.price ?? item?.product?.price) || 0;
+      return sum + (unitPrice * qty * Number(rule.percent || 0)) / 100;
+    }, 0)
+  );
+
+  const defaultFee =
+    hasUnmatchedPaidItem && defaultDeliveryCharge.enabled
+      ? Number(defaultDeliveryCharge.amount || 0)
+      : 0;
+
+  // Dynamic delivery charge: category rules + default fallback for items without a category rule
+  const shippingCost =
+    isFreeShipping || cartSubtotal === 0 ? 0 : categoryChargeTotal + defaultFee;
   const cartTotal = Math.max(0, cartSubtotal - discountAmount + shippingCost);
 
-  // Apply Coupon
-  const applyCouponCode = (code) => {
+  // Apply Coupon (validates live against backend DB including usage limits)
+  const applyCouponCode = async (code) => {
     const cleanCode = code.replace(/\s+/g, "").toUpperCase();
+    if (!cleanCode) {
+      return { success: false, message: "Please enter a promo code." };
+    }
     if (appliedCoupon && appliedCoupon.code.toUpperCase() !== cleanCode) {
       setAppliedCoupon(null);
     }
-    const found = couponsList.find((c) => c.code.toUpperCase() === cleanCode)
-      || ACTIVE_COUPONS.find((c) => c.code.toUpperCase() === cleanCode);
-    if (!found) {
-      return { success: false, message: "Invalid promo code. Try CYBER25 or FESTIVE15!" };
+
+    let found = null;
+    try {
+      const res = await apiFetch("/coupons/validate", {
+        method: "POST",
+        body: JSON.stringify({ code: cleanCode, subtotal: cartSubtotal }),
+      });
+      if (!res?.valid || !res?.coupon) {
+        return { success: false, message: res?.message || "Invalid promo code." };
+      }
+      found = res.coupon;
+    } catch (err) {
+      const msg = err?.message || "Unable to validate promo code.";
+      // Keep couponsList in sync when backend says limit reached or inactive
+      if (/limit reached|currently|invalid|min purchase|not found/i.test(msg)) {
+        refreshStoreCatalog();
+      }
+      return { success: false, message: msg };
+    }
+
+    const usageLimit = Number(found.usageLimit ?? found.usage_limit ?? 0);
+    const usageCount = Number(found.usageCount ?? found.usage_count ?? 0);
+    if (usageLimit > 0 && usageCount >= usageLimit) {
+      return { success: false, message: `Coupon ${found.code} usage limit reached.` };
     }
     const minP = found.numericMinPurchase !== undefined ? found.numericMinPurchase : found.minPurchase;
     if (cartSubtotal < minP) {
@@ -715,6 +894,8 @@ export function StoreProvider({ children }) {
       name: item.product.name,
       price: item.product.price,
       quantity: item.quantity,
+      variant: item.selectedVariant || "",
+      color: item.selectedVariant || "",
       img: item.product.img || products.find((p) => String(p.id) === String(item.product.id))?.img || "",
     }));
 

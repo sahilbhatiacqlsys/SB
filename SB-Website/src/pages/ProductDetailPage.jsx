@@ -275,7 +275,12 @@ export default function ProductDetailPage() {
                     <button
                       key={color}
                       type="button"
-                      onClick={() => setSelectedColor(color)}
+                      onClick={() => {
+                        if (selectedColor !== color) {
+                          setSelectedColor(color);
+                          setQuantity(1);
+                        }
+                      }}
                       style={{
                         padding: "0.5rem 1rem",
                         borderRadius: "10px",
@@ -303,53 +308,53 @@ export default function ProductDetailPage() {
           <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap", marginBottom: "2rem" }}>
             {/* Quantity */}
             {!(product.status === "outstock" || (product.stock !== undefined && product.stock !== null && Number(product.stock) <= 0)) && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                background: "rgba(255, 255, 255, 0.05)",
-                border: "1px solid var(--border)",
-                borderRadius: "12px",
-                padding: "4px"
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              <div
                 style={{
-                  width: "36px",
-                  height: "36px",
-                  color: "#fff",
-                  fontSize: "1.2rem",
-                  display: "grid",
-                  placeItems: "center",
-                  cursor: "pointer"
+                  display: "flex",
+                  alignItems: "center",
+                  background: "rgba(255, 255, 255, 0.05)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "12px",
+                  padding: "4px"
                 }}
               >
-                -
-              </button>
-              <span style={{ width: "36px", textAlign: "center", fontWeight: 800, color: "#fff" }}>
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const maxStock = getAvailableStock(product, selectedColor);
-                  setQuantity((q) => (q < maxStock ? q + 1 : q));
-                }}
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  color: "#fff",
-                  fontSize: "1.2rem",
-                  display: "grid",
-                  placeItems: "center",
-                  cursor: "pointer"
-                }}
-              >
-                +
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    color: "#fff",
+                    fontSize: "1.2rem",
+                    display: "grid",
+                    placeItems: "center",
+                    cursor: "pointer"
+                  }}
+                >
+                  -
+                </button>
+                <span style={{ width: "36px", textAlign: "center", fontWeight: 800, color: "#fff" }}>
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const maxStock = getAvailableStock(product, selectedColor);
+                    setQuantity((q) => (q < maxStock ? q + 1 : q));
+                  }}
+                  style={{
+                    width: "36px",
+                    height: "36px",
+                    color: "#fff",
+                    fontSize: "1.2rem",
+                    display: "grid",
+                    placeItems: "center",
+                    cursor: "pointer"
+                  }}
+                >
+                  +
+                </button>
+              </div>
             )}
 
             {(() => {
@@ -380,12 +385,12 @@ export default function ProductDetailPage() {
                       padding: "0.85rem 1.5rem",
                       ...(isOutOfStock
                         ? {
-                            background: "rgba(239, 68, 68, 0.15)",
-                            border: "1px solid rgba(239, 68, 68, 0.4)",
-                            color: "#f87171",
-                            cursor: "not-allowed",
-                            boxShadow: "none",
-                          }
+                          background: "rgba(239, 68, 68, 0.15)",
+                          border: "1px solid rgba(239, 68, 68, 0.4)",
+                          color: "#f87171",
+                          cursor: "not-allowed",
+                          boxShadow: "none",
+                        }
                         : {}),
                     }}
                   >
@@ -397,10 +402,10 @@ export default function ProductDetailPage() {
                       type="button"
                       className="btn-emerald"
                       onClick={handleBuyNow}
-              style={{ flex: 1, minWidth: "160px", padding: "0.85rem 1.5rem" }}
-            >
-              Buy Now with CYBER25
-            </button>
+                      style={{ flex: 1, minWidth: "160px", padding: "0.85rem 1.5rem" }}
+                    >
+                      Buy Now with CYBER25
+                    </button>
                   )}
                 </>
               );

@@ -148,7 +148,7 @@ function formatProductRow(p, reviews = []) {
 // GET all products
 router.get("/", async (req, res) => {
   try {
-    const [products] = await pool.query(`SELECT * FROM products ORDER BY id ASC`);
+    const [products] = await pool.query(`SELECT * FROM products ORDER BY id DESC`);
     const [reviews] = await pool.query(`SELECT * FROM product_reviews ORDER BY created_at DESC`);
     const revMap = {};
     for (const r of reviews) {

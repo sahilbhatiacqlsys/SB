@@ -7,8 +7,8 @@ const router = express.Router();
 // GET all categories with subCategories
 router.get("/", async (req, res) => {
   try {
-    const [cats] = await pool.query(`SELECT * FROM categories ORDER BY sort_order ASC, id ASC`);
-    const [subs] = await pool.query(`SELECT * FROM sub_categories ORDER BY sort_order ASC, id ASC`);
+    const [cats] = await pool.query(`SELECT * FROM categories ORDER BY id DESC`);
+    const [subs] = await pool.query(`SELECT * FROM sub_categories ORDER BY id DESC`);
     const subMap = {};
     for (const s of subs) {
       if (!subMap[s.category_id]) subMap[s.category_id] = [];

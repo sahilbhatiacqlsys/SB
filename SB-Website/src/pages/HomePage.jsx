@@ -635,7 +635,7 @@ export default function HomePage() {
             to="/shop?category=electric"
             style={{ color: "#38bdf8", fontWeight: 700, fontSize: "0.9rem", textDecoration: "none" }}
           >
-            Explore All Electric Gear →
+            Explore All Electronics →
           </Link>
         </div>
 

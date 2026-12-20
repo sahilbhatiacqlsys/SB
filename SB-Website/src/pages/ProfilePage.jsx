@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { INDIAN_STATES } from "../data/storeData";
 import { User, Phone, Mail, MapPin, Plus, Check, Edit3, X, LogIn, LogOut, Home, Briefcase, Tag } from "lucide-react";
+import LogoutConfirmModal from "../components/LogoutConfirmModal";
 
 export default function ProfilePage() {
   const { user } = useStore();
@@ -76,6 +77,7 @@ function ProfileContent() {
 
 
   const [showAddressModal, setShowAddressModal] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null); // null if adding new, or addr.id if editing
   const [addressType, setAddressType] = useState("Home"); // "Home" | "Office" | "Others"
   const [customOtherNote, setCustomOtherNote] = useState("");
@@ -274,7 +276,7 @@ function ProfileContent() {
 
         <button
           type="button"
-          onClick={logout}
+          onClick={() => setShowLogoutConfirm(true)}
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -308,64 +310,6 @@ function ProfileContent() {
             <h3 style={{ fontSize: "1.25rem", color: "#fff", display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
               <User size={19} color="#a78bfa" /> Profile Details
             </h3>
-
-            {!isEditing ? (
-              <button
-                type="button"
-                onClick={() => setIsEditing(true)}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "0.45rem 0.95rem",
-                  borderRadius: "8px",
-                  background: "rgba(139, 92, 246, 0.15)",
-                  border: "1px solid rgba(139, 92, 246, 0.35)",
-                  color: "#a78bfa",
-                  fontSize: "0.85rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  transition: "all 0.2s ease"
-                }}
-              >
-                <Edit3 size={15} />
-                <span>Edit</span>
-              </button>
-            ) : (
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  type="button"
-                  onClick={handleCancelEdit}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    padding: "0.4rem 0.75rem",
-                    borderRadius: "8px",
-                    background: "rgba(255, 255, 255, 0.05)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text-muted)",
-                    fontSize: "0.82rem",
-                    cursor: "pointer"
-                  }}
-                >
-                  <X size={14} /> Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveProfile}
-                  className="btn-emerald"
-                  style={{
-                    padding: "0.4rem 0.9rem",
-                    fontSize: "0.82rem",
-                    borderRadius: "8px",
-                    cursor: "pointer"
-                  }}
-                >
-                  <Check size={14} /> Save
-                </button>
-              </div>
-            )}
           </div>
 
           <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
@@ -604,7 +548,31 @@ function ProfileContent() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-            {(user.addresses || []).map((addr) => (
+            {(() => {
+              const seen = new Set();
+              const unique = [];
+              for (const a of user.addresses || []) {
+                const key = [
+                  String(a?.address || "").trim().toLowerCase(),
+                  String(a?.city || "").trim().toLowerCase(),
+                  String(a?.state || "").trim().toLowerCase(),
+                  String(a?.pincode || "").trim(),
+                ].join("|");
+                if (!key.replace(/\|/g, "") || seen.has(key)) continue;
+                seen.add(key);
+                unique.push(a);
+              }
+              let defaultShown = false;
+              const normalized = unique.map((a) => {
+                if (a.isDefault && !defaultShown) {
+                  defaultShown = true;
+                  return { ...a, isDefault: true };
+                }
+                return { ...a, isDefault: false };
+              });
+              if (!defaultShown && normalized.length > 0) normalized[0].isDefault = true;
+              return normalized;
+            })().map((addr) => (
               <div
                 key={addr.id}
                 style={{
@@ -920,6 +888,14 @@ function ProfileContent() {
         </div>,
         document.body
       )}
+      <LogoutConfirmModal
+        isOpen={showLogoutConfirm}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={() => {
+          setShowLogoutConfirm(false);
+          logout();
+        }}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useStore } from "../context/StoreContext";
 import ProductCard from "../components/ProductCard";
 import { CATEGORIES } from "../data/storeData";
 import { Search, ArrowUpDown, X, ChevronDown } from "lucide-react";
+import Pagination, { usePagination } from "../components/Pagination";
 
 export default function ShopPage() {
   const { products, categories: CATEGORIES } = useStore();
@@ -79,6 +80,8 @@ export default function ShopPage() {
     setSearchParams(searchParams);
   };
 
+  const shopPagination = usePagination(filteredProducts, 10);
+
   const handleSubCategoryClick = (subId) => {
     if (activeSubCategory === subId) {
       searchParams.delete("sub");
@@ -114,7 +117,7 @@ export default function ShopPage() {
           )}
         </div>
         <h1 style={{ fontSize: "2.5rem", color: "#fff", marginBottom: "0.4rem" }}>
-          {currentCategoryObj && currentCategoryObj.id !== "all" ? currentCategoryObj.name : "All Products & Gear"}
+          {currentCategoryObj && currentCategoryObj.id !== "all" ? currentCategoryObj.name : "All Products"}
         </h1>
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", color: "var(--text-muted)", fontSize: "0.95rem" }}>
           <span>Showing {filteredProducts.length} items verified in stock.</span>
@@ -531,6 +534,7 @@ export default function ShopPage() {
           </button>
         </div>
       ) : (
+        <>
         <div
           style={{
             display: "grid",
@@ -538,10 +542,18 @@ export default function ShopPage() {
             gap: "1.75rem"
           }}
         >
-          {filteredProducts.map((product) => (
+          {shopPagination.paginatedItems.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
         </div>
+        <Pagination
+          page={shopPagination.page}
+          totalItems={shopPagination.totalItems}
+          pageSize={shopPagination.pageSize}
+          onPageChange={shopPagination.setPage}
+          onPageSizeChange={shopPagination.setPageSize}
+        />
+        </>
       )}
     </div>
   );

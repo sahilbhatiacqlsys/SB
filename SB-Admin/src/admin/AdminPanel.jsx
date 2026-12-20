@@ -1,5 +1,5 @@
 // src/admin/AdminPanel.jsx – Full-page admin panel matching reference design
-import { useState, useRef, useEffect, Component } from "react";
+import { useState, useRef, useEffect, useCallback, Component } from "react";
 
 class RouteErrorBoundary extends Component {
   constructor(props) {
@@ -33,12 +33,15 @@ class RouteErrorBoundary extends Component {
 }
 import { createPortal } from "react-dom";
 import { Routes, Route, Navigate, useNavigate, useParams, useLocation, NavLink } from "react-router-dom";
-import { apiFetch } from "../api/client";
+import { API_BASE, apiFetch } from "../api/client";
 import { formatINR, formatCurrencyString, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
 import "./admin.css";
 import "./pages.css";
 import CustomersPage, { INITIAL_CUSTOMERS } from "./CustomersPage";
 import CustomerDetailsSubpage from "./CustomerDetailsSubpage";
+import DeleteConfirmModal from "./DeleteConfirmModal";
+import { EyeIcon, EditIcon, TrashIcon } from "./ActionIcons";
+import { wrapTooltip } from "../utils/wrapTooltip";
 import ContentCMSPage from "./ContentCMSPage";
 import FinancesPage from "./FinancesPage";
 import KhatabookSubpage from "./KhatabookSubpage";
@@ -47,6 +50,9 @@ import CreateDiscountSubpage from "./CreateDiscountSubpage";
 import CouponUsageSubpage from "./CouponUsageSubpage";
 
 import NotificationsSendPage from "./NotificationsSendPage";
+import PageSettingsPage from "./PageSettingsPage";
+import Pagination, { usePagination } from "./Pagination";
+import AdminQuickTools from "./AdminQuickTools";
 import SendNotificationSubpage from "./SendNotificationSubpage";
 import QueriesPage, { INITIAL_QUERIES } from "./QueriesPage";
 import QueryReplySubpage from "./QueryReplySubpage";
@@ -1472,40 +1478,60 @@ function OrderDetailsSubpage({ ordersList, updateOrderField, isLoading = false }
                   .split(/(?<=\(x\d+\)),\s*/)
                   .filter(Boolean)
                   .map((entry, idx) => {
-                    const match = entry.match(/^(.*?)\s*\(x(\d+)\)\s*$/);
+                    const match = entry.match(/^(.*?)\s*(?:\[([^\]]+)\])?\s*\(x(\d+)\)\s*$/);
                     const itemName = match ? match[1].trim() : entry.trim();
-                    const itemQty = match ? match[2] : null;
+                    const itemColor = match && match[2] ? match[2].trim() : null;
+                    const itemQty = match ? match[3] : null;
                     return (
-                      <div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px", maxWidth: "100%" }}>
+                      <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "4px", maxWidth: "100%", padding: "4px 0" }}>
                         <span
-                          title={itemName}
+                          title={wrapTooltip(itemName) + (itemColor ? `\nColor: ${itemColor}` : "") + (itemQty ? `\nQty: ${itemQty}` : "")}
                           style={{
-                            color: "#fff",
-                            fontWeight: 600,
-                            fontSize: "0.88rem",
-                            maxWidth: "280px",
+                            color: "#f5f5f7",
+                            fontWeight: 500,
+                            fontSize: "0.86rem",
+                            maxWidth: "300px",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
+                            lineHeight: 1.3,
                           }}
                         >
                           {itemName}
                         </span>
-                        {itemQty && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              fontWeight: 700,
-                              color: "#a78bfa",
-                              background: "rgba(139, 92, 246, 0.16)",
-                              border: "1px solid rgba(139, 92, 246, 0.35)",
-                              padding: "1px 6px",
-                              borderRadius: "6px",
-                              flexShrink: 0,
-                            }}
-                          >
-                            × {itemQty}
-                          </span>
+                        {(itemColor || itemQty) && (
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                            {itemColor && (
+                              <span
+                                style={{
+                                  fontSize: "0.7rem",
+                                  fontWeight: 600,
+                                  color: "#64d2ff",
+                                  background: "rgba(10, 132, 255, 0.14)",
+                                  padding: "2px 8px",
+                                  borderRadius: "9999px",
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                {itemColor}
+                              </span>
+                            )}
+                            {itemQty && (
+                              <span
+                                style={{
+                                  fontSize: "0.7rem",
+                                  fontWeight: 600,
+                                  color: "#f5f5f7",
+                                  background: "rgba(255, 255, 255, 0.1)",
+                                  padding: "2px 8px",
+                                  borderRadius: "9999px",
+                                  lineHeight: 1.2,
+                                }}
+                              >
+                                Qty: {itemQty}
+                              </span>
+                            )}
+                          </div>
                         )}
                       </div>
                     );
@@ -2623,6 +2649,10 @@ function ProductDetailsSubpage({ productsList, isLoading = false }) {
           )}
         </div>
       )}
+
+
+      {/* Permanent floating Notes & Calculator quick tools */}
+      <AdminQuickTools />
     </div>
   );
 }
@@ -3693,6 +3723,10 @@ function ProductReviewsSubpage({ productsList, onDeleteReview, onAddReviews, isL
           </div>
         </div>
       )}
+
+
+      {/* Permanent floating Notes & Calculator quick tools */}
+      <AdminQuickTools />
     </div>
   );
 }
@@ -5615,10 +5649,81 @@ export default function AdminPanel() {
   // Close mobile sidebar drawer automatically and scroll to top on route change
   useEffect(() => {
     setMobileMenuOpen(false);
+    setDeleteToast(null);
     window.scrollTo(0, 0);
   }, [location.pathname, location.search]);
 
   const [productsList, setProductsList] = useState([]);
+  const [productToDelete, setProductToDelete] = useState(null);
+  const [orderToDelete, setOrderToDelete] = useState(null);
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
+  const [isDeletingRow, setIsDeletingRow] = useState(false);
+  const [deleteToast, setDeleteToast] = useState(null);
+  const deleteToastTimerRef = useRef(null);
+
+  const showDeleteToast = (msg) => {
+    setDeleteToast(msg);
+    if (deleteToastTimerRef.current) clearTimeout(deleteToastTimerRef.current);
+    deleteToastTimerRef.current = setTimeout(() => {
+      setDeleteToast(null);
+    }, 3000);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (deleteToastTimerRef.current) clearTimeout(deleteToastTimerRef.current);
+    };
+  }, []);
+
+  const handleDeleteOrderById = async (orderId) => {
+    await apiFetch(`/orders/${encodeURIComponent(orderId)}`, { method: "DELETE" });
+    setOrdersList((prev) => prev.filter((o) => o.id !== orderId));
+    logAdminAction("Order Deleted", "Orders", `Deleted order ${orderId}`, "🗑️", "#f87171");
+    showDeleteToast("Order deleted successfully");
+  };
+
+  const handleConfirmDeleteOrder = async () => {
+    if (!orderToDelete) return;
+    setIsDeletingRow(true);
+    try {
+      await handleDeleteOrderById(orderToDelete.id);
+      setOrderToDelete(null);
+    } catch (err) {
+      alert(err.message || "Failed to delete order");
+    } finally {
+      setIsDeletingRow(false);
+    }
+  };
+
+  const handleConfirmDeleteProduct = async () => {
+    if (!productToDelete) return;
+    setIsDeletingRow(true);
+    try {
+      await apiFetch(`/products/${encodeURIComponent(productToDelete.id)}`, { method: "DELETE" });
+      setProductsList((prev) => prev.filter((p) => p.id !== productToDelete.id));
+      logAdminAction("Product Deleted", "Products", `Deleted product '${productToDelete.name}'`, "🗑️", "#f87171");
+      setProductToDelete(null);
+    } catch (err) {
+      alert(err.message || "Failed to delete product");
+    } finally {
+      setIsDeletingRow(false);
+    }
+  };
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!categoryToDelete) return;
+    setIsDeletingRow(true);
+    try {
+      await apiFetch(`/categories/${encodeURIComponent(categoryToDelete.id)}`, { method: "DELETE" });
+      setCategoriesList((prev) => prev.filter((c) => c.id !== categoryToDelete.id));
+      logAdminAction("Category Deleted", "Categories", `Deleted category '${categoryToDelete.name}'`, "🗑️", "#f87171");
+      setCategoryToDelete(null);
+    } catch (err) {
+      alert(err.message || "Failed to delete category");
+    } finally {
+      setIsDeletingRow(false);
+    }
+  };
   const [productStatusFilter, setProductStatusFilter] = useState("all"); // 'all' | 'active' | 'draft' | 'archived'
   const [productStockFilter, setProductStockFilter] = useState(""); // "" (None) | "10" | "30" | "50" | "100"
   const [productSearch, setProductSearch] = useState("");
@@ -5648,7 +5753,6 @@ export default function AdminPanel() {
       apiFetch("/customers").then((d) => Array.isArray(d) && setCustomersList(d)).catch(() => { }),
       apiFetch("/orders").then((d) => Array.isArray(d) && setOrdersList(d)).catch(() => { }),
       apiFetch("/queries").then((d) => Array.isArray(d) && setQueriesList(d)).catch(() => { }),
-      apiFetch("/notifications").then((d) => Array.isArray(d) && setNotifications(d)).catch(() => { }),
       apiFetch("/activity-logs").then((d) => {
         if (Array.isArray(d) && d.length > 0) {
           setActivityLogs(d.map((l) => ({
@@ -5683,6 +5787,7 @@ export default function AdminPanel() {
     };
   }, []);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [confirmClearNotifs, setConfirmClearNotifs] = useState(false);
   const [notifTab, setNotifTab] = useState("all"); // 'all' | 'unread'
   const notifDropdownRef = useRef(null);
 
@@ -5792,12 +5897,28 @@ export default function AdminPanel() {
     });
   };
 
-  // Profile State (Editable Name & Profile Picture only, Email read-only)
-  const [profileUser, setProfileUser] = useState({
+  // Profile State (Dynamic: loaded from localStorage / login API, persists across refreshes)
+  const DEFAULT_PROFILE_USER = {
     name: "John Doe",
-    email: "john.doe@company.com", // Read-only
+    email: "john.doe@company.com",
     role: "Super Admin",
     avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80",
+  };
+  const [profileUser, setProfileUser] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("sb_admin_profile") || "null");
+      if (saved && typeof saved === "object") {
+        return {
+          ...DEFAULT_PROFILE_USER,
+          ...saved,
+          name: saved.name || DEFAULT_PROFILE_USER.name,
+          email: saved.email || DEFAULT_PROFILE_USER.email,
+          role: saved.role || DEFAULT_PROFILE_USER.role,
+          avatar: saved.avatar || DEFAULT_PROFILE_USER.avatar,
+        };
+      }
+    } catch { }
+    return DEFAULT_PROFILE_USER;
   });
   const [activeProfileTab, setActiveProfileTab] = useState("profile"); // 'profile' | 'password'
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -5845,15 +5966,38 @@ export default function AdminPanel() {
   const unreadNotifCount = notifications.filter(n => !n.read).length;
 
   const markAllNotifsAsRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    setNotifications(prev => {
+      try {
+        const stored = JSON.parse(localStorage.getItem("sb_admin_read_alerts") || "[]");
+        const nextSet = new Set(Array.isArray(stored) ? stored : []);
+        prev.forEach(n => nextSet.add(n.id));
+        localStorage.setItem("sb_admin_read_alerts", JSON.stringify([...nextSet]));
+      } catch { }
+      return prev.map(n => ({ ...n, read: true }));
+    });
   };
 
   const markNotifAsRead = (id) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("sb_admin_read_alerts") || "[]");
+      const nextSet = new Set(Array.isArray(stored) ? stored : []);
+      nextSet.add(id);
+      localStorage.setItem("sb_admin_read_alerts", JSON.stringify([...nextSet]));
+    } catch { }
     setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
   };
 
   const clearAllNotifs = () => {
-    setNotifications([]);
+    setNotifications((prev) => {
+      try {
+        const stored = JSON.parse(localStorage.getItem("sb_admin_cleared_alerts") || "[]");
+        const nextSet = new Set(Array.isArray(stored) ? stored : []);
+        prev.forEach((n) => nextSet.add(n.id));
+        localStorage.setItem("sb_admin_cleared_alerts", JSON.stringify([...nextSet]));
+      } catch { }
+      return [];
+    });
+    setConfirmClearNotifs(false);
   };
 
   // Custom date range validation for Dashboard
@@ -5902,12 +6046,264 @@ export default function AdminPanel() {
 
   // Orders Filter & Search state
   const [orderTimeFilter, setOrderTimeFilter] = useState("1month");
+  const [trackingPageEnabled, setTrackingPageEnabled] = useState(true);
+  const [trackingStats, setTrackingStats] = useState({ visits: 0, signups: 0, logins: 0 });
+  const [trackingLoading, setTrackingLoading] = useState(false);
+
+  const loadTrackingStats = useCallback(
+    async (showLoader = false) => {
+      if (!trackingPageEnabled) return;
+      if (timeFilter === "custom" && !isCustomRangeValid) return;
+      if (showLoader) setTrackingLoading(true);
+      try {
+        const params = new URLSearchParams({ range: timeFilter });
+        if (timeFilter === "custom" && customStartDate && customEndDate) {
+          params.set("startDate", customStartDate);
+          params.set("endDate", customEndDate);
+        }
+        const res = await apiFetch(`/analytics/summary?${params.toString()}`);
+        if (res && res.filtered) {
+          setTrackingStats({
+            visits: Number(res.filtered.visits || 0),
+            signups: Number(res.filtered.signups || 0),
+            logins: Number(res.filtered.logins || 0),
+          });
+        }
+      } catch {
+        // ignore transient tracking fetch errors on dashboard
+      } finally {
+        if (showLoader) setTrackingLoading(false);
+      }
+    },
+    [trackingPageEnabled, timeFilter, customStartDate, customEndDate, isCustomRangeValid]
+  );
+
+  useEffect(() => {
+    if (!trackingPageEnabled) return;
+    loadTrackingStats(true);
+    const interval = setInterval(() => loadTrackingStats(false), 15000);
+    return () => clearInterval(interval);
+  }, [trackingPageEnabled, loadTrackingStats]);
+
+  useEffect(() => {
+    if (!trackingPageEnabled) return;
+    const token = typeof localStorage !== "undefined" ? localStorage.getItem("sb_admin_token") : null;
+    if (!token || typeof EventSource === "undefined") return;
+    const es = new EventSource(`${API_BASE}/analytics/stream?token=${encodeURIComponent(token)}`);
+    es.addEventListener("update", (evt) => {
+      try {
+        const payload = JSON.parse(evt.data || "{}");
+        if (payload.type === "trackingStatus") {
+          setTrackingPageEnabled(Boolean(payload.trackingEnabled));
+          return;
+        }
+      } catch {
+        // ignore parse error
+      }
+      loadTrackingStats(false);
+    });
+    return () => es.close();
+  }, [trackingPageEnabled, loadTrackingStats]);
+  const [lowStockAlerts, setLowStockAlerts] = useState({
+    enabled: true,
+    warningThreshold: 10,
+    criticalThreshold: 5,
+  });
+
+  useEffect(() => {
+    apiFetch("/settings")
+      .then((s) => {
+        if (s && s.trackingPageEnabled !== undefined) {
+          setTrackingPageEnabled(Boolean(s.trackingPageEnabled));
+        }
+        if (s && s.lowStockAlerts) {
+          setLowStockAlerts({
+            enabled: s.lowStockAlerts.enabled !== false,
+            warningThreshold: Number(s.lowStockAlerts.warningThreshold) || 10,
+            criticalThreshold: Number(s.lowStockAlerts.criticalThreshold) || 5,
+          });
+        }
+      })
+      .catch(() => { });
+  }, []);
   const [orderCustomStartDate, setOrderCustomStartDate] = useState("");
   const [orderCustomEndDate, setOrderCustomEndDate] = useState("");
   const [orderDateRangeError, setOrderDateRangeError] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
   // Orders state (editable for manual shippingMethod, status, trackingNumber)
   const [ordersList, setOrdersList] = useState([]);
+
+  // Build actionable Admin bell alerts (orders, cancellations, refunds, out-of-stock, queries)
+  // Does NOT include customer-facing promo/offer broadcasts
+  useEffect(() => {
+    const alerts = [];
+
+    (ordersList || []).forEach((o) => {
+      const st = String(o.status || "").toLowerCase();
+      const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
+      const historyStatuses = history.map((h) => String(h.status || h.label || "").toLowerCase());
+
+      // Keep Cancel / Return / Refund / Replace alerts ABOVE Order Placed (newest first)
+      const isCancelled =
+        st === "cancel" ||
+        st === "cancelled" ||
+        historyStatuses.some((hs) => hs.includes("cancel"));
+      const isRefundOrReturn =
+        st.includes("refund") ||
+        st.includes("return") ||
+        historyStatuses.some((hs) => hs.includes("refund") || hs.includes("return"));
+      const isReplaced =
+        st.includes("replace") ||
+        historyStatuses.some((hs) => hs.includes("replace"));
+
+      if (isCancelled) {
+        const cancelEntry = history.find((h) => String(h.status || h.label || "").toLowerCase().includes("cancel"));
+        alerts.push({
+          id: `order-cancel-${o.id}`,
+          type: "alert",
+          icon: "❌",
+          title: `Order Cancelled #${o.id}`,
+          description: `${o.customer || "Customer"}'s order was cancelled`,
+          time: cancelEntry?.time || o.date || "Recent",
+          orderId: o.id,
+          route: `/orders/${encodeURIComponent(o.id)}`,
+          read: false,
+        });
+      }
+      if (isRefundOrReturn) {
+        const retEntry = history.find((h) => {
+          const hs = String(h.status || h.label || "").toLowerCase();
+          return hs.includes("refund") || hs.includes("return");
+        });
+        alerts.push({
+          id: `order-refund-${o.id}`,
+          type: "alert",
+          icon: "↩️",
+          title: `Return / Refund #${o.id}`,
+          description: `${o.customer || "Customer"} requested a return/refund`,
+          time: retEntry?.time || o.date || "Recent",
+          orderId: o.id,
+          route: `/orders/${encodeURIComponent(o.id)}`,
+          read: false,
+        });
+      }
+      if (isReplaced) {
+        const repEntry = history.find((h) => String(h.status || h.label || "").toLowerCase().includes("replace"));
+        alerts.push({
+          id: `order-replace-${o.id}`,
+          type: "alert",
+          icon: "🔄",
+          title: `Replacement #${o.id}`,
+          description: `${o.customer || "Customer"} requested a replacement`,
+          time: repEntry?.time || o.date || "Recent",
+          orderId: o.id,
+          route: `/orders/${encodeURIComponent(o.id)}`,
+          read: false,
+        });
+      }
+
+      // Always keep the original "New Order Placed" alert in history too!
+      const placedEntry = history.find((h) => {
+        const hs = String(h.status || h.label || "").toLowerCase();
+        return hs.includes("order placed") || hs === "new";
+      });
+      alerts.push({
+        id: `order-new-${o.id}`,
+        type: "order",
+        icon: "🛒",
+        title: `New Order #${o.id}`,
+        description: `${o.customer || "Customer"} placed an order (${o.amount || ""})`,
+        time: placedEntry?.time || o.date || "Recent",
+        orderId: o.id,
+        route: `/orders/${encodeURIComponent(o.id)}`,
+        read: false,
+      });
+    });
+
+    const shortName = (name, max = 28) => {
+      const s = String(name || "").trim();
+      return s.length > max ? `${s.slice(0, max)}…` : s;
+    };
+
+    (productsList || []).forEach((p) => {
+      const hasStockNum = p.stock !== undefined && p.stock !== null && p.stock !== "";
+      const stockNum = hasStockNum ? Number(p.stock) : null;
+      const out = p.status === "outstock" || (stockNum !== null && stockNum <= 0);
+      const displayName = shortName(p.name, 26);
+      if (out) {
+        alerts.push({
+          id: `prod-oos-${p.id}`,
+          type: "stock",
+          icon: "🚨",
+          title: `Out of Stock: ${displayName}`,
+          description: "No units left — restock needed",
+          time: "Out of stock",
+          route: `/products/${encodeURIComponent(p.id)}`,
+          read: false,
+        });
+      } else if (lowStockAlerts.enabled && stockNum !== null) {
+        const crit = Number(lowStockAlerts.criticalThreshold) || 5;
+        const warn = Number(lowStockAlerts.warningThreshold) || 10;
+        if (stockNum <= crit) {
+          alerts.push({
+            id: `prod-crit-${p.id}-${crit}`,
+            type: "stock",
+            icon: "🔴",
+            title: `Urgent: ${displayName}`,
+            description: `Only ${stockNum} ${stockNum === 1 ? "unit" : "units"} left — restock soon`,
+            time: "Urgent",
+            route: `/products/${encodeURIComponent(p.id)}`,
+            read: false,
+          });
+        } else if (stockNum <= warn) {
+          alerts.push({
+            id: `prod-warn-${p.id}-${warn}`,
+            type: "stock",
+            icon: "⚠️",
+            title: `Low Stock: ${displayName}`,
+            description: `Only ${stockNum} ${stockNum === 1 ? "unit" : "units"} left in stock`,
+            time: "Low stock",
+            route: `/products/${encodeURIComponent(p.id)}`,
+            read: false,
+          });
+        }
+      }
+    });
+
+    (queriesList || []).forEach((q) => {
+      const st = String(q.status || "").toLowerCase();
+      if (st === "new" || st === "in_progress") {
+        alerts.push({
+          id: `qry-${q.id}`,
+          type: "query",
+          icon: "💬",
+          title: `New Query ${q.id}`,
+          description: `${q.customerName || q.name || "Customer"}: ${q.subject || ""}`,
+          time: q.date || "Recent",
+          route: `/queries/${encodeURIComponent(q.id)}`,
+          read: false,
+        });
+      }
+    });
+
+    setNotifications((prev) => {
+      let storedRead = [];
+      let storedCleared = [];
+      try {
+        const parsedRead = JSON.parse(localStorage.getItem("sb_admin_read_alerts") || "[]");
+        if (Array.isArray(parsedRead)) storedRead = parsedRead;
+      } catch { }
+      try {
+        const parsedCleared = JSON.parse(localStorage.getItem("sb_admin_cleared_alerts") || "[]");
+        if (Array.isArray(parsedCleared)) storedCleared = parsedCleared;
+      } catch { }
+      const clearedIds = new Set(storedCleared);
+      const readIds = new Set([...storedRead, ...prev.filter((x) => x.read).map((x) => x.id)]);
+      return alerts
+        .filter((a) => !clearedIds.has(a.id))
+        .map((a) => (readIds.has(a.id) ? { ...a, read: true } : a));
+    });
+  }, [ordersList, productsList, queriesList, lowStockAlerts]);
 
   const handleOrderCustomStartDateChange = (val) => {
     if (orderCustomEndDate && val && val > orderCustomEndDate) {
@@ -5991,7 +6387,7 @@ export default function AdminPanel() {
     const getDaysAgoStr = (days) => {
       const d = new Date();
       d.setDate(d.getDate() - days);
-      return d.toISOString().split("T")[0];
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     };
     if (orderTimeFilter === "today") {
       matchesPeriod = o.date === todayStr;
@@ -6318,11 +6714,31 @@ export default function AdminPanel() {
     return true;
   });
 
+  const filteredLogsAll = activityLogs.filter(log => {
+    if (activityCategoryFilter !== "all" && log.category !== activityCategoryFilter) return false;
+    if (activitySearch.trim()) {
+      const q = activitySearch.toLowerCase();
+      return (
+        log.action.toLowerCase().includes(q) ||
+        log.details.toLowerCase().includes(q) ||
+        log.category.toLowerCase().includes(q) ||
+        log.admin.toLowerCase().includes(q) ||
+        log.id.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const categoriesPagination = usePagination(filteredCategories, 10);
+  const ordersPagination = usePagination(filteredOrders, 10);
+  const productsPagination = usePagination(filteredProducts, 10);
+  const activityPagination = usePagination(filteredLogsAll, 10);
+
   const baseDashboardData = DASHBOARD_DATA_BY_PERIOD[timeFilter] || DASHBOARD_DATA_BY_PERIOD["1month"];
   const dashGetDaysAgo = (days) => {
     const d = new Date();
     d.setDate(d.getDate() - days);
-    return d.toISOString().split("T")[0];
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const dashPeriodOrders = (ordersList || []).filter((o) => {
     if (timeFilter === "today") return o.date === todayStr;
@@ -6367,8 +6783,20 @@ export default function AdminPanel() {
   if (!isAuthenticated) {
     return (
       <LoginPage
-        onLoginSuccess={() => {
+        onLoginSuccess={(adminData) => {
           localStorage.setItem("sb_admin_auth", "true");
+          if (adminData && typeof adminData === "object") {
+            const nextProfile = {
+              ...DEFAULT_PROFILE_USER,
+              ...adminData,
+              name: adminData.name || DEFAULT_PROFILE_USER.name,
+              email: adminData.email || DEFAULT_PROFILE_USER.email,
+              role: adminData.role || DEFAULT_PROFILE_USER.role,
+              avatar: adminData.avatar || DEFAULT_PROFILE_USER.avatar,
+            };
+            localStorage.setItem("sb_admin_profile", JSON.stringify(nextProfile));
+            setProfileUser(nextProfile);
+          }
           setIsAuthenticated(true);
           navigate("/dashboard");
         }}
@@ -6478,11 +6906,45 @@ export default function AdminPanel() {
         <div className="sidebar-footer">
           <NavLink
             to="/settings"
-            title="Settings"
+            title={profileUser.name}
+            className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
+            style={{ marginBottom: "0.35rem", gap: "0.65rem" }}
+          >
+            <img
+              src={profileUser.avatar}
+              alt={profileUser.name}
+              style={{
+                width: "26px",
+                height: "26px",
+                minWidth: "26px",
+                borderRadius: "50%",
+                objectFit: "cover",
+                border: "1px solid rgba(167, 139, 250, 0.45)",
+                flexShrink: 0,
+              }}
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+            />
+            <span
+              className="menu-text"
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                fontWeight: 600,
+              }}
+            >
+              {profileUser.name}
+            </span>
+          </NavLink>
+          <NavLink
+            to="/page-settings"
+            title="Admin Settings"
             className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
           >
-            <span className="menu-icon">⚙️</span>
-            <span className="menu-text">Settings</span>
+            <span className="menu-icon">🧩</span>
+            <span className="menu-text">Admin Settings</span>
           </NavLink>
           <div className="sidebar-copyright">
             <p>© {CURRENT_YEAR} SB Admin</p>
@@ -6725,7 +7187,10 @@ export default function AdminPanel() {
                             key={n.id}
                             onClick={() => {
                               markNotifAsRead(n.id);
-                              if (n.orderId) {
+                              if (n.route) {
+                                setIsNotifOpen(false);
+                                navigate(n.route);
+                              } else if (n.orderId) {
                                 setIsNotifOpen(false);
                                 navigate(`/orders/${n.orderId}`);
                               }
@@ -6737,7 +7202,7 @@ export default function AdminPanel() {
                               padding: "0.85rem 1.25rem",
                               borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
                               background: n.read ? "transparent" : "rgba(139, 92, 246, 0.06)",
-                              cursor: n.orderId ? "pointer" : "default",
+                              cursor: n.route || n.orderId ? "pointer" : "default",
                               transition: "background 0.15s",
                               position: "relative",
                             }}
@@ -6776,19 +7241,26 @@ export default function AdminPanel() {
                                 }}
                               >
                                 <span
+                                  title={n.title}
                                   style={{
                                     fontSize: "0.86rem",
                                     fontWeight: n.read ? 600 : 700,
                                     color: n.read ? "#cbd5e1" : "#fff",
+                                    minWidth: 0,
+                                    flex: 1,
+                                    overflow: "hidden",
+                                    textOverflow: "ellipsis",
+                                    whiteSpace: "nowrap",
                                   }}
                                 >
                                   {n.title}
                                 </span>
                                 <span
                                   style={{
-                                    fontSize: "0.72rem",
+                                    fontSize: "0.7rem",
                                     color: "var(--text-muted, #94a3b8)",
                                     whiteSpace: "nowrap",
+                                    flexShrink: 0,
                                     marginLeft: "0.5rem",
                                   }}
                                 >
@@ -6847,33 +7319,77 @@ export default function AdminPanel() {
                     )}
                   </div>
 
-                  {/* Footer */}
+                  {/* Footer: Clear all notifications with confirmation */}
                   {notifications.length > 0 && (
                     <div
                       style={{
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "flex-end",
-                        padding: "0.75rem 1.25rem",
+                        padding: "0.65rem 1.25rem",
                         borderTop: "1px solid rgba(255, 255, 255, 0.08)",
                         background: "rgba(0, 0, 0, 0.25)",
                       }}
                     >
-                      <button
-                        onClick={clearAllNotifs}
-                        style={{
-                          background: "transparent",
-                          border: "none",
-                          color: "var(--text-muted, #94a3b8)",
-                          fontSize: "0.75rem",
-                          cursor: "pointer",
-                          transition: "color 0.15s",
-                        }}
-                        onMouseEnter={e => (e.currentTarget.style.color = "#ef4444")}
-                        onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted, #94a3b8)")}
-                      >
-                        Clear all notifications
-                      </button>
+                      {confirmClearNotifs ? (
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", width: "100%", justifyContent: "space-between" }}>
+                          <span style={{ fontSize: "0.75rem", color: "#fca5a5", fontWeight: 600 }}>
+                            Are you sure? Clear all?
+                          </span>
+                          <div style={{ display: "flex", gap: "0.4rem" }}>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearNotifs(false)}
+                              style={{
+                                padding: "0.25rem 0.6rem",
+                                borderRadius: "6px",
+                                border: "1px solid rgba(255,255,255,0.14)",
+                                background: "rgba(255,255,255,0.06)",
+                                color: "#e2e8f0",
+                                fontSize: "0.72rem",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                              }}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={clearAllNotifs}
+                              style={{
+                                padding: "0.25rem 0.65rem",
+                                borderRadius: "6px",
+                                border: "none",
+                                background: "linear-gradient(135deg, #ef4444, #dc2626)",
+                                color: "#fff",
+                                fontSize: "0.72rem",
+                                fontWeight: 700,
+                                cursor: "pointer",
+                              }}
+                            >
+                              Clear All
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearNotifs(true)}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "var(--text-muted, #94a3b8)",
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                            cursor: "pointer",
+                            transition: "color 0.15s",
+                          }}
+                          onMouseEnter={e => (e.currentTarget.style.color = "#ef4444")}
+                          onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted, #94a3b8)")}
+                        >
+                          Clear all notifications
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -6913,9 +7429,17 @@ export default function AdminPanel() {
                     display: "block",
                   }}
                   onError={(e) => {
-                    // Fallback avatar if image network is unavailable
-                    e.currentTarget.style.display = "none";
-                    e.currentTarget.parentElement.innerHTML = `<div style="width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.9rem;">${(profileUser.name || "JD").slice(0, 2).toUpperCase()}</div>`;
+                    // Fallback avatar safely without innerHTML
+                    const img = e.currentTarget;
+                    const parent = img.parentElement;
+                    if (!parent) return;
+                    img.style.display = "none";
+                    parent.textContent = "";
+                    const fallback = document.createElement("div");
+                    fallback.style.cssText =
+                      "width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#06b6d4);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:0.9rem;";
+                    fallback.textContent = (profileUser.name || "JD").slice(0, 2).toUpperCase();
+                    parent.appendChild(fallback);
                   }}
                 />
               </button>
@@ -7123,102 +7647,217 @@ export default function AdminPanel() {
         {/* Page content with Routes */}
         <main className="admin-content">
           <RouteErrorBoundary>
-          <Routes>
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Routes>
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-            {/* ════════ DASHBOARD ROUTE ════════ */}
-            <Route
-              path="/dashboard"
-              element={
-                <>
-                  {/* Page header */}
-                  <div className="page-header" style={{ alignItems: "center" }}>
-                    <div className="page-header-left">
-                      <h1 className="page-title">Dashboard Overview</h1>
-                      <p className="page-subtitle">Real-time metrics and performance overview</p>
+              {/* ════════ DASHBOARD ROUTE ════════ */}
+              <Route
+                path="/dashboard"
+                element={
+                  <>
+                    {/* Page header */}
+                    <div className="page-header" style={{ alignItems: "center" }}>
+                      <div className="page-header-left">
+                        <h1 className="page-title">Dashboard Overview</h1>
+                        <p className="page-subtitle">Real-time metrics and performance overview</p>
+                      </div>
+                      <div className="page-actions">
+                        <button className="btn btn-outline" onClick={() => navigate("/orders")}>📦 Orders</button>
+                        <button className="btn btn-outline" onClick={() => navigate("/products")}>🛍️ Products</button>
+                        <button className="btn btn-outline" onClick={() => navigate("/categories")}>📑 Categories</button>
+                      </div>
                     </div>
-                    <div className="page-actions">
-                      <button className="btn btn-outline" onClick={() => navigate("/orders")}>📦 Orders</button>
-                      <button className="btn btn-outline" onClick={() => navigate("/products")}>🛍️ Products</button>
-                      <button className="btn btn-outline" onClick={() => navigate("/categories")}>📑 Categories</button>
-                    </div>
-                  </div>
 
-                  {/* Time Range Filter Bar */}
-                  <div className="dashboard-filter-card">
-                    <div className="dashboard-filter-header">
-                      <span className="dashboard-filter-title">
-                        <span>📅</span> Filter By Period:
-                      </span>
-                      {timeFilter === "custom" && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                          <div className={`custom-date-inputs ${dateRangeError ? "date-input-error" : ""}`}>
-                            <div className="date-input-group">
-                              <label>From:</label>
-                              <div className="custom-date-field">
-                                <span className={`date-display-text ${!customStartDate ? "placeholder" : ""}`}>
-                                  {customStartDate ? formatDisplayDate(customStartDate) : "DD-MM-YYYY"}
-                                </span>
-                                <input
-                                  type="date"
-                                  value={customStartDate}
-                                  max={customEndDate || todayStr}
-                                  onClick={(e) => {
-                                    if (typeof e.target.showPicker === 'function') {
-                                      e.target.showPicker();
-                                    }
-                                  }}
-                                  onChange={(e) => handleCustomStartDateChange(e.target.value)}
-                                />
+                    {/* Time Range Filter Bar */}
+                    <div className="dashboard-filter-card">
+                      <div className="dashboard-filter-header">
+                        <span className="dashboard-filter-title">
+                          <span>📅</span> Filter By Period:
+                        </span>
+                        {timeFilter === "custom" && (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                            <div className={`custom-date-inputs ${dateRangeError ? "date-input-error" : ""}`}>
+                              <div className="date-input-group">
+                                <label>From:</label>
+                                <div className="custom-date-field">
+                                  <span className={`date-display-text ${!customStartDate ? "placeholder" : ""}`}>
+                                    {customStartDate ? formatDisplayDate(customStartDate) : "DD-MM-YYYY"}
+                                  </span>
+                                  <input
+                                    type="date"
+                                    value={customStartDate}
+                                    max={customEndDate || todayStr}
+                                    onClick={(e) => {
+                                      if (typeof e.target.showPicker === 'function') {
+                                        e.target.showPicker();
+                                      }
+                                    }}
+                                    onChange={(e) => handleCustomStartDateChange(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                              <div className="date-input-group">
+                                <label>To:</label>
+                                <div className="custom-date-field">
+                                  <span className={`date-display-text ${!customEndDate ? "placeholder" : ""}`}>
+                                    {customEndDate ? formatDisplayDate(customEndDate) : "DD-MM-YYYY"}
+                                  </span>
+                                  <input
+                                    type="date"
+                                    value={customEndDate}
+                                    min={customStartDate || undefined}
+                                    max={todayStr}
+                                    onClick={(e) => {
+                                      if (typeof e.target.showPicker === 'function') {
+                                        e.target.showPicker();
+                                      }
+                                    }}
+                                    onChange={(e) => handleCustomEndDateChange(e.target.value)}
+                                  />
+                                </div>
                               </div>
                             </div>
-                            <div className="date-input-group">
-                              <label>To:</label>
-                              <div className="custom-date-field">
-                                <span className={`date-display-text ${!customEndDate ? "placeholder" : ""}`}>
-                                  {customEndDate ? formatDisplayDate(customEndDate) : "DD-MM-YYYY"}
-                                </span>
-                                <input
-                                  type="date"
-                                  value={customEndDate}
-                                  min={customStartDate || undefined}
-                                  max={todayStr}
-                                  onClick={(e) => {
-                                    if (typeof e.target.showPicker === 'function') {
-                                      e.target.showPicker();
-                                    }
-                                  }}
-                                  onChange={(e) => handleCustomEndDateChange(e.target.value)}
-                                />
+                            {Boolean(dateRangeError) && (
+                              <div style={{ fontSize: "0.75rem", color: "var(--text-red)", display: "flex", alignItems: "center", gap: "4px" }}>
+                                <span>⚠️</span> {dateRangeError}
                               </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="dashboard-filter-pills">
+                        {TIME_FILTER_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            className={`filter-pill-btn ${timeFilter === opt.id ? "active" : ""}`}
+                            onClick={() => setTimeFilter(opt.id)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 7 Required Metrics Grid */}
+                    <div className="dashboard-metrics-grid">
+                      {currentDashboardData.metrics.map((s) => (
+                        <div key={s.id} className="stat-card metric-card" style={{ borderLeft: `3px solid ${s.color}` }}>
+                          <div className="stat-header">
+                            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                              <span
+                                style={{
+                                  display: "inline-grid",
+                                  placeItems: "center",
+                                  width: "26px",
+                                  height: "26px",
+                                  minWidth: "26px",
+                                  minHeight: "26px",
+                                  borderRadius: "6px",
+                                  background: `${s.color}22`,
+                                  border: `1px solid ${s.color}44`,
+                                  fontSize: "0.85rem",
+                                  lineHeight: "1",
+                                  boxSizing: "border-box",
+                                  padding: 0,
+                                  margin: 0,
+                                }}
+                              >
+                                {s.id === "cancel_orders" ? (
+                                  <svg
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#f87171"
+                                    strokeWidth="3.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    style={{ display: "block" }}
+                                  >
+                                    <line x1="18" y1="6" x2="6" y2="18" />
+                                    <line x1="6" y1="6" x2="18" y2="18" />
+                                  </svg>
+                                ) : (
+                                  <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                    {s.icon}
+                                  </span>
+                                )}
+                              </span>
+                              <span>{s.label}</span>
+                            </span>
+                          </div>
+                          <div className="stat-value" style={{ fontSize: "2rem", margin: "0.5rem 0 0" }}>
+                            {formatCurrencyString(s.value)}
+                          </div>
+                        </div>
+                      ))}
+
+                      {trackingPageEnabled &&
+                        [
+                          { id: "total_visitors", label: "Total Visitors", icon: "👁️", color: "#38bdf8", value: trackingStats.visits },
+                          { id: "total_signups", label: "Total Signups", icon: "✨", color: "#10b981", value: trackingStats.signups },
+                          { id: "total_logins", label: "Total Logins", icon: "🔐", color: "#a855f7", value: trackingStats.logins },
+                        ].map((s) => (
+                          <div key={s.id} className="stat-card metric-card" style={{ borderLeft: `3px solid ${s.color}` }}>
+                            <div className="stat-header">
+                              <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                                <span
+                                  style={{
+                                    display: "inline-grid",
+                                    placeItems: "center",
+                                    width: "26px",
+                                    height: "26px",
+                                    minWidth: "26px",
+                                    minHeight: "26px",
+                                    borderRadius: "6px",
+                                    background: `${s.color}22`,
+                                    border: `1px solid ${s.color}44`,
+                                    fontSize: "0.85rem",
+                                    lineHeight: "1",
+                                    boxSizing: "border-box",
+                                    padding: 0,
+                                    margin: 0,
+                                  }}
+                                >
+                                  <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                    {s.icon}
+                                  </span>
+                                </span>
+                                <span>{s.label}</span>
+                              </span>
+                            </div>
+                            <div className="stat-value" style={{ fontSize: "2rem", margin: "0.5rem 0 0" }}>
+                              {trackingLoading ? "•••" : s.value}
                             </div>
                           </div>
-                          {Boolean(dateRangeError) && (
-                            <div style={{ fontSize: "0.75rem", color: "var(--text-red)", display: "flex", alignItems: "center", gap: "4px" }}>
-                              <span>⚠️</span> {dateRangeError}
-                            </div>
-                          )}
-                        </div>
-                      )}
+                        ))}
                     </div>
+                  </>
+                }
+              />
 
-                    <div className="dashboard-filter-pills">
-                      {TIME_FILTER_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          className={`filter-pill-btn ${timeFilter === opt.id ? "active" : ""}`}
-                          onClick={() => setTimeFilter(opt.id)}
-                        >
-                          {opt.label}
+              {/* ════════ CATEGORIES LIST ROUTE ════════ */}
+              <Route
+                path="/categories"
+                element={
+                  <>
+                    {/* Page header */}
+                    <div className="page-header">
+                      <div className="page-header-left">
+                        <h1 className="page-title">Categories</h1>
+                        <p className="page-subtitle">Organize and manage catalog departments and sub-categories</p>
+                      </div>
+                      <div className="page-actions">
+                        <button className="btn btn-primary" onClick={() => navigate("/categories/new")}>
+                          + Add category
                         </button>
-                      ))}
+                      </div>
                     </div>
-                  </div>
 
-                  {/* 7 Required Metrics Grid */}
-                  <div className="dashboard-metrics-grid">
-                    {currentDashboardData.metrics.map((s) => (
-                      <div key={s.id} className="stat-card metric-card" style={{ borderLeft: `3px solid ${s.color}` }}>
+                    {/* 3 Metric Cards: Total Categories, Active Categories, Inactive Categories */}
+                    <div className="stats-row">
+                      <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
                         <div className="stat-header">
                           <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                             <span
@@ -7230,8 +7869,8 @@ export default function AdminPanel() {
                                 minWidth: "26px",
                                 minHeight: "26px",
                                 borderRadius: "6px",
-                                background: `${s.color}22`,
-                                border: `1px solid ${s.color}44`,
+                                background: "#38bdf822",
+                                border: "1px solid #38bdf844",
                                 fontSize: "0.85rem",
                                 lineHeight: "1",
                                 boxSizing: "border-box",
@@ -7239,462 +7878,20 @@ export default function AdminPanel() {
                                 margin: 0,
                               }}
                             >
-                              {s.id === "cancel_orders" ? (
-                                <svg
-                                  width="13"
-                                  height="13"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="#f87171"
-                                  strokeWidth="3.2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  style={{ display: "block" }}
-                                >
-                                  <line x1="18" y1="6" x2="6" y2="18" />
-                                  <line x1="6" y1="6" x2="18" y2="18" />
-                                </svg>
-                              ) : (
-                                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                                  {s.icon}
-                                </span>
-                              )}
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                📑
+                              </span>
                             </span>
-                            <span>{s.label}</span>
+                            <span>TOTAL CATEGORIES</span>
                           </span>
                         </div>
-                        <div className="stat-value" style={{ fontSize: "2rem", margin: "0.5rem 0 0" }}>
-                          {formatCurrencyString(s.value)}
-                        </div>
+                        <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isHydrating ? "..." : totalCategoriesCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>All registered departments</div>
                       </div>
-                    ))}
-                  </div>
-                </>
-              }
-            />
 
-            {/* ════════ CATEGORIES LIST ROUTE ════════ */}
-            <Route
-              path="/categories"
-              element={
-                <>
-                  {/* Page header */}
-                  <div className="page-header">
-                    <div className="page-header-left">
-                      <h1 className="page-title">Categories</h1>
-                      <p className="page-subtitle">Organize and manage catalog departments and sub-categories</p>
-                    </div>
-                    <div className="page-actions">
-                      <button className="btn btn-primary" onClick={() => navigate("/categories/new")}>
-                        + Add category
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 3 Metric Cards: Total Categories, Active Categories, Inactive Categories */}
-                  <div className="stats-row">
-                    <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#38bdf822",
-                              border: "1px solid #38bdf844",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              📑
-                            </span>
-                          </span>
-                          <span>TOTAL CATEGORIES</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isHydrating ? "..." : totalCategoriesCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>All registered departments</div>
-                    </div>
-
-                    <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#34d399" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#34d39922",
-                              border: "1px solid #34d39944",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              🟢
-                            </span>
-                          </span>
-                          <span>ACTIVE CATEGORIES</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : activeCategoriesCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>Visible on storefront</div>
-                    </div>
-
-                    <div className="stat-card" style={{ borderLeft: "3px solid #fbbf24" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#fbbf24" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#fbbf2422",
-                              border: "1px solid #fbbf2444",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              🟡
-                            </span>
-                          </span>
-                          <span>INACTIVE CATEGORIES</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : inactiveCategoriesCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive or archived</div>
-                    </div>
-                  </div>
-
-                  {/* Toolbar: Search on left, Status dropdown on right (no filter button) */}
-                  <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
-                    <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
-                      <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
-                        <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
-                        <input
-                          type="text"
-                          placeholder="Search categories by name, slug or description..."
-                          value={catSearch}
-                          onChange={(e) => setCatSearch(e.target.value)}
-                        />
-                        {catSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setCatSearch("")}
-                            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Right side status filter dropdown: (All / Active / Inactive / Archived) */}
-                    <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", alignItems: "center", gap: "6px" }}>
-                      <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                        Status:
-                      </label>
-                      <select
-                        value={catStatusFilter}
-                        onChange={(e) => setCatStatusFilter(e.target.value)}
-                        style={{
-                          background: "var(--bg-card)",
-                          color: catStatusFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "var(--radius-md)",
-                          padding: "0.45rem 0.85rem",
-                          fontSize: "0.84rem",
-                          cursor: "pointer",
-                          outline: "none",
-                          fontWeight: catStatusFilter !== "all" ? 600 : 500,
-                        }}
-                      >
-                        <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
-                        <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
-                        <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Categories table: all data center-aligned, icon removed from name */}
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th style={{ textAlign: "center" }}>Category Name</th>
-                          <th style={{ textAlign: "center" }}>Sub-Categories</th>
-                          <th style={{ textAlign: "center" }}>Slug</th>
-                          <th style={{ textAlign: "center" }}>Description</th>
-                          <th style={{ textAlign: "center" }}>Total Products</th>
-                          <th style={{ textAlign: "center" }}>Status</th>
-                          <th style={{ textAlign: "center" }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredCategories.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
-                              <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📑</div>
-                              <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>
-                                No categories found
-                              </div>
-                              <div style={{ fontSize: "0.82rem" }}>
-                                {catSearch || catStatusFilter !== "all"
-                                  ? "Try clearing filters or search query to see all categories."
-                                  : "Add your first category to get started."}
-                              </div>
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredCategories.map((c) => (
-                            <tr
-                              key={c.id}
-                              draggable
-                              onDragStart={(e) => e.dataTransfer.setData("text/plain", String(c.id))}
-                              onDragOver={(e) => e.preventDefault()}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                const draggedId = e.dataTransfer.getData("text/plain");
-                                const fromIdx = categoriesList.findIndex(x => String(x.id) === draggedId);
-                                const toIdx = categoriesList.findIndex(x => x.id === c.id);
-                                if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
-                                const next = [...categoriesList];
-                                const [moved] = next.splice(fromIdx, 1);
-                                next.splice(toIdx, 0, moved);
-                                setCategoriesList(next);
-                                apiFetch("/categories/reorder", {
-                                  method: "PUT",
-                                  body: JSON.stringify({ orderedIds: next.map(x => x.id) }),
-                                }).catch(() => { });
-                              }}
-                              style={{ cursor: "grab" }}
-                              title="Drag row to reorder category"
-                            >
-                              <td style={{ textAlign: "center" }}>
-                                <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-                                  <span style={{ color: "#a78bfa", fontSize: "1.15rem", padding: "2px 6px", letterSpacing: "0px", cursor: "grab" }}>⋮⋮</span>
-                                  <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.92rem" }}>
-                                    {c.name}
-                                  </div>
-                                </div>
-                              </td>
-                              <td style={{ textAlign: "center", maxWidth: "240px" }}>
-                                {c.subCategories && c.subCategories.length > 0 ? (
-                                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", justifyContent: "center" }}>
-                                    {c.subCategories.map((sub, sIdx) => (
-                                      <span
-                                        key={sIdx}
-                                        style={{
-                                          background: "rgba(139, 92, 246, 0.12)",
-                                          border: "1px solid rgba(139, 92, 246, 0.25)",
-                                          color: "var(--purple-light)",
-                                          fontSize: "0.74rem",
-                                          padding: "2px 7px",
-                                          borderRadius: "10px",
-                                          fontWeight: 600,
-                                          whiteSpace: "nowrap"
-                                        }}
-                                      >
-                                        {sub}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", fontStyle: "italic" }}>
-                                    None
-                                  </span>
-                                )}
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <code style={{ background: "rgba(255, 255, 255, 0.05)", padding: "2px 8px", borderRadius: "4px", fontSize: "0.8rem", color: "var(--purple-light)" }}>
-                                  /{c.slug}
-                                </code>
-                              </td>
-                              <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem", maxWidth: "240px" }}>
-                                {c.description || "—"}
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                                  {productsList.filter(p => p.category === c.name).length} items
-                                </span>
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <span
-                                  className={`status-badge status-${c.status || "active"}`}
-                                  style={{ margin: "0 auto", cursor: "pointer" }}
-                                  onClick={() => handleToggleCategoryStatus(c)}
-                                  title="Click to toggle Active / Inactive"
-                                >
-                                  <span className="status-dot" />
-                                  {c.status === "active" ? "Active" : "Inactive"}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <button
-                                  type="button"
-                                  className="order-view-details-btn"
-                                  title="Edit category"
-                                  onClick={() => navigate(`/categories/${c.id}/edit`)}
-                                >
-                                  <span>✏</span>
-                                  <span>Edit</span>
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              }
-            />
-
-            {/* ════════ CATEGORY NEW / EDIT SUBPAGE ROUTES ════════ */}
-            <Route
-              path="/categories/new"
-              element={
-                <CategoryFormSubpage
-                  categoriesList={categoriesList}
-                  onSaveCategory={handleSaveCategory}
-                />
-              }
-            />
-            <Route
-              path="/categories/:categoryId/edit"
-              element={
-                <CategoryFormSubpage
-                  categoriesList={categoriesList}
-                  onSaveCategory={handleSaveCategory}
-                  isLoading={isHydrating}
-                />
-              }
-            />
-
-            {/* ════════ ORDERS LIST ROUTE ════════ */}
-            <Route
-              path="/orders"
-              element={
-                <>
-                  {/* Page header */}
-                  <div className="page-header">
-                    <div className="page-header-left">
-                      <h1 className="page-title">Orders</h1>
-                      <p className="page-subtitle">Track, filter and manage customer orders across all channels</p>
-                    </div>
-                    <div className="page-actions">
-                      <button className="btn btn-outline">↗ Export</button>
-                    </div>
-                  </div>
-
-                  {/* Time Range Filter Bar for Orders */}
-                  <div className="dashboard-filter-card">
-                    <div className="dashboard-filter-header">
-                      <span className="dashboard-filter-title">
-                        <span>📅</span> Filter By Period:
-                      </span>
-                      {orderTimeFilter === "custom" && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-                          <div className={`custom-date-inputs ${orderDateRangeError ? "date-input-error" : ""}`}>
-                            <div className="date-input-group">
-                              <label>From:</label>
-                              <div className="custom-date-field">
-                                <span className={`date-display-text ${!orderCustomStartDate ? "placeholder" : ""}`}>
-                                  {orderCustomStartDate ? formatDisplayDate(orderCustomStartDate) : "DD-MM-YYYY"}
-                                </span>
-                                <input
-                                  type="date"
-                                  value={orderCustomStartDate}
-                                  max={orderCustomEndDate || todayStr}
-                                  onClick={(e) => {
-                                    if (typeof e.target.showPicker === 'function') {
-                                      e.target.showPicker();
-                                    }
-                                  }}
-                                  onChange={(e) => handleOrderCustomStartDateChange(e.target.value)}
-                                />
-                              </div>
-                            </div>
-                            <div className="date-input-group">
-                              <label>To:</label>
-                              <div className="custom-date-field">
-                                <span className={`date-display-text ${!orderCustomEndDate ? "placeholder" : ""}`}>
-                                  {orderCustomEndDate ? formatDisplayDate(orderCustomEndDate) : "DD-MM-YYYY"}
-                                </span>
-                                <input
-                                  type="date"
-                                  value={orderCustomEndDate}
-                                  min={orderCustomStartDate || undefined}
-                                  max={todayStr}
-                                  onClick={(e) => {
-                                    if (typeof e.target.showPicker === 'function') {
-                                      e.target.showPicker();
-                                    }
-                                  }}
-                                  onChange={(e) => handleOrderCustomEndDateChange(e.target.value)}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                          {Boolean(orderDateRangeError) && (
-                            <div style={{ fontSize: "0.75rem", color: "var(--text-red)", display: "flex", alignItems: "center", gap: "4px" }}>
-                              <span>⚠️</span> {orderDateRangeError}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="dashboard-filter-pills">
-                      {TIME_FILTER_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          className={`filter-pill-btn ${orderTimeFilter === opt.id ? "active" : ""}`}
-                          onClick={() => setOrderTimeFilter(opt.id)}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Stat cards filtered by period */}
-                  <div
-                    className="stats-row"
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                      gap: "1.1rem",
-                    }}
-                  >
-                    {currentOrderStats.map(s => (
-                      <div key={s.label} className="stat-card" style={{ borderLeft: s.color ? `3px solid ${s.color}` : "none" }}>
+                      <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
                         <div className="stat-header">
-                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#34d399" }}>
                             <span
                               style={{
                                 display: "inline-grid",
@@ -7704,262 +7901,716 @@ export default function AdminPanel() {
                                 minWidth: "26px",
                                 minHeight: "26px",
                                 borderRadius: "6px",
-                                background: s.color ? `${s.color}22` : "rgba(255, 255, 255, 0.08)",
-                                border: s.color ? `1px solid ${s.color}44` : "1px solid rgba(255, 255, 255, 0.12)",
-                                fontSize: "0.82rem",
+                                background: "#34d39922",
+                                border: "1px solid #34d39944",
+                                fontSize: "0.85rem",
                                 lineHeight: "1",
                                 boxSizing: "border-box",
                                 padding: 0,
                                 margin: 0,
                               }}
                             >
-                              {s.label === "CANCELLED" ? (
-                                <svg
-                                  width="13"
-                                  height="13"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  stroke="#f87171"
-                                  strokeWidth="3.2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  style={{ display: "block" }}
-                                >
-                                  <line x1="18" y1="6" x2="6" y2="18" />
-                                  <line x1="6" y1="6" x2="18" y2="18" />
-                                </svg>
-                              ) : (
-                                <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                                  {s.icon}
-                                </span>
-                              )}
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                🟢
+                              </span>
                             </span>
-                            <span>{s.label}</span>
+                            <span>ACTIVE CATEGORIES</span>
                           </span>
                         </div>
-                        <div className="stat-value" style={{ color: s.color || "#fff" }}>{formatCurrencyString(s.value)}</div>
+                        <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : activeCategoriesCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>Visible on storefront</div>
                       </div>
-                    ))}
-                  </div>
 
-                  {/* Toolbar with Search Bar (Search icon and Clear icon) */}
-                  <div className="table-toolbar" style={{ marginTop: "1.25rem", marginBottom: "1rem", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1.5rem" }}>
-                    <div className="toolbar-left" style={{ flex: "1 1 340px", maxWidth: "480px" }}>
-                      <div className="toolbar-search" style={{ position: "relative", width: "100%", maxWidth: "100%" }}>
-                        <span style={{ color: "var(--text-muted)", fontSize: "0.95rem" }}>🔍</span>
-                        <input
-                          type="text"
-                          placeholder="Search orders (ID, customer, phone, product, amount, paid/cod, status, tracking)..."
-                          value={orderSearch}
-                          onChange={(e) => setOrderSearch(e.target.value)}
-                          style={{ paddingRight: orderSearch ? "1.8rem" : "0" }}
-                        />
-                        {orderSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setOrderSearch("")}
-                            title="Clear search"
-                            style={{
-                              position: "absolute",
-                              right: "10px",
-                              top: "50%",
-                              transform: "translateY(-50%)",
-                              background: "rgba(255, 255, 255, 0.1)",
-                              border: "none",
-                              color: "var(--text-muted)",
-                              borderRadius: "50%",
-                              width: "20px",
-                              height: "20px",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              cursor: "pointer",
-                              fontSize: "0.75rem",
-                              lineHeight: 1,
-                              transition: "all 0.15s ease",
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.color = "#fff";
-                              e.currentTarget.style.background = "rgba(248, 113, 113, 0.3)";
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.color = "var(--text-muted)";
-                              e.currentTarget.style.background = "rgba(255, 255, 255, 0.1)";
-                            }}
-                          >
-                            ✕
-                          </button>
-                        )}
+                      <div className="stat-card" style={{ borderLeft: "3px solid #fbbf24" }}>
+                        <div className="stat-header">
+                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#fbbf24" }}>
+                            <span
+                              style={{
+                                display: "inline-grid",
+                                placeItems: "center",
+                                width: "26px",
+                                height: "26px",
+                                minWidth: "26px",
+                                minHeight: "26px",
+                                borderRadius: "6px",
+                                background: "#fbbf2422",
+                                border: "1px solid #fbbf2444",
+                                fontSize: "0.85rem",
+                                lineHeight: "1",
+                                boxSizing: "border-box",
+                                padding: 0,
+                                margin: 0,
+                              }}
+                            >
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                🟡
+                              </span>
+                            </span>
+                            <span>INACTIVE CATEGORIES</span>
+                          </span>
+                        </div>
+                        <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : inactiveCategoriesCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive or archived</div>
                       </div>
                     </div>
-                    <div style={{ color: "var(--text-muted)", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
-                      Showing <strong style={{ color: "var(--text-primary)" }}>{filteredOrders.length}</strong> Orders
-                    </div>
-                  </div>
 
-                  {/* Orders table */}
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th style={{ textAlign: "center" }}>Order ID</th>
-                          <th style={{ textAlign: "center" }}>Customer &amp; Contact</th>
-                          <th style={{ textAlign: "center" }}>Items &amp; Details</th>
-                          <th style={{ textAlign: "center" }}>Total Amount</th>
-                          <th style={{ textAlign: "center" }}>Status</th>
-                          <th style={{ textAlign: "center" }}>Rating</th>
-                          <th style={{ textAlign: "center" }}>Shipping &amp; Tracking</th>
-                          <th style={{ textAlign: "center" }}>Order Date</th>
-                          <th style={{ textAlign: "center" }}>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredOrders.length === 0 ? (
+                    {/* Toolbar: Search on left, Status dropdown on right (no filter button) */}
+                    <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
+                      <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
+                        <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
+                          <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
+                          <input
+                            type="text"
+                            placeholder="Search categories by name, slug or description..."
+                            value={catSearch}
+                            onChange={(e) => setCatSearch(e.target.value)}
+                          />
+                          {catSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setCatSearch("")}
+                              style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Right side status filter dropdown: (All / Active / Inactive / Archived) */}
+                      <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", alignItems: "center", gap: "6px" }}>
+                        <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                          Status:
+                        </label>
+                        <select
+                          value={catStatusFilter}
+                          onChange={(e) => setCatStatusFilter(e.target.value)}
+                          style={{
+                            background: "var(--bg-card)",
+                            color: catStatusFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
+                            border: "1px solid var(--border)",
+                            borderRadius: "var(--radius-md)",
+                            padding: "0.45rem 0.85rem",
+                            fontSize: "0.84rem",
+                            cursor: "pointer",
+                            outline: "none",
+                            fontWeight: catStatusFilter !== "all" ? 600 : 500,
+                          }}
+                        >
+                          <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
+                          <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
+                          <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    {/* Categories table: all data center-aligned, icon removed from name */}
+                    <div className="data-table-wrap">
+                      <table className="data-table">
+                        <thead>
                           <tr>
-                            <td colSpan={9} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
-                              <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📦</div>
-                              <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>No orders found</div>
-                              <div style={{ fontSize: "0.82rem" }}>
-                                {orderSearch ? `No orders matched "${orderSearch}" in the selected period.` : "Try selecting a broader date range."}
-                              </div>
-                              {orderSearch && (
-                                <button
-                                  className="btn btn-outline"
-                                  onClick={() => setOrderSearch("")}
-                                  style={{ marginTop: "1rem", padding: "0.4rem 0.9rem", fontSize: "0.82rem" }}
-                                >
-                                  ✕ Clear search
-                                </button>
-                              )}
-                            </td>
+                            <th style={{ textAlign: "center" }}>Category Name</th>
+                            <th style={{ textAlign: "center" }}>Sub-Categories</th>
+                            <th style={{ textAlign: "center" }}>Slug</th>
+                            <th style={{ textAlign: "center" }}>Description</th>
+                            <th style={{ textAlign: "center" }}>Total Products</th>
+                            <th style={{ textAlign: "center" }}>Status</th>
+                            <th style={{ textAlign: "center" }}>Actions</th>
                           </tr>
-                        ) : (
-                          filteredOrders.map(o => {
-                            const conf = ORDER_STATUS_CONFIG[o.status] || { label: o.status, color: "#a78bfa", bg: "rgba(167, 139, 250, 0.12)" };
-                            const cleanId = encodeURIComponent(o.id.replace("#", ""));
-                            return (
-                              <tr key={o.id}>
+                        </thead>
+                        <tbody>
+                          {filteredCategories.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
+                                <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📑</div>
+                                <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>
+                                  No categories found
+                                </div>
+                                <div style={{ fontSize: "0.82rem" }}>
+                                  {catSearch || catStatusFilter !== "all"
+                                    ? "Try clearing filters or search query to see all categories."
+                                    : "Add your first category to get started."}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : (
+                            categoriesPagination.paginatedItems.map((c) => (
+                              <tr
+                                key={c.id}
+                                draggable
+                                onDragStart={(e) => e.dataTransfer.setData("text/plain", String(c.id))}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                  e.preventDefault();
+                                  const draggedId = e.dataTransfer.getData("text/plain");
+                                  const fromIdx = categoriesList.findIndex(x => String(x.id) === draggedId);
+                                  const toIdx = categoriesList.findIndex(x => x.id === c.id);
+                                  if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+                                  const next = [...categoriesList];
+                                  const [moved] = next.splice(fromIdx, 1);
+                                  next.splice(toIdx, 0, moved);
+                                  setCategoriesList(next);
+                                  apiFetch("/categories/reorder", {
+                                    method: "PUT",
+                                    body: JSON.stringify({ orderedIds: next.map(x => x.id) }),
+                                  }).catch(() => { });
+                                }}
+                                style={{ cursor: "grab" }}
+                                title="Drag row to reorder category"
+                              >
                                 <td style={{ textAlign: "center" }}>
-                                  <span style={{ fontWeight: 600, color: "var(--purple-light)" }}>{o.id}</span>
-                                </td>
-                                <td style={{ textAlign: "center" }}>
-                                  <div>
-                                    <div style={{ fontWeight: 600, color: "#fff" }}>{o.customer}</div>
-                                    <div style={{ fontSize: "0.75rem", color: "var(--purple-light)", fontWeight: 600 }}>📞 {o.phone || "+91 98765 43210"}</div>
-                                    <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{o.email}</div>
-                                  </div>
-                                </td>
-                                <td style={{ textAlign: "center", color: "var(--text-secondary)" }}>
-                                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "center", maxWidth: "280px", margin: "0 auto" }}>
-                                    {String(o.items || "")
-                                      .split(/(?<=\(x\d+\)),\s*/)
-                                      .filter(Boolean)
-                                      .map((entry, idx) => {
-                                        const match = entry.match(/^(.*?)\s*\(x(\d+)\)\s*$/);
-                                        const itemName = match ? match[1].trim() : entry.trim();
-                                        const itemQty = match ? match[2] : null;
-                                        return (
-                                          <div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px", maxWidth: "100%" }}>
-                                            <span
-                                              title={itemName}
-                                              style={{
-                                                overflow: "hidden",
-                                                textOverflow: "ellipsis",
-                                                whiteSpace: "nowrap",
-                                                maxWidth: "215px",
-                                              }}
-                                            >
-                                              {itemName}
-                                            </span>
-                                            {itemQty && (
-                                              <span
-                                                style={{
-                                                  fontSize: "0.72rem",
-                                                  fontWeight: 700,
-                                                  color: "#a78bfa",
-                                                  background: "rgba(139, 92, 246, 0.15)",
-                                                  border: "1px solid rgba(139, 92, 246, 0.3)",
-                                                  padding: "1px 6px",
-                                                  borderRadius: "6px",
-                                                  flexShrink: 0,
-                                                }}
-                                              >
-                                                × {itemQty}
-                                              </span>
-                                            )}
-                                          </div>
-                                        );
-                                      })}
-                                  </div>
-                                </td>
-                                <td style={{ textAlign: "center" }}>
-                                  <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
-                                    <div>
-                                      <span style={{ fontWeight: 700, color: "#fff" }}>{formatCurrencyString(o.amount)}</span>{" "}
-                                      <span
-                                        style={{
-                                          fontWeight: 600,
-                                          fontSize: "0.76rem",
-                                          color: o.paymentType === "COD" ? "#f59e0b" : "#34d399",
-                                          background: o.paymentType === "COD" ? "rgba(245, 158, 11, 0.12)" : "rgba(52, 211, 153, 0.12)",
-                                          padding: "1px 6px",
-                                          borderRadius: "6px",
-                                          border: `1px solid ${o.paymentType === "COD" ? "rgba(245, 158, 11, 0.3)" : "rgba(52, 211, 153, 0.3)"}`,
-                                          marginLeft: "2px",
-                                          display: "inline-block",
-                                        }}
-                                      >
-                                        ({o.paymentType || "Paid"})
-                                      </span>
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                                    <span style={{ color: "#a78bfa", fontSize: "1.15rem", padding: "2px 6px", letterSpacing: "0px", cursor: "grab" }}>⋮⋮</span>
+                                    <div style={{ fontWeight: 600, color: "#fff", fontSize: "0.92rem" }}>
+                                      {c.name}
                                     </div>
-                                    <span style={{ fontSize: "0.74rem", color: "#38bdf8", fontWeight: 600 }}>
-                                      {o.paymentMethod || (o.paymentType === "COD" ? "Cash on Delivery" : "Online Prepaid")}
-                                    </span>
                                   </div>
                                 </td>
+                                <td style={{ textAlign: "center", maxWidth: "240px" }}>
+                                  {c.subCategories && c.subCategories.length > 0 ? (
+                                    <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", justifyContent: "center" }}>
+                                      {c.subCategories.map((sub, sIdx) => (
+                                        <span
+                                          key={sIdx}
+                                          style={{
+                                            background: "rgba(139, 92, 246, 0.12)",
+                                            border: "1px solid rgba(139, 92, 246, 0.25)",
+                                            color: "var(--purple-light)",
+                                            fontSize: "0.74rem",
+                                            padding: "2px 7px",
+                                            borderRadius: "10px",
+                                            fontWeight: 600,
+                                            whiteSpace: "nowrap"
+                                          }}
+                                        >
+                                          {sub}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : (
+                                    <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", fontStyle: "italic" }}>
+                                      None
+                                    </span>
+                                  )}
+                                </td>
                                 <td style={{ textAlign: "center" }}>
-                                  <span style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "5px",
-                                    padding: "3px 9px",
-                                    borderRadius: "12px",
-                                    fontSize: "0.75rem",
-                                    fontWeight: 700,
-                                    color: conf.color,
-                                    background: conf.bg,
-                                    border: `1px solid ${conf.color}40`,
-                                  }}>
-                                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: conf.color }} />
-                                    {conf.label.toUpperCase()}
+                                  <code style={{ background: "rgba(255, 255, 255, 0.05)", padding: "2px 8px", borderRadius: "4px", fontSize: "0.8rem", color: "var(--purple-light)" }}>
+                                    /{c.slug}
+                                  </code>
+                                </td>
+                                <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem", maxWidth: "240px" }}>
+                                  {c.description || "—"}
+                                </td>
+                                <td style={{ textAlign: "center" }}>
+                                  <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                                    {productsList.filter(p => p.category === c.name).length} items
                                   </span>
                                 </td>
                                 <td style={{ textAlign: "center" }}>
-                                  {(() => {
-                                    const isDeliveryOrReturn = o.status === "delivered" || o.status === "return" || o.status === "refund";
-                                    if (isDeliveryOrReturn && o.rating) {
-                                      return (
-                                        <div
+                                  <span
+                                    className={`status-badge status-${c.status || "active"}`}
+                                    style={{ margin: "0 auto", cursor: "pointer" }}
+                                    onClick={() => handleToggleCategoryStatus(c)}
+                                    title="Click to toggle Active / Inactive"
+                                  >
+                                    <span className="status-dot" />
+                                    {c.status === "active" ? "Active" : "Inactive"}
+                                  </span>
+                                </td>
+                                <td style={{ textAlign: "center" }}>
+                                  <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}>
+                                    <button
+                                      type="button"
+                                      className="order-view-details-btn"
+                                      title="Edit category"
+                                      aria-label="Edit category"
+                                      onClick={() => navigate(`/categories/${c.id}/edit`)}
+                                    >
+                                      <span><EditIcon /></span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="order-view-details-btn"
+                                      title="Delete category"
+                                      aria-label="Delete category"
+                                      onClick={() => setCategoryToDelete(c)}
+                                      style={{
+                                        color: "#f87171",
+                                        borderColor: "rgba(248, 113, 113, 0.3)",
+                                        background: "rgba(248, 113, 113, 0.08)",
+                                      }}
+                                    >
+                                      <span><TrashIcon /></span>
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination
+                      page={categoriesPagination.page}
+                      totalItems={categoriesPagination.totalItems}
+                      pageSize={categoriesPagination.pageSize}
+                      onPageChange={categoriesPagination.setPage}
+                      onPageSizeChange={categoriesPagination.setPageSize}
+                    />
+                  </>
+                }
+              />
+
+              {/* ════════ CATEGORY NEW / EDIT SUBPAGE ROUTES ════════ */}
+              <Route
+                path="/categories/new"
+                element={
+                  <CategoryFormSubpage
+                    categoriesList={categoriesList}
+                    onSaveCategory={handleSaveCategory}
+                  />
+                }
+              />
+              <Route
+                path="/categories/:categoryId/edit"
+                element={
+                  <CategoryFormSubpage
+                    categoriesList={categoriesList}
+                    onSaveCategory={handleSaveCategory}
+                    isLoading={isHydrating}
+                  />
+                }
+              />
+
+              {/* ════════ ORDERS LIST ROUTE ════════ */}
+              <Route
+                path="/orders"
+                element={
+                  <>
+                    {/* Page header */}
+                    <div className="page-header">
+                      <div className="page-header-left">
+                        <h1 className="page-title">Orders</h1>
+                        <p className="page-subtitle">Track, filter and manage customer orders across all channels</p>
+                      </div>
+                      <div className="page-actions">
+                        <button className="btn btn-outline">↗ Export</button>
+                      </div>
+                    </div>
+
+                    {/* Time Range Filter Bar for Orders */}
+                    <div className="dashboard-filter-card">
+                      <div className="dashboard-filter-header">
+                        <span className="dashboard-filter-title">
+                          <span>📅</span> Filter By Period:
+                        </span>
+                        {orderTimeFilter === "custom" && (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                            <div className={`custom-date-inputs ${orderDateRangeError ? "date-input-error" : ""}`}>
+                              <div className="date-input-group">
+                                <label>From:</label>
+                                <div className="custom-date-field">
+                                  <span className={`date-display-text ${!orderCustomStartDate ? "placeholder" : ""}`}>
+                                    {orderCustomStartDate ? formatDisplayDate(orderCustomStartDate) : "DD-MM-YYYY"}
+                                  </span>
+                                  <input
+                                    type="date"
+                                    value={orderCustomStartDate}
+                                    max={orderCustomEndDate || todayStr}
+                                    onClick={(e) => {
+                                      if (typeof e.target.showPicker === 'function') {
+                                        e.target.showPicker();
+                                      }
+                                    }}
+                                    onChange={(e) => handleOrderCustomStartDateChange(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                              <div className="date-input-group">
+                                <label>To:</label>
+                                <div className="custom-date-field">
+                                  <span className={`date-display-text ${!orderCustomEndDate ? "placeholder" : ""}`}>
+                                    {orderCustomEndDate ? formatDisplayDate(orderCustomEndDate) : "DD-MM-YYYY"}
+                                  </span>
+                                  <input
+                                    type="date"
+                                    value={orderCustomEndDate}
+                                    min={orderCustomStartDate || undefined}
+                                    max={todayStr}
+                                    onClick={(e) => {
+                                      if (typeof e.target.showPicker === 'function') {
+                                        e.target.showPicker();
+                                      }
+                                    }}
+                                    onChange={(e) => handleOrderCustomEndDateChange(e.target.value)}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                            {Boolean(orderDateRangeError) && (
+                              <div style={{ fontSize: "0.75rem", color: "var(--text-red)", display: "flex", alignItems: "center", gap: "4px" }}>
+                                <span>⚠️</span> {orderDateRangeError}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="dashboard-filter-pills">
+                        {TIME_FILTER_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            className={`filter-pill-btn ${orderTimeFilter === opt.id ? "active" : ""}`}
+                            onClick={() => setOrderTimeFilter(opt.id)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Stat cards filtered by period */}
+                    <div
+                      className="stats-row"
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                        gap: "1.1rem",
+                      }}
+                    >
+                      {currentOrderStats.map(s => (
+                        <div key={s.label} className="stat-card" style={{ borderLeft: s.color ? `3px solid ${s.color}` : "none" }}>
+                          <div className="stat-header">
+                            <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                              <span
+                                style={{
+                                  display: "inline-grid",
+                                  placeItems: "center",
+                                  width: "26px",
+                                  height: "26px",
+                                  minWidth: "26px",
+                                  minHeight: "26px",
+                                  borderRadius: "6px",
+                                  background: s.color ? `${s.color}22` : "rgba(255, 255, 255, 0.08)",
+                                  border: s.color ? `1px solid ${s.color}44` : "1px solid rgba(255, 255, 255, 0.12)",
+                                  fontSize: "0.82rem",
+                                  lineHeight: "1",
+                                  boxSizing: "border-box",
+                                  padding: 0,
+                                  margin: 0,
+                                }}
+                              >
+                                {s.label === "CANCELLED" ? (
+                                  <svg
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="#f87171"
+                                    strokeWidth="3.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    style={{ display: "block" }}
+                                  >
+                                    <line x1="18" y1="6" x2="6" y2="18" />
+                                    <line x1="6" y1="6" x2="18" y2="18" />
+                                  </svg>
+                                ) : (
+                                  <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                    {s.icon}
+                                  </span>
+                                )}
+                              </span>
+                              <span>{s.label}</span>
+                            </span>
+                          </div>
+                          <div className="stat-value" style={{ color: s.color || "#fff" }}>{formatCurrencyString(s.value)}</div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Toolbar with Search Bar (Search icon and Clear icon) */}
+                    <div className="table-toolbar" style={{ marginTop: "1.25rem", marginBottom: "1rem", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1.5rem" }}>
+                      <div className="toolbar-left" style={{ flex: "1 1 340px", maxWidth: "480px" }}>
+                        <div className="toolbar-search" style={{ position: "relative", width: "100%", maxWidth: "100%" }}>
+                          <span style={{ color: "var(--text-muted)", fontSize: "0.95rem" }}>🔍</span>
+                          <input
+                            type="text"
+                            placeholder="Search orders (ID, customer, phone, product, amount, paid/cod, status, tracking)..."
+                            value={orderSearch}
+                            onChange={(e) => setOrderSearch(e.target.value)}
+                            style={{ paddingRight: orderSearch ? "1.8rem" : "0" }}
+                          />
+                          {orderSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setOrderSearch("")}
+                              title="Clear search"
+                              style={{
+                                position: "absolute",
+                                right: "10px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                background: "rgba(255, 255, 255, 0.1)",
+                                border: "none",
+                                color: "var(--text-muted)",
+                                borderRadius: "50%",
+                                width: "20px",
+                                height: "20px",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: "pointer",
+                                fontSize: "0.75rem",
+                                lineHeight: 1,
+                                transition: "all 0.15s ease",
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.color = "#fff";
+                                e.currentTarget.style.background = "rgba(248, 113, 113, 0.3)";
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.color = "var(--text-muted)";
+                                e.currentTarget.style.background = "rgba(255, 255, 255, 0.1)";
+                              }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ color: "var(--text-muted)", fontSize: "0.85rem", whiteSpace: "nowrap" }}>
+                        Showing <strong style={{ color: "var(--text-primary)" }}>{filteredOrders.length}</strong> Orders
+                      </div>
+                    </div>
+
+                    {/* Orders table */}
+                    <div className="data-table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: "center" }}>Order ID</th>
+                            <th style={{ textAlign: "center" }}>Customer &amp; Contact</th>
+                            <th style={{ textAlign: "center" }}>Items &amp; Details</th>
+                            <th style={{ textAlign: "center" }}>Total Amount</th>
+                            <th style={{ textAlign: "center" }}>Status</th>
+                            <th style={{ textAlign: "center" }}>Rating</th>
+                            <th style={{ textAlign: "center" }}>Shipping &amp; Tracking</th>
+                            <th style={{ textAlign: "center" }}>Order Date</th>
+                            <th style={{ textAlign: "center" }}>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredOrders.length === 0 ? (
+                            <tr>
+                              <td colSpan={9} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
+                                <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📦</div>
+                                <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>No orders found</div>
+                                <div style={{ fontSize: "0.82rem" }}>
+                                  {orderSearch ? `No orders matched "${orderSearch}" in the selected period.` : "Try selecting a broader date range."}
+                                </div>
+                                {orderSearch && (
+                                  <button
+                                    className="btn btn-outline"
+                                    onClick={() => setOrderSearch("")}
+                                    style={{ marginTop: "1rem", padding: "0.4rem 0.9rem", fontSize: "0.82rem" }}
+                                  >
+                                    ✕ Clear search
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ) : (
+                            ordersPagination.paginatedItems.map(o => {
+                              const conf = ORDER_STATUS_CONFIG[o.status] || { label: o.status, color: "#a78bfa", bg: "rgba(167, 139, 250, 0.12)" };
+                              const cleanId = encodeURIComponent(o.id.replace("#", ""));
+                              return (
+                                <tr key={o.id}>
+                                  <td style={{ textAlign: "center" }}>
+                                    <span style={{ fontWeight: 600, color: "var(--purple-light)" }}>{o.id}</span>
+                                  </td>
+                                  <td style={{ textAlign: "center" }}>
+                                    <div>
+                                      <div style={{ fontWeight: 600, color: "#fff" }}>{o.customer}</div>
+                                      <div style={{ fontSize: "0.75rem", color: "var(--purple-light)", fontWeight: 600 }}>📞 {o.phone || "+91 98765 43210"}</div>
+                                      <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{o.email}</div>
+                                    </div>
+                                  </td>
+                                  <td style={{ textAlign: "center", color: "var(--text-secondary)" }}>
+                                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "center", maxWidth: "280px", margin: "0 auto" }}>
+                                      {String(o.items || "")
+                                        .split(/(?<=\(x\d+\)),\s*/)
+                                        .filter(Boolean)
+                                        .map((entry, idx) => {
+                                          const match = entry.match(/^(.*?)\s*(?:\[([^\]]+)\])?\s*\(x(\d+)\)\s*$/);
+                                          const itemName = match ? match[1].trim() : entry.trim();
+                                          const itemColor = match && match[2] ? match[2].trim() : null;
+                                          const itemQty = match ? match[3] : null;
+                                          const words = itemName.split(/\s+/);
+                                          const wrappedLines = [];
+                                          let curLine = "";
+                                          for (const w of words) {
+                                            if ((curLine + " " + w).trim().length > 44 && curLine) {
+                                              wrappedLines.push(curLine);
+                                              curLine = w;
+                                            } else {
+                                              curLine = (curLine + " " + w).trim();
+                                            }
+                                          }
+                                          if (curLine) wrappedLines.push(curLine);
+                                          const wrappedTitle = [
+                                            wrappedLines.join("\n"),
+                                            itemColor ? `Color: ${itemColor}` : null,
+                                            itemQty ? `Qty: ${itemQty}` : null,
+                                          ]
+                                            .filter(Boolean)
+                                            .join("\n");
+                                          return (
+                                            <div key={idx} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "3px", maxWidth: "100%", padding: "2px 0" }}>
+                                              <span
+                                                title={wrappedTitle}
+                                                style={{
+                                                  overflow: "hidden",
+                                                  textOverflow: "ellipsis",
+                                                  whiteSpace: "nowrap",
+                                                  maxWidth: "230px",
+                                                  fontSize: "0.84rem",
+                                                  fontWeight: 500,
+                                                  color: "#f5f5f7",
+                                                  lineHeight: 1.3,
+                                                }}
+                                              >
+                                                {itemName}
+                                              </span>
+                                              {(itemColor || itemQty) && (
+                                                <div style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                                                  {itemColor && (
+                                                    <span
+                                                      style={{
+                                                        fontSize: "0.68rem",
+                                                        fontWeight: 600,
+                                                        color: "#64d2ff",
+                                                        background: "rgba(10, 132, 255, 0.14)",
+                                                        padding: "2px 7px",
+                                                        borderRadius: "9999px",
+                                                        lineHeight: 1.2,
+                                                      }}
+                                                    >
+                                                      {itemColor}
+                                                    </span>
+                                                  )}
+                                                  {itemQty && (
+                                                    <span
+                                                      style={{
+                                                        fontSize: "0.68rem",
+                                                        fontWeight: 600,
+                                                        color: "#f5f5f7",
+                                                        background: "rgba(255, 255, 255, 0.1)",
+                                                        padding: "2px 7px",
+                                                        borderRadius: "9999px",
+                                                        lineHeight: 1.2,
+                                                      }}
+                                                    >
+                                                      Qty: {itemQty}
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              )}
+                                            </div>
+                                          );
+                                        })}
+                                    </div>
+                                  </td>
+                                  <td style={{ textAlign: "center" }}>
+                                    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+                                      <div>
+                                        <span style={{ fontWeight: 700, color: "#fff" }}>{formatCurrencyString(o.amount)}</span>{" "}
+                                        <span
                                           style={{
-                                            display: "inline-flex",
-                                            alignItems: "center",
-                                            gap: "4px",
-                                            padding: "3px 9px",
-                                            borderRadius: "12px",
-                                            background: "rgba(245, 158, 11, 0.12)",
-                                            border: "1px solid rgba(245, 158, 11, 0.3)",
-                                            color: "#fbbf24",
-                                            fontWeight: 700,
-                                            fontSize: "0.8rem",
+                                            fontWeight: 600,
+                                            fontSize: "0.76rem",
+                                            color: o.paymentType === "COD" ? "#f59e0b" : "#34d399",
+                                            background: o.paymentType === "COD" ? "rgba(245, 158, 11, 0.12)" : "rgba(52, 211, 153, 0.12)",
+                                            padding: "1px 6px",
+                                            borderRadius: "6px",
+                                            border: `1px solid ${o.paymentType === "COD" ? "rgba(245, 158, 11, 0.3)" : "rgba(52, 211, 153, 0.3)"}`,
+                                            marginLeft: "2px",
+                                            display: "inline-block",
                                           }}
-                                          title={o.ratingComment || `${o.rating} out of 5 stars`}
                                         >
-                                          <span>★</span>
-                                          <span>{o.rating}.0</span>
-                                        </div>
-                                      );
-                                    }
-                                    if (isDeliveryOrReturn) {
+                                          ({o.paymentType || "Paid"})
+                                        </span>
+                                      </div>
+                                      <span style={{ fontSize: "0.74rem", color: "#38bdf8", fontWeight: 600 }}>
+                                        {o.paymentMethod || (o.paymentType === "COD" ? "Cash on Delivery" : "Online Prepaid")}
+                                      </span>
+                                    </div>
+                                  </td>
+                                  <td style={{ textAlign: "center" }}>
+                                    <span style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "5px",
+                                      padding: "3px 9px",
+                                      borderRadius: "12px",
+                                      fontSize: "0.75rem",
+                                      fontWeight: 700,
+                                      color: conf.color,
+                                      background: conf.bg,
+                                      border: `1px solid ${conf.color}40`,
+                                    }}>
+                                      <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: conf.color }} />
+                                      {conf.label.toUpperCase()}
+                                    </span>
+                                  </td>
+                                  <td style={{ textAlign: "center" }}>
+                                    {(() => {
+                                      const isDeliveryOrReturn = o.status === "delivered" || o.status === "return" || o.status === "refund";
+                                      if (isDeliveryOrReturn && o.rating) {
+                                        return (
+                                          <div
+                                            style={{
+                                              display: "inline-flex",
+                                              alignItems: "center",
+                                              gap: "4px",
+                                              padding: "3px 9px",
+                                              borderRadius: "12px",
+                                              background: "rgba(245, 158, 11, 0.12)",
+                                              border: "1px solid rgba(245, 158, 11, 0.3)",
+                                              color: "#fbbf24",
+                                              fontWeight: 700,
+                                              fontSize: "0.8rem",
+                                            }}
+                                            title={o.ratingComment || `${o.rating} out of 5 stars`}
+                                          >
+                                            <span>★</span>
+                                            <span>{o.rating}.0</span>
+                                          </div>
+                                        );
+                                      }
+                                      if (isDeliveryOrReturn) {
+                                        return (
+                                          <span
+                                            style={{
+                                              display: "inline-flex",
+                                              alignItems: "center",
+                                              gap: "4px",
+                                              padding: "2px 8px",
+                                              borderRadius: "10px",
+                                              background: "rgba(255, 255, 255, 0.04)",
+                                              border: "1px solid rgba(255, 255, 255, 0.08)",
+                                              color: "var(--text-muted)",
+                                              fontSize: "0.75rem",
+                                              fontWeight: 500,
+                                              letterSpacing: "0.2px",
+                                            }}
+                                            title="Delivered / Returned order awaiting customer rating"
+                                          >
+                                            <span style={{ fontSize: "0.7rem", opacity: 0.6 }}>⭐</span>
+                                            <span>Not rated</span>
+                                          </span>
+                                        );
+                                      }
                                       return (
                                         <span
                                           style={{
@@ -7968,1628 +8619,1681 @@ export default function AdminPanel() {
                                             gap: "4px",
                                             padding: "2px 8px",
                                             borderRadius: "10px",
-                                            background: "rgba(255, 255, 255, 0.04)",
-                                            border: "1px solid rgba(255, 255, 255, 0.08)",
-                                            color: "var(--text-muted)",
-                                            fontSize: "0.75rem",
+                                            background: "rgba(255, 255, 255, 0.02)",
+                                            border: "1px dashed rgba(255, 255, 255, 0.08)",
+                                            color: "rgba(255, 255, 255, 0.3)",
+                                            fontSize: "0.72rem",
                                             fontWeight: 500,
-                                            letterSpacing: "0.2px",
                                           }}
-                                          title="Delivered / Returned order awaiting customer rating"
+                                          title="Ratings available after delivery or return"
                                         >
-                                          <span style={{ fontSize: "0.7rem", opacity: 0.6 }}>⭐</span>
-                                          <span>Not rated</span>
+                                          <span>—</span>
+                                          <span style={{ fontSize: "0.7rem" }}>Pending</span>
                                         </span>
                                       );
-                                    }
-                                    return (
-                                      <span
+                                    })()}
+                                  </td>
+                                  <td style={{ textAlign: "center" }}>
+                                    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
+                                      <div style={{ fontSize: "0.82rem", color: o.shippingMethod ? "var(--text-primary)" : "var(--text-muted)", fontWeight: 500 }}>{o.shippingMethod || "—"}</div>
+                                      <div style={{ fontSize: "0.72rem", color: "var(--purple-light)", fontFamily: "monospace" }}>{o.trackingNumber || "—"}</div>
+                                      {o.trackingUrl && (
+                                        <a
+                                          href={/^https?:\/\//i.test(o.trackingUrl) ? o.trackingUrl : `https://${o.trackingUrl}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          style={{
+                                            fontSize: "0.72rem",
+                                            fontWeight: 600,
+                                            color: "#38bdf8",
+                                            textDecoration: "underline",
+                                            marginTop: "2px",
+                                          }}
+                                        >
+                                          Track Link ↗
+                                        </a>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
+                                    {(() => {
+                                      const dt = o.orderDateTime ? String(o.orderDateTime).split(",")[0].trim() : "";
+                                      if (dt) return dt;
+                                      if (/^\d{4}-\d{2}-\d{2}$/.test(o.date || "")) {
+                                        const [y, m, d] = o.date.split("-");
+                                        return `${d}-${m}-${y}`;
+                                      }
+                                      return o.date || "—";
+                                    })()}
+                                  </td>
+                                  <td style={{ textAlign: "center" }}>
+                                    <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => navigate(`/orders/${cleanId}`)}
+                                        className="order-view-details-btn"
+                                        title="View order details"
+                                        aria-label="View order details"
                                         style={{
                                           display: "inline-flex",
                                           alignItems: "center",
-                                          gap: "4px",
-                                          padding: "2px 8px",
-                                          borderRadius: "10px",
-                                          background: "rgba(255, 255, 255, 0.02)",
-                                          border: "1px dashed rgba(255, 255, 255, 0.08)",
-                                          color: "rgba(255, 255, 255, 0.3)",
-                                          fontSize: "0.72rem",
-                                          fontWeight: 500,
+                                          justifyContent: "center",
+                                          lineHeight: 1,
                                         }}
-                                        title="Ratings available after delivery or return"
                                       >
-                                        <span>—</span>
-                                        <span style={{ fontSize: "0.7rem" }}>Pending</span>
-                                      </span>
-                                    );
-                                  })()}
-                                </td>
-                                <td style={{ textAlign: "center" }}>
-                                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
-                                    <div style={{ fontSize: "0.82rem", color: o.shippingMethod ? "var(--text-primary)" : "var(--text-muted)", fontWeight: 500 }}>{o.shippingMethod || "—"}</div>
-                                    <div style={{ fontSize: "0.72rem", color: "var(--purple-light)", fontFamily: "monospace" }}>{o.trackingNumber || "—"}</div>
-                                    {o.trackingUrl && (
-                                      <a
-                                        href={/^https?:\/\//i.test(o.trackingUrl) ? o.trackingUrl : `https://${o.trackingUrl}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}><EyeIcon /></span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setOrderToDelete(o)}
+                                        className="order-view-details-btn"
+                                        title="Delete order"
+                                        aria-label="Delete order"
                                         style={{
-                                          fontSize: "0.72rem",
-                                          fontWeight: 600,
-                                          color: "#38bdf8",
-                                          textDecoration: "underline",
-                                          marginTop: "2px",
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          justifyContent: "center",
+                                          lineHeight: 1,
+                                          color: "#f87171",
+                                          borderColor: "rgba(248, 113, 113, 0.3)",
+                                          background: "rgba(248, 113, 113, 0.08)",
                                         }}
                                       >
-                                        Track Link ↗
-                                      </a>
-                                    )}
+                                        <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}><TrashIcon /></span>
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination
+                      page={ordersPagination.page}
+                      totalItems={ordersPagination.totalItems}
+                      pageSize={ordersPagination.pageSize}
+                      onPageChange={ordersPagination.setPage}
+                      onPageSizeChange={ordersPagination.setPageSize}
+                    />
+                  </>
+                }
+              />
+
+              {/* ════════ ORDER DETAILS SUBPAGE ROUTE (/orders/:orderId) ════════ */}
+              <Route
+                path="/orders/:orderId"
+                element={
+                  <OrderDetailsSubpage
+                    ordersList={ordersList}
+                    updateOrderField={updateOrderField}
+                    isLoading={isHydrating}
+                  />
+                }
+              />
+
+              {/* ════════ PRODUCTS ROUTE ════════ */}
+              <Route
+                path="/products"
+                element={
+                  <>
+                    {/* Page header */}
+                    <div className="page-header">
+                      <div className="page-header-left">
+                        <h1 className="page-title">Products</h1>
+                        <p className="page-subtitle">Manage inventory, pricing and availability across your store</p>
+                      </div>
+                      <div className="page-actions">
+                        <button className="btn btn-outline">↗ Export</button>
+                        <button
+                          className="btn btn-primary"
+                          onClick={() => navigate("/products/new")}
+                        >
+                          + Add product
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 1) 4 Metric cards: Total Products, Active Products, Inactive Products, Out of Stock Products */}
+                    <div className="stats-row">
+                      <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
+                        <div className="stat-header">
+                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                            <span
+                              style={{
+                                display: "inline-grid",
+                                placeItems: "center",
+                                width: "26px",
+                                height: "26px",
+                                minWidth: "26px",
+                                minHeight: "26px",
+                                borderRadius: "6px",
+                                background: "#38bdf822",
+                                border: "1px solid #38bdf844",
+                                fontSize: "0.85rem",
+                                lineHeight: "1",
+                                boxSizing: "border-box",
+                                padding: 0,
+                                margin: 0,
+                              }}
+                            >
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                📦
+                              </span>
+                            </span>
+                            <span>TOTAL PRODUCTS</span>
+                          </span>
+                        </div>
+                        <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isHydrating ? "..." : totalProductsCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>All catalog items</div>
+                      </div>
+
+                      <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
+                        <div className="stat-header">
+                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#34d399" }}>
+                            <span
+                              style={{
+                                display: "inline-grid",
+                                placeItems: "center",
+                                width: "26px",
+                                height: "26px",
+                                minWidth: "26px",
+                                minHeight: "26px",
+                                borderRadius: "6px",
+                                background: "#34d39922",
+                                border: "1px solid #34d39944",
+                                fontSize: "0.85rem",
+                                lineHeight: "1",
+                                boxSizing: "border-box",
+                                padding: 0,
+                                margin: 0,
+                              }}
+                            >
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                🟢
+                              </span>
+                            </span>
+                            <span>ACTIVE PRODUCTS</span>
+                          </span>
+                        </div>
+                        <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : activeProductsCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>Live &amp; purchasable</div>
+                      </div>
+
+                      <div className="stat-card" style={{ borderLeft: "3px solid #fbbf24" }}>
+                        <div className="stat-header">
+                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#fbbf24" }}>
+                            <span
+                              style={{
+                                display: "inline-grid",
+                                placeItems: "center",
+                                width: "26px",
+                                height: "26px",
+                                minWidth: "26px",
+                                minHeight: "26px",
+                                borderRadius: "6px",
+                                background: "#fbbf2422",
+                                border: "1px solid #fbbf2444",
+                                fontSize: "0.85rem",
+                                lineHeight: "1",
+                                boxSizing: "border-box",
+                                padding: 0,
+                                margin: 0,
+                              }}
+                            >
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                🟡
+                              </span>
+                            </span>
+                            <span>INACTIVE PRODUCTS</span>
+                          </span>
+                        </div>
+                        <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : inactiveProductsCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive, draft &amp; archived</div>
+                      </div>
+
+                      <div className="stat-card" style={{ borderLeft: "3px solid #f87171" }}>
+                        <div className="stat-header">
+                          <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#f87171" }}>
+                            <span
+                              style={{
+                                display: "inline-grid",
+                                placeItems: "center",
+                                width: "26px",
+                                height: "26px",
+                                minWidth: "26px",
+                                minHeight: "26px",
+                                borderRadius: "6px",
+                                background: "#f8717122",
+                                border: "1px solid #f8717144",
+                                fontSize: "0.85rem",
+                                lineHeight: "1",
+                                boxSizing: "border-box",
+                                padding: 0,
+                                margin: 0,
+                              }}
+                            >
+                              <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+                                🔴
+                              </span>
+                            </span>
+                            <span>OUT OF STOCK PRODUCTS</span>
+                          </span>
+                        </div>
+                        <div className="stat-value" style={{ color: "#f87171", margin: "0.5rem 0 0" }}>{outOfStockCount}</div>
+                        <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inventory exhausted</div>
+                      </div>
+                    </div>
+
+                    {/* Toolbar: Search input on left, Filter Dropdowns on right */}
+                    <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
+                      <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
+                        <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
+                          <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
+                          <input
+                            type="text"
+                            placeholder="Search by product name, SKU or category..."
+                            value={productSearch}
+                            onChange={(e) => setProductSearch(e.target.value)}
+                          />
+                          {productSearch && (
+                            <button
+                              type="button"
+                              onClick={() => setProductSearch("")}
+                              style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Right side dropdowns */}
+                      <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                        {/* 4) Quantity Filter Dropdown: default nothing selected with top 'nothing selection' option */}
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                            Quantity:
+                          </label>
+                          <select
+                            value={productStockFilter}
+                            onChange={(e) => setProductStockFilter(e.target.value)}
+                            style={{
+                              background: "var(--bg-card)",
+                              color: productStockFilter ? "var(--purple-light)" : "var(--text-secondary)",
+                              border: "1px solid var(--border)",
+                              borderRadius: "var(--radius-md)",
+                              padding: "0.45rem 0.85rem",
+                              fontSize: "0.84rem",
+                              cursor: "pointer",
+                              outline: "none",
+                              fontWeight: productStockFilter ? 600 : 500,
+                            }}
+                          >
+                            <option value="" style={{ background: "#161922", color: "#fff" }}>
+                              All Quantities (No Filter)
+                            </option>
+                            <option value="10" style={{ background: "#161922", color: "#fff" }}>
+                              Less than 10 quantity
+                            </option>
+                            <option value="30" style={{ background: "#161922", color: "#fff" }}>
+                              Less than 30 quantity
+                            </option>
+                            <option value="50" style={{ background: "#161922", color: "#fff" }}>
+                              Less than 50 quantity
+                            </option>
+                            <option value="100" style={{ background: "#161922", color: "#fff" }}>
+                              Less than 100 quantity
+                            </option>
+                          </select>
+                        </div>
+
+                        {/* 3) Status Filter Dropdown: default 'All', options (All / Active / Draft / Archived) */}
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                          <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                            Status:
+                          </label>
+                          <select
+                            value={productStatusFilter}
+                            onChange={(e) => setProductStatusFilter(e.target.value)}
+                            style={{
+                              background: "var(--bg-card)",
+                              color: productStatusFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
+                              border: "1px solid var(--border)",
+                              borderRadius: "var(--radius-md)",
+                              padding: "0.45rem 0.85rem",
+                              fontSize: "0.84rem",
+                              cursor: "pointer",
+                              outline: "none",
+                              fontWeight: productStatusFilter !== "all" ? 600 : 500,
+                            }}
+                          >
+                            <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
+                            <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
+                            <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
+                            <option value="outstock" style={{ background: "#161922", color: "#fff" }}>Out of Stock</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Products table: Product Name left-aligned, others centered, single export removed */}
+                    <div className="data-table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: "left", paddingLeft: "1.25rem" }}>Product Name</th>
+                            <th style={{ textAlign: "center" }}>ID / SKU</th>
+                            <th style={{ textAlign: "center" }}>Price &amp; Details</th>
+                            <th style={{ textAlign: "center" }}>Rating</th>
+                            <th style={{ textAlign: "center" }}>Stock</th>
+                            <th style={{ textAlign: "center" }}>Status</th>
+                            <th style={{ textAlign: "center" }}>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filteredProducts.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} style={{ textAlign: "center", padding: "3rem 1.5rem", color: "var(--text-muted)" }}>
+                                <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>🔍</div>
+                                <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#fff", marginBottom: "0.25rem" }}>
+                                  No products found
+                                </div>
+                                <div style={{ fontSize: "0.82rem" }}>
+                                  {productSearch || productStockFilter || productStatusFilter !== "all"
+                                    ? "Try clearing filters or search query to see all products."
+                                    : "Add your first product to get started."}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : (
+                            productsPagination.paginatedItems.map(p => (
+                              <tr key={p.id}>
+                                <td style={{ textAlign: "left", paddingLeft: "1.25rem" }}>
+                                  <div className="product-cell" style={{ justifyContent: "flex-start" }}>
+                                    <div
+                                      className="product-img"
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        fontSize: "1.2rem",
+                                        flexShrink: 0,
+                                        overflow: "hidden",
+                                        borderRadius: "6px",
+                                      }}
+                                    >
+                                      {typeof p.img === "string" && (p.img.startsWith("data:") || p.img.startsWith("http")) ? (
+                                        <img
+                                          src={p.img}
+                                          alt={p.name}
+                                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                                        />
+                                      ) : (
+                                        p.img || "🛍️"
+                                      )}
+                                    </div>
+                                    <div style={{ textAlign: "left", minWidth: 0 }}>
+                                      <div
+                                        className="product-name"
+                                        title={wrapTooltip(p.name)}
+                                        style={{
+                                          maxWidth: "360px",
+                                          overflow: "hidden",
+                                          textOverflow: "ellipsis",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        {p.name}
+                                      </div>
+                                      <div className="product-category">{p.category}{p.subCategory ? ` • ${p.subCategory}` : ""}</div>
+                                    </div>
                                   </div>
                                 </td>
-                                <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-                                  {(() => {
-                                    const dt = o.orderDateTime ? String(o.orderDateTime).split(",")[0].trim() : "";
-                                    if (dt) return dt;
-                                    if (/^\d{4}-\d{2}-\d{2}$/.test(o.date || "")) {
-                                      const [y, m, d] = o.date.split("-");
-                                      return `${d}-${m}-${y}`;
-                                    }
-                                    return o.date || "—";
-                                  })()}
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <div className="id-main">{p.sku}</div>
+                                  <div className="id-date">{p.date}</div>
                                 </td>
-                                <td style={{ textAlign: "center" }}>
-                                  <button
-                                    type="button"
-                                    onClick={() => navigate(`/orders/${cleanId}`)}
-                                    className="order-view-details-btn"
-                                    title="Open full order subpage"
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <div className="price-main">{formatCurrencyString(p.price)}</div>
+                                  <div className="price-sub">{p.sellPrice ? formatCurrencyString(p.sellPrice) : "—"}</div>
+                                </td>
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <div
                                     style={{
                                       display: "inline-flex",
                                       alignItems: "center",
-                                      justifyContent: "center",
-                                      gap: "6px",
-                                      lineHeight: 1,
-                                      whiteSpace: "nowrap",
+                                      gap: "5px",
+                                      padding: "3px 9px",
+                                      borderRadius: "12px",
+                                      background: "rgba(245, 158, 11, 0.12)",
+                                      border: "1px solid rgba(245, 158, 11, 0.3)",
+                                      color: "#fbbf24",
+                                      fontWeight: 700,
+                                      fontSize: "0.82rem",
                                     }}
+                                    title={`${Number(p.rating || 0).toFixed(1)} out of 5 (${p.reviewsCount || 0} reviews)`}
                                   >
-                                    <span style={{ display: "inline-flex", alignItems: "center", fontSize: "0.95rem", lineHeight: 1 }}>👁</span>
-                                    <span style={{ lineHeight: 1 }}>View Details</span>
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              }
-            />
-
-            {/* ════════ ORDER DETAILS SUBPAGE ROUTE (/orders/:orderId) ════════ */}
-            <Route
-              path="/orders/:orderId"
-              element={
-                <OrderDetailsSubpage
-                  ordersList={ordersList}
-                  updateOrderField={updateOrderField}
-                  isLoading={isHydrating}
-                />
-              }
-            />
-
-            {/* ════════ PRODUCTS ROUTE ════════ */}
-            <Route
-              path="/products"
-              element={
-                <>
-                  {/* Page header */}
-                  <div className="page-header">
-                    <div className="page-header-left">
-                      <h1 className="page-title">Products</h1>
-                      <p className="page-subtitle">Manage inventory, pricing and availability across your store</p>
-                    </div>
-                    <div className="page-actions">
-                      <button className="btn btn-outline">↗ Export</button>
-                      <button
-                        className="btn btn-primary"
-                        onClick={() => navigate("/products/new")}
-                      >
-                        + Add product
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 1) 4 Metric cards: Total Products, Active Products, Inactive Products, Out of Stock Products */}
-                  <div className="stats-row">
-                    <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#38bdf822",
-                              border: "1px solid #38bdf844",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              📦
-                            </span>
-                          </span>
-                          <span>TOTAL PRODUCTS</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ margin: "0.5rem 0 0" }}>{isHydrating ? "..." : totalProductsCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>All catalog items</div>
-                    </div>
-
-                    <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#34d399" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#34d39922",
-                              border: "1px solid #34d39944",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              🟢
-                            </span>
-                          </span>
-                          <span>ACTIVE PRODUCTS</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#34d399", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : activeProductsCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>Live &amp; purchasable</div>
-                    </div>
-
-                    <div className="stat-card" style={{ borderLeft: "3px solid #fbbf24" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#fbbf24" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#fbbf2422",
-                              border: "1px solid #fbbf2444",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              🟡
-                            </span>
-                          </span>
-                          <span>INACTIVE PRODUCTS</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#fbbf24", margin: "0.5rem 0 0" }}>{isHydrating ? "..." : inactiveProductsCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inactive, draft &amp; archived</div>
-                    </div>
-
-                    <div className="stat-card" style={{ borderLeft: "3px solid #f87171" }}>
-                      <div className="stat-header">
-                        <span className="stat-label" style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#f87171" }}>
-                          <span
-                            style={{
-                              display: "inline-grid",
-                              placeItems: "center",
-                              width: "26px",
-                              height: "26px",
-                              minWidth: "26px",
-                              minHeight: "26px",
-                              borderRadius: "6px",
-                              background: "#f8717122",
-                              border: "1px solid #f8717144",
-                              fontSize: "0.85rem",
-                              lineHeight: "1",
-                              boxSizing: "border-box",
-                              padding: 0,
-                              margin: 0,
-                            }}
-                          >
-                            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
-                              🔴
-                            </span>
-                          </span>
-                          <span>OUT OF STOCK PRODUCTS</span>
-                        </span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#f87171", margin: "0.5rem 0 0" }}>{outOfStockCount}</div>
-                      <div className="stat-period" style={{ marginTop: "0.25rem" }}>Inventory exhausted</div>
-                    </div>
-                  </div>
-
-                  {/* Toolbar: Search input on left, Filter Dropdowns on right */}
-                  <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
-                    <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
-                      <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
-                        <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
-                        <input
-                          type="text"
-                          placeholder="Search by product name, SKU or category..."
-                          value={productSearch}
-                          onChange={(e) => setProductSearch(e.target.value)}
-                        />
-                        {productSearch && (
-                          <button
-                            type="button"
-                            onClick={() => setProductSearch("")}
-                            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
-                          >
-                            ✕
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Right side dropdowns */}
-                    <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-                      {/* 4) Quantity Filter Dropdown: default nothing selected with top 'nothing selection' option */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                          Quantity:
-                        </label>
-                        <select
-                          value={productStockFilter}
-                          onChange={(e) => setProductStockFilter(e.target.value)}
-                          style={{
-                            background: "var(--bg-card)",
-                            color: productStockFilter ? "var(--purple-light)" : "var(--text-secondary)",
-                            border: "1px solid var(--border)",
-                            borderRadius: "var(--radius-md)",
-                            padding: "0.45rem 0.85rem",
-                            fontSize: "0.84rem",
-                            cursor: "pointer",
-                            outline: "none",
-                            fontWeight: productStockFilter ? 600 : 500,
-                          }}
-                        >
-                          <option value="" style={{ background: "#161922", color: "#fff" }}>
-                            All Quantities (No Filter)
-                          </option>
-                          <option value="10" style={{ background: "#161922", color: "#fff" }}>
-                            Less than 10 quantity
-                          </option>
-                          <option value="30" style={{ background: "#161922", color: "#fff" }}>
-                            Less than 30 quantity
-                          </option>
-                          <option value="50" style={{ background: "#161922", color: "#fff" }}>
-                            Less than 50 quantity
-                          </option>
-                          <option value="100" style={{ background: "#161922", color: "#fff" }}>
-                            Less than 100 quantity
-                          </option>
-                        </select>
-                      </div>
-
-                      {/* 3) Status Filter Dropdown: default 'All', options (All / Active / Draft / Archived) */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                          Status:
-                        </label>
-                        <select
-                          value={productStatusFilter}
-                          onChange={(e) => setProductStatusFilter(e.target.value)}
-                          style={{
-                            background: "var(--bg-card)",
-                            color: productStatusFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
-                            border: "1px solid var(--border)",
-                            borderRadius: "var(--radius-md)",
-                            padding: "0.45rem 0.85rem",
-                            fontSize: "0.84rem",
-                            cursor: "pointer",
-                            outline: "none",
-                            fontWeight: productStatusFilter !== "all" ? 600 : 500,
-                          }}
-                        >
-                          <option value="all" style={{ background: "#161922", color: "#fff" }}>All</option>
-                          <option value="active" style={{ background: "#161922", color: "#fff" }}>Active</option>
-                          <option value="inactive" style={{ background: "#161922", color: "#fff" }}>Inactive</option>
-                          <option value="outstock" style={{ background: "#161922", color: "#fff" }}>Out of Stock</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Products table: Product Name left-aligned, others centered, single export removed */}
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th style={{ textAlign: "left", paddingLeft: "1.25rem" }}>Product Name</th>
-                          <th style={{ textAlign: "center" }}>ID / SKU</th>
-                          <th style={{ textAlign: "center" }}>Price &amp; Details</th>
-                          <th style={{ textAlign: "center" }}>Rating</th>
-                          <th style={{ textAlign: "center" }}>Stock</th>
-                          <th style={{ textAlign: "center" }}>Status</th>
-                          <th style={{ textAlign: "center" }}>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredProducts.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} style={{ textAlign: "center", padding: "3rem 1.5rem", color: "var(--text-muted)" }}>
-                              <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>🔍</div>
-                              <div style={{ fontSize: "0.95rem", fontWeight: 600, color: "#fff", marginBottom: "0.25rem" }}>
-                                No products found
-                              </div>
-                              <div style={{ fontSize: "0.82rem" }}>
-                                {productSearch || productStockFilter || productStatusFilter !== "all"
-                                  ? "Try clearing filters or search query to see all products."
-                                  : "Add your first product to get started."}
-                              </div>
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredProducts.map(p => (
-                            <tr key={p.id}>
-                              <td style={{ textAlign: "left", paddingLeft: "1.25rem" }}>
-                                <div className="product-cell" style={{ justifyContent: "flex-start" }}>
-                                  <div
-                                    className="product-img"
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      fontSize: "1.2rem",
-                                      flexShrink: 0,
-                                      overflow: "hidden",
-                                      borderRadius: "6px",
-                                    }}
-                                  >
-                                    {typeof p.img === "string" && (p.img.startsWith("data:") || p.img.startsWith("http")) ? (
-                                      <img
-                                        src={p.img}
-                                        alt={p.name}
-                                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                                      />
-                                    ) : (
-                                      p.img || "🛍️"
-                                    )}
+                                    <span>★</span>
+                                    <span>{Number(p.rating || 0).toFixed(1)}</span>
+                                    <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 500 }}>
+                                      ({p.reviewsCount || 0})
+                                    </span>
                                   </div>
-                                  <div style={{ textAlign: "left", minWidth: 0 }}>
-                                    <div
-                                      className="product-name"
-                                      title={p.name}
+                                </td>
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <span
+                                    style={{
+                                      fontWeight: 700,
+                                      fontSize: "0.92rem",
+                                      color: Number(p.stock) === 0 ? "#f87171" : Number(p.stock) < 10 ? "#fbbf24" : "#fff",
+                                    }}
+                                  >
+                                    {p.stock}
+                                  </span>
+                                </td>
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <span
+                                    className={`status-badge status-${p.status}`}
+                                    style={{ margin: "0 auto", cursor: "pointer" }}
+                                    onClick={() => handleToggleProductStatus(p)}
+                                    title="Click to toggle Active / Inactive"
+                                  >
+                                    <span className="status-dot" />
+                                    {statusLabel(p.status)}
+                                  </span>
+                                </td>
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "0.4rem" }}>
+                                    <button
+                                      type="button"
+                                      className="order-view-details-btn"
+                                      title="View product details"
+                                      aria-label="View product details"
+                                      onClick={() => navigate(`/products/${p.id}`)}
+                                    >
+                                      <span><EyeIcon /></span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="order-view-details-btn"
+                                      title="Delete product"
+                                      aria-label="Delete product"
+                                      onClick={() => setProductToDelete(p)}
                                       style={{
-                                        maxWidth: "360px",
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        whiteSpace: "nowrap",
+                                        color: "#f87171",
+                                        borderColor: "rgba(248, 113, 113, 0.3)",
+                                        background: "rgba(248, 113, 113, 0.08)",
                                       }}
                                     >
-                                      {p.name}
-                                    </div>
-                                    <div className="product-category">{p.category}{p.subCategory ? ` • ${p.subCategory}` : ""}</div>
+                                      <span><TrashIcon /></span>
+                                    </button>
                                   </div>
-                                </div>
-                              </td>
-                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <div className="id-main">{p.sku}</div>
-                                <div className="id-date">{p.date}</div>
-                              </td>
-                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <div className="price-main">{formatCurrencyString(p.price)}</div>
-                                <div className="price-sub">{p.sellPrice ? formatCurrencyString(p.sellPrice) : "—"}</div>
-                              </td>
-                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <div
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "5px",
-                                    padding: "3px 9px",
-                                    borderRadius: "12px",
-                                    background: "rgba(245, 158, 11, 0.12)",
-                                    border: "1px solid rgba(245, 158, 11, 0.3)",
-                                    color: "#fbbf24",
-                                    fontWeight: 700,
-                                    fontSize: "0.82rem",
-                                  }}
-                                  title={`${Number(p.rating || 0).toFixed(1)} out of 5 (${p.reviewsCount || 0} reviews)`}
-                                >
-                                  <span>★</span>
-                                  <span>{Number(p.rating || 0).toFixed(1)}</span>
-                                  <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 500 }}>
-                                    ({p.reviewsCount || 0})
-                                  </span>
-                                </div>
-                              </td>
-                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <span
-                                  style={{
-                                    fontWeight: 700,
-                                    fontSize: "0.92rem",
-                                    color: Number(p.stock) === 0 ? "#f87171" : Number(p.stock) < 10 ? "#fbbf24" : "#fff",
-                                  }}
-                                >
-                                  {p.stock}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <span
-                                  className={`status-badge status-${p.status}`}
-                                  style={{ margin: "0 auto", cursor: "pointer" }}
-                                  onClick={() => handleToggleProductStatus(p)}
-                                  title="Click to toggle Active / Inactive"
-                                >
-                                  <span className="status-dot" />
-                                  {statusLabel(p.status)}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
-                                <button
-                                  type="button"
-                                  className="order-view-details-btn"
-                                  title="View product details"
-                                  onClick={() => navigate(`/products/${p.id}`)}
-                                >
-                                  <span>👁</span>
-                                  <span>View Details</span>
-                                </button>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              }
-            />
-
-            {/* ════════ DEDICATED PROFILE & SETTINGS ROUTE ════════ */}
-            <Route
-              path="/settings"
-              element={
-                <div style={{ maxWidth: "780px", margin: "0 auto", padding: "1rem 0 3rem" }}>
-                  {/* Page header */}
-                  <div className="page-header" style={{ marginBottom: "1.5rem" }}>
-                    <div className="page-header-left">
-                      <h1 className="page-title">Admin Account Settings</h1>
-                      <p className="page-subtitle">Manage your personal profile details and security credentials</p>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
+                    <Pagination
+                      page={productsPagination.page}
+                      totalItems={productsPagination.totalItems}
+                      pageSize={productsPagination.pageSize}
+                      onPageChange={productsPagination.setPage}
+                      onPageSizeChange={productsPagination.setPageSize}
+                    />
+                  </>
+                }
+              />
 
-                  {/* Navigation Tabs (Profile vs Change Password) */}
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: "0.75rem",
-                      borderBottom: "1px solid var(--border)",
-                      marginBottom: "1.75rem",
-                      paddingBottom: "0.25rem",
-                    }}
-                  >
-                    <button
-                      onClick={() => {
-                        setActiveProfileTab("profile");
-                        setOldPassword("");
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        setPasswordError("");
-                        setPasswordSuccess(false);
-                      }}
+              {/* ════════ DEDICATED PROFILE & SETTINGS ROUTE ════════ */}
+              <Route
+                path="/settings"
+                element={
+                  <div style={{ maxWidth: "780px", margin: "0 auto", padding: "1rem 0 3rem" }}>
+                    {/* Page header */}
+                    <div className="page-header" style={{ marginBottom: "1.5rem" }}>
+                      <div className="page-header-left">
+                        <h1 className="page-title">Admin Account Settings</h1>
+                        <p className="page-subtitle">Manage your personal profile details and security credentials</p>
+                      </div>
+                    </div>
+
+                    {/* Navigation Tabs (Profile vs Change Password) */}
+                    <div
                       style={{
-                        background: activeProfileTab === "profile" ? "rgba(139, 92, 246, 0.18)" : "transparent",
-                        border: activeProfileTab === "profile" ? "1px solid rgba(139, 92, 246, 0.4)" : "1px solid transparent",
-                        borderBottom: activeProfileTab === "profile" ? "2px solid var(--purple)" : "2px solid transparent",
-                        color: activeProfileTab === "profile" ? "#fff" : "var(--text-muted)",
-                        padding: "0.6rem 1.25rem",
-                        borderRadius: "10px 10px 0 0",
-                        fontSize: "0.9rem",
-                        fontWeight: 600,
-                        cursor: "pointer",
                         display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                        transition: "all 0.15s ease",
+                        gap: "0.75rem",
+                        borderBottom: "1px solid var(--border)",
+                        marginBottom: "1.75rem",
+                        paddingBottom: "0.25rem",
                       }}
                     >
-                      <span>👤</span>
-                      <span>Profile</span>
-                    </button>
+                      <button
+                        onClick={() => {
+                          setActiveProfileTab("profile");
+                          setOldPassword("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          setPasswordError("");
+                          setPasswordSuccess(false);
+                        }}
+                        style={{
+                          background: activeProfileTab === "profile" ? "rgba(139, 92, 246, 0.18)" : "transparent",
+                          border: activeProfileTab === "profile" ? "1px solid rgba(139, 92, 246, 0.4)" : "1px solid transparent",
+                          borderBottom: activeProfileTab === "profile" ? "2px solid var(--purple)" : "2px solid transparent",
+                          color: activeProfileTab === "profile" ? "#fff" : "var(--text-muted)",
+                          padding: "0.6rem 1.25rem",
+                          borderRadius: "10px 10px 0 0",
+                          fontSize: "0.9rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        <span>👤</span>
+                        <span>Profile</span>
+                      </button>
 
-                    <button
-                      onClick={() => {
-                        setActiveProfileTab("password");
-                        setIsEditingProfile(false);
-                        setOldPassword("");
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        setPasswordError("");
-                        setPasswordSuccess(false);
-                      }}
-                      style={{
-                        background: activeProfileTab === "password" ? "rgba(139, 92, 246, 0.18)" : "transparent",
-                        border: activeProfileTab === "password" ? "1px solid rgba(139, 92, 246, 0.4)" : "1px solid transparent",
-                        borderBottom: activeProfileTab === "password" ? "2px solid var(--purple)" : "2px solid transparent",
-                        color: activeProfileTab === "password" ? "#fff" : "var(--text-muted)",
-                        padding: "0.6rem 1.25rem",
-                        borderRadius: "10px 10px 0 0",
-                        fontSize: "0.9rem",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.5rem",
-                        transition: "all 0.15s ease",
-                      }}
-                    >
-                      <span>🔑</span>
-                      <span>Change Password</span>
-                    </button>
-                  </div>
+                      <button
+                        onClick={() => {
+                          setActiveProfileTab("password");
+                          setIsEditingProfile(false);
+                          setOldPassword("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          setPasswordError("");
+                          setPasswordSuccess(false);
+                        }}
+                        style={{
+                          background: activeProfileTab === "password" ? "rgba(139, 92, 246, 0.18)" : "transparent",
+                          border: activeProfileTab === "password" ? "1px solid rgba(139, 92, 246, 0.4)" : "1px solid transparent",
+                          borderBottom: activeProfileTab === "password" ? "2px solid var(--purple)" : "2px solid transparent",
+                          color: activeProfileTab === "password" ? "#fff" : "var(--text-muted)",
+                          padding: "0.6rem 1.25rem",
+                          borderRadius: "10px 10px 0 0",
+                          fontSize: "0.9rem",
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        <span>🔑</span>
+                        <span>Change Password</span>
+                      </button>
+                    </div>
 
-                  {/* ════════ TAB 1: PROFILE ════════ */}
-                  {activeProfileTab === "profile" && (
-                    <>
-                      {/* Success notification banner */}
-                      {profileSaveSuccess && (
-                        <div
-                          style={{
-                            background: "rgba(16, 185, 129, 0.12)",
-                            border: "1px solid rgba(16, 185, 129, 0.3)",
-                            color: "#34d399",
-                            borderRadius: "12px",
-                            padding: "0.85rem 1.25rem",
-                            marginBottom: "1.5rem",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.6rem",
-                            fontSize: "0.9rem",
-                            animation: "fadeInDown 0.2s ease-out",
-                          }}
-                        >
-                          <span style={{ fontSize: "1.1rem" }}>✅</span>
-                          <span>Profile updated successfully! Name and profile picture have been updated.</span>
-                        </div>
-                      )}
-
-                      {!isEditingProfile ? (
-                        /* ─── Profile View Card (Only Picture, Name, Email) ─── */
-                        <div
-                          style={{
-                            background: "rgba(22, 27, 46, 0.8)",
-                            border: "1px solid var(--border)",
-                            borderRadius: "18px",
-                            padding: "2rem",
-                            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
-                          }}
-                        >
+                    {/* ════════ TAB 1: PROFILE ════════ */}
+                    {activeProfileTab === "profile" && (
+                      <>
+                        {/* Success notification banner */}
+                        {profileSaveSuccess && (
                           <div
-                            className="admin-profile-view-header"
                             style={{
+                              background: "rgba(16, 185, 129, 0.12)",
+                              border: "1px solid rgba(16, 185, 129, 0.3)",
+                              color: "#34d399",
+                              borderRadius: "12px",
+                              padding: "0.85rem 1.25rem",
+                              marginBottom: "1.5rem",
                               display: "flex",
                               alignItems: "center",
-                              justifyContent: "space-between",
-                              marginBottom: "1.75rem",
-                              borderBottom: "1px solid var(--border)",
-                              paddingBottom: "1.25rem",
-                              flexWrap: "wrap",
-                              gap: "1rem"
+                              gap: "0.6rem",
+                              fontSize: "0.9rem",
+                              animation: "fadeInDown 0.2s ease-out",
                             }}
                           >
-                            <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap", minWidth: 0, flex: "1 1 200px" }}>
-                              {/* Avatar */}
-                              <div
-                                style={{
-                                  position: "relative",
-                                  width: "80px",
-                                  height: "80px",
-                                  borderRadius: "50%",
-                                  border: "3px solid var(--purple)",
-                                  overflow: "hidden",
-                                  boxShadow: "0 0 20px rgba(139, 92, 246, 0.35)",
-                                  background: "linear-gradient(135deg, #8b5cf6, #06b6d4)",
-                                  flexShrink: 0,
-                                }}
-                              >
-                                <img
-                                  src={profileUser.avatar}
-                                  alt={profileUser.name}
-                                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = "none";
-                                  }}
-                                />
-                              </div>
+                            <span style={{ fontSize: "1.1rem" }}>✅</span>
+                            <span>Profile updated successfully! Name and profile picture have been updated.</span>
+                          </div>
+                        )}
 
-                              {/* Name & Email Details */}
-                              <div style={{ minWidth: 0 }}>
-                                <h2 style={{ fontSize: "1.35rem", fontWeight: 700, color: "#fff", margin: "0 0 0.35rem", wordBreak: "break-word" }}>
-                                  {profileUser.name}
-                                </h2>
-                                <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "0.4rem", wordBreak: "break-all" }}>
-                                  <span>✉️</span>
-                                  <span>{profileUser.email}</span>
-                                </p>
-                              </div>
-                            </div>
-
-                            <button
-                              className="btn btn-primary"
-                              onClick={() => {
-                                setProfileEditName(profileUser.name);
-                                setProfileEditAvatar(profileUser.avatar);
-                                setIsEditingProfile(true);
-                                setProfileSaveSuccess(false);
-                              }}
+                        {!isEditingProfile ? (
+                          /* ─── Profile View Card (Only Picture, Name, Email) ─── */
+                          <div
+                            style={{
+                              background: "rgba(22, 27, 46, 0.8)",
+                              border: "1px solid var(--border)",
+                              borderRadius: "18px",
+                              padding: "2rem",
+                              boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
+                            }}
+                          >
+                            <div
+                              className="admin-profile-view-header"
                               style={{
-                                display: "inline-flex",
+                                display: "flex",
                                 alignItems: "center",
-                                justifyContent: "center",
-                                gap: "0.5rem",
-                                whiteSpace: "nowrap",
-                                boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
-                                flexShrink: 0
+                                justifyContent: "space-between",
+                                marginBottom: "1.75rem",
+                                borderBottom: "1px solid var(--border)",
+                                paddingBottom: "1.25rem",
+                                flexWrap: "wrap",
+                                gap: "1rem"
                               }}
                             >
-                              <span>✏️</span>
-                              <span>Edit Profile</span>
-                            </button>
-                          </div>
-
-                          {/* Detail Rows (Only Name & Email) */}
-                          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-                            <div
-                              style={{
-                                background: "rgba(0, 0, 0, 0.25)",
-                                borderRadius: "12px",
-                                padding: "1rem 1.25rem",
-                                border: "1px solid rgba(255, 255, 255, 0.05)",
-                              }}
-                            >
-                              <span style={{ fontSize: "0.74rem", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", display: "block" }}>
-                                Full Name
-                              </span>
-                              <span style={{ fontSize: "1.05rem", fontWeight: 600, color: "#fff", marginTop: "0.2rem", display: "block" }}>
-                                {profileUser.name}
-                              </span>
-                            </div>
-
-                            <div
-                              style={{
-                                background: "rgba(0, 0, 0, 0.25)",
-                                borderRadius: "12px",
-                                padding: "1rem 1.25rem",
-                                border: "1px solid rgba(255, 255, 255, 0.05)",
-                              }}
-                            >
-                              <span style={{ fontSize: "0.74rem", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", display: "block" }}>
-                                Email Address
-                              </span>
-                              <span style={{ fontSize: "1.05rem", fontWeight: 600, color: "#94a3b8", marginTop: "0.2rem", display: "block" }}>
-                                {profileUser.email}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        /* ─── Profile Edit Form (Only Name & Profile Picture) ─── */
-                        <form
-                          onSubmit={async (e) => {
-                            e.preventDefault();
-                            if (!profileEditName.trim()) return;
-                            try {
-                              await apiFetch("/auth/admin/profile", {
-                                method: "PUT",
-                                body: JSON.stringify({
-                                  email: profileUser.email,
-                                  name: profileEditName.trim(),
-                                  avatar: profileEditAvatar,
-                                }),
-                              });
-                            } catch { }
-                            setProfileUser(prev => ({
-                              ...prev,
-                              name: profileEditName.trim(),
-                              avatar: profileEditAvatar,
-                            }));
-                            setIsEditingProfile(false);
-                            setProfileSaveSuccess(true);
-                            setTimeout(() => setProfileSaveSuccess(false), 4000);
-                          }}
-                          style={{
-                            background: "rgba(22, 27, 46, 0.8)",
-                            border: "1px solid var(--border)",
-                            borderRadius: "18px",
-                            padding: "2rem",
-                            boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
-                          }}
-                        >
-                          <div style={{ marginBottom: "1.75rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}>
-                            <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#fff", margin: 0 }}>
-                              Edit Profile
-                            </h2>
-                            <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                              Name and Profile Picture are editable. Email address is permanent.
-                            </p>
-                          </div>
-
-                          {/* Profile Picture Section */}
-                          <div style={{ marginBottom: "2rem" }}>
-                            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#fff", marginBottom: "0.75rem" }}>
-                              Profile Picture
-                            </label>
-                            <div style={{ display: "flex", alignItems: "center", gap: "1.5rem", flexWrap: "wrap" }}>
-                              <div
-                                style={{
-                                  position: "relative",
-                                  width: "90px",
-                                  height: "90px",
-                                  borderRadius: "50%",
-                                  border: "3px solid var(--purple)",
-                                  overflow: "hidden",
-                                  boxShadow: "0 0 18px rgba(139, 92, 246, 0.4)",
-                                  background: "linear-gradient(135deg, #8b5cf6, #06b6d4)",
-                                  flexShrink: 0,
-                                }}
-                              >
-                                <img
-                                  src={profileEditAvatar}
-                                  alt="Preview"
-                                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                                />
-                              </div>
-
-                              <div style={{ flex: 1, minWidth: "240px" }}>
-                                <input
-                                  type="file"
-                                  ref={profileFileInputRef}
-                                  accept="image/*"
-                                  style={{ display: "none" }}
-                                  onChange={(e) => {
-                                    const file = e.target.files && e.target.files[0];
-                                    if (file) {
-                                      const reader = new FileReader();
-                                      reader.onload = (event) => {
-                                        if (event.target && event.target.result) {
-                                          setProfileEditAvatar(event.target.result);
-                                        }
-                                      };
-                                      reader.readAsDataURL(file);
-                                    }
+                              <div style={{ display: "flex", alignItems: "center", gap: "1.25rem", flexWrap: "wrap", minWidth: 0, flex: "1 1 200px" }}>
+                                {/* Avatar */}
+                                <div
+                                  style={{
+                                    position: "relative",
+                                    width: "80px",
+                                    height: "80px",
+                                    borderRadius: "50%",
+                                    border: "3px solid var(--purple)",
+                                    overflow: "hidden",
+                                    boxShadow: "0 0 20px rgba(139, 92, 246, 0.35)",
+                                    background: "linear-gradient(135deg, #8b5cf6, #06b6d4)",
+                                    flexShrink: 0,
                                   }}
-                                />
-
-                                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.6rem" }}>
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline"
-                                    onClick={() => profileFileInputRef.current && profileFileInputRef.current.click()}
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      gap: "0.4rem",
-                                      fontSize: "0.82rem",
-                                      padding: "0.5rem 0.9rem",
+                                >
+                                  <img
+                                    src={profileUser.avatar}
+                                    alt={profileUser.name}
+                                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = "none";
                                     }}
-                                  >
-                                    <span>📁</span>
-                                    <span>Upload New Photo</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline"
-                                    onClick={() => {
-                                      const presets = [
-                                        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
-                                        "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80",
-                                        "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120&auto=format&fit=crop&q=80",
-                                        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80",
-                                      ];
-                                      const nextIdx = (presets.indexOf(profileEditAvatar) + 1) % presets.length;
-                                      setProfileEditAvatar(presets[nextIdx >= 0 ? nextIdx : 0]);
-                                    }}
-                                    style={{
-                                      fontSize: "0.82rem",
-                                      padding: "0.5rem 0.9rem",
-                                    }}
-                                  >
-                                    <span>🎲 Choose Preset</span>
-                                  </button>
+                                  />
                                 </div>
 
-                                <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--text-muted)" }}>
-                                  Supported formats: JPG, PNG, WEBP, GIF.
-                                </p>
+                                {/* Name & Email Details */}
+                                <div style={{ minWidth: 0 }}>
+                                  <h2 style={{ fontSize: "1.35rem", fontWeight: 700, color: "#fff", margin: "0 0 0.35rem", wordBreak: "break-word" }}>
+                                    {profileUser.name}
+                                  </h2>
+                                  <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "0.4rem", wordBreak: "break-all" }}>
+                                    <span>✉️</span>
+                                    <span>{profileUser.email}</span>
+                                  </p>
+                                </div>
+                              </div>
+
+                              <button
+                                className="btn btn-primary"
+                                onClick={() => {
+                                  setProfileEditName(profileUser.name);
+                                  setProfileEditAvatar(profileUser.avatar);
+                                  setIsEditingProfile(true);
+                                  setProfileSaveSuccess(false);
+                                }}
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  gap: "0.5rem",
+                                  whiteSpace: "nowrap",
+                                  boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
+                                  flexShrink: 0
+                                }}
+                              >
+                                <span>✏️</span>
+                                <span>Edit Profile</span>
+                              </button>
+                            </div>
+
+                            {/* Detail Rows (Only Name & Email) */}
+                            <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+                              <div
+                                style={{
+                                  background: "rgba(0, 0, 0, 0.25)",
+                                  borderRadius: "12px",
+                                  padding: "1rem 1.25rem",
+                                  border: "1px solid rgba(255, 255, 255, 0.05)",
+                                }}
+                              >
+                                <span style={{ fontSize: "0.74rem", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", display: "block" }}>
+                                  Full Name
+                                </span>
+                                <span style={{ fontSize: "1.05rem", fontWeight: 600, color: "#fff", marginTop: "0.2rem", display: "block" }}>
+                                  {profileUser.name}
+                                </span>
+                              </div>
+
+                              <div
+                                style={{
+                                  background: "rgba(0, 0, 0, 0.25)",
+                                  borderRadius: "12px",
+                                  padding: "1rem 1.25rem",
+                                  border: "1px solid rgba(255, 255, 255, 0.05)",
+                                }}
+                              >
+                                <span style={{ fontSize: "0.74rem", textTransform: "uppercase", letterSpacing: "0.5px", color: "var(--text-muted)", display: "block" }}>
+                                  Email Address
+                                </span>
+                                <span style={{ fontSize: "1.05rem", fontWeight: 600, color: "#94a3b8", marginTop: "0.2rem", display: "block" }}>
+                                  {profileUser.email}
+                                </span>
                               </div>
                             </div>
                           </div>
+                        ) : (
+                          /* ─── Profile Edit Form (Only Name & Profile Picture) ─── */
+                          <form
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              if (!profileEditName.trim()) return;
+                              try {
+                                await apiFetch("/auth/admin/profile", {
+                                  method: "PUT",
+                                  body: JSON.stringify({
+                                    email: profileUser.email,
+                                    name: profileEditName.trim(),
+                                    avatar: profileEditAvatar,
+                                  }),
+                                });
+                              } catch { }
+                              setProfileUser(prev => {
+                                const updated = {
+                                  ...prev,
+                                  name: profileEditName.trim(),
+                                  avatar: profileEditAvatar,
+                                };
+                                try {
+                                  localStorage.setItem("sb_admin_profile", JSON.stringify(updated));
+                                } catch { }
+                                return updated;
+                              });
+                              setIsEditingProfile(false);
+                              setProfileSaveSuccess(true);
+                              setTimeout(() => setProfileSaveSuccess(false), 4000);
+                            }}
+                            style={{
+                              background: "rgba(22, 27, 46, 0.8)",
+                              border: "1px solid var(--border)",
+                              borderRadius: "18px",
+                              padding: "2rem",
+                              boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
+                            }}
+                          >
+                            <div style={{ marginBottom: "1.75rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}>
+                              <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#fff", margin: 0 }}>
+                                Edit Profile
+                              </h2>
+                              <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                                Name and Profile Picture are editable. Email address is permanent.
+                              </p>
+                            </div>
 
-                          {/* Full Name Input (Editable) */}
-                          <div style={{ marginBottom: "1.5rem" }}>
-                            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#fff", marginBottom: "0.5rem" }}>
-                              Full Name <span style={{ color: "#ef4444" }}>*</span>
-                            </label>
+                            {/* Profile Picture Section */}
+                            <div style={{ marginBottom: "2rem" }}>
+                              <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#fff", marginBottom: "0.75rem" }}>
+                                Profile Picture
+                              </label>
+                              <div style={{ display: "flex", alignItems: "center", gap: "1.5rem", flexWrap: "wrap" }}>
+                                <div
+                                  style={{
+                                    position: "relative",
+                                    width: "90px",
+                                    height: "90px",
+                                    borderRadius: "50%",
+                                    border: "3px solid var(--purple)",
+                                    overflow: "hidden",
+                                    boxShadow: "0 0 18px rgba(139, 92, 246, 0.4)",
+                                    background: "linear-gradient(135deg, #8b5cf6, #06b6d4)",
+                                    flexShrink: 0,
+                                  }}
+                                >
+                                  <img
+                                    src={profileEditAvatar}
+                                    alt="Preview"
+                                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                                  />
+                                </div>
+
+                                <div style={{ flex: 1, minWidth: "240px" }}>
+                                  <input
+                                    type="file"
+                                    ref={profileFileInputRef}
+                                    accept="image/*"
+                                    style={{ display: "none" }}
+                                    onChange={(e) => {
+                                      const file = e.target.files && e.target.files[0];
+                                      if (file) {
+                                        const reader = new FileReader();
+                                        reader.onload = (event) => {
+                                          if (event.target && event.target.result) {
+                                            setProfileEditAvatar(event.target.result);
+                                          }
+                                        };
+                                        reader.readAsDataURL(file);
+                                      }
+                                    }}
+                                  />
+
+                                  <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.6rem" }}>
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline"
+                                      onClick={() => profileFileInputRef.current && profileFileInputRef.current.click()}
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        gap: "0.4rem",
+                                        fontSize: "0.82rem",
+                                        padding: "0.5rem 0.9rem",
+                                      }}
+                                    >
+                                      <span>📁</span>
+                                      <span>Upload New Photo</span>
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline"
+                                      onClick={() => {
+                                        const presets = [
+                                          "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80",
+                                          "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80",
+                                          "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120&auto=format&fit=crop&q=80",
+                                          "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80",
+                                        ];
+                                        const nextIdx = (presets.indexOf(profileEditAvatar) + 1) % presets.length;
+                                        setProfileEditAvatar(presets[nextIdx >= 0 ? nextIdx : 0]);
+                                      }}
+                                      style={{
+                                        fontSize: "0.82rem",
+                                        padding: "0.5rem 0.9rem",
+                                      }}
+                                    >
+                                      <span>🎲 Choose Preset</span>
+                                    </button>
+                                  </div>
+
+                                  <p style={{ margin: 0, fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                                    Supported formats: JPG, PNG, WEBP, GIF.
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Full Name Input (Editable) */}
+                            <div style={{ marginBottom: "1.5rem" }}>
+                              <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#fff", marginBottom: "0.5rem" }}>
+                                Full Name <span style={{ color: "#ef4444" }}>*</span>
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={profileEditName}
+                                onChange={(e) => setProfileEditName(e.target.value)}
+                                placeholder="Enter your full name"
+                                style={{
+                                  width: "100%",
+                                  background: "rgba(0, 0, 0, 0.25)",
+                                  border: "1px solid var(--purple)",
+                                  borderRadius: "10px",
+                                  padding: "0.75rem 1rem",
+                                  color: "#fff",
+                                  fontSize: "0.95rem",
+                                  outline: "none",
+                                  boxShadow: "0 0 10px rgba(139, 92, 246, 0.2)",
+                                }}
+                              />
+                            </div>
+
+                            {/* Email Address */}
+                            <div style={{ marginBottom: "2rem" }}>
+                              <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)", marginBottom: "0.5rem" }}>
+                                Email Address
+                              </label>
+                              <input
+                                type="email"
+                                readOnly
+                                disabled
+                                value={profileUser.email}
+                                style={{
+                                  width: "100%",
+                                  background: "rgba(0, 0, 0, 0.45)",
+                                  border: "1px solid rgba(255, 255, 255, 0.08)",
+                                  borderRadius: "10px",
+                                  padding: "0.75rem 1rem",
+                                  color: "#64748b",
+                                  fontSize: "0.95rem",
+                                  cursor: "not-allowed",
+                                }}
+                              />
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.85rem", borderTop: "1px solid var(--border)", paddingTop: "1.25rem" }}>
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={() => {
+                                  setIsEditingProfile(false);
+                                  setProfileEditName(profileUser.name);
+                                  setProfileEditAvatar(profileUser.avatar);
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="btn btn-primary"
+                                style={{
+                                  boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
+                                }}
+                              >
+                                Save Changes
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </>
+                    )}
+
+                    {/* ════════ TAB 2: CHANGE PASSWORD ════════ */}
+                    {activeProfileTab === "password" && (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setPasswordError("");
+                          setPasswordSuccess(false);
+
+                          // 1. Validation: Current password check
+                          if (!oldPassword.trim()) {
+                            setPasswordError("Please enter your current password.");
+                            return;
+                          }
+
+                          // 2. Validation: Minimum 6 characters for new password
+                          if (newPassword.length < 6) {
+                            setPasswordError("New password must be at least 6 characters long.");
+                            return;
+                          }
+
+                          // 3. Validation: Confirm password must be entered
+                          if (!confirmPassword.trim()) {
+                            setPasswordError("Please enter the confirm password.");
+                            return;
+                          }
+
+                          // 4. Validation: Match new password & confirm password
+                          if (newPassword !== confirmPassword) {
+                            setPasswordError("New password and confirm password do not match.");
+                            return;
+                          }
+
+                          try {
+                            await apiFetch("/auth/admin/profile", {
+                              method: "PUT",
+                              body: JSON.stringify({
+                                email: profileUser.email,
+                                currentPassword: oldPassword,
+                                newPassword,
+                              }),
+                            });
+                          } catch (err) {
+                            setPasswordError(err.message || "Failed to update password.");
+                            return;
+                          }
+
+                          // Success: Reset password form
+                          setPasswordSuccess(true);
+                          setOldPassword("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          setTimeout(() => setPasswordSuccess(false), 5000);
+                        }}
+                        style={{
+                          background: "rgba(22, 27, 46, 0.8)",
+                          border: "1px solid var(--border)",
+                          borderRadius: "18px",
+                          padding: "2rem",
+                          boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
+                        }}
+                      >
+                        <div style={{ marginBottom: "1.75rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}>
+                          <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#fff", margin: 0 }}>
+                            Change Password
+                          </h2>
+                          <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted)", fontSize: "0.85rem" }}>
+                            Ensure your account stays secure by using a strong password of at least 6 characters.
+                          </p>
+                        </div>
+
+                        {/* Error Alert */}
+                        {passwordError && (
+                          <div
+                            style={{
+                              background: "rgba(239, 68, 68, 0.12)",
+                              border: "1px solid rgba(239, 68, 68, 0.3)",
+                              color: "#f87171",
+                              borderRadius: "12px",
+                              padding: "0.85rem 1.25rem",
+                              marginBottom: "1.5rem",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.6rem",
+                              fontSize: "0.88rem",
+                              animation: "fadeInDown 0.2s ease-out",
+                            }}
+                          >
+                            <span style={{ fontSize: "1.1rem" }}>⚠️</span>
+                            <span>{passwordError}</span>
+                          </div>
+                        )}
+
+                        {/* Success Alert */}
+                        {passwordSuccess && (
+                          <div
+                            style={{
+                              background: "rgba(16, 185, 129, 0.12)",
+                              border: "1px solid rgba(16, 185, 129, 0.3)",
+                              color: "#34d399",
+                              borderRadius: "12px",
+                              padding: "0.85rem 1.25rem",
+                              marginBottom: "1.5rem",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "0.6rem",
+                              fontSize: "0.9rem",
+                              animation: "fadeInDown 0.2s ease-out",
+                            }}
+                          >
+                            <span style={{ fontSize: "1.1rem" }}>✅</span>
+                            <span>Password changed successfully! Your account credentials have been updated.</span>
+                          </div>
+                        )}
+
+                        {/* 1. Current Password */}
+                        <div style={{ marginBottom: "1.5rem" }}>
+                          <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#fff", marginBottom: "0.5rem" }}>
+                            Current Password <span style={{ color: "#ef4444" }}>*</span>
+                          </label>
+                          <div style={{ position: "relative" }}>
                             <input
-                              type="text"
-                              required
-                              value={profileEditName}
-                              onChange={(e) => setProfileEditName(e.target.value)}
-                              placeholder="Enter your full name"
+                              type={showOldPassword ? "text" : "password"}
+                              value={oldPassword}
+                              onChange={(e) => {
+                                setOldPassword(e.target.value);
+                                if (passwordError) setPasswordError("");
+                              }}
+                              placeholder="Enter current password"
                               style={{
                                 width: "100%",
                                 background: "rgba(0, 0, 0, 0.25)",
-                                border: "1px solid var(--purple)",
+                                border: "1px solid var(--border)",
                                 borderRadius: "10px",
-                                padding: "0.75rem 1rem",
+                                padding: "0.75rem 2.75rem 0.75rem 1rem",
                                 color: "#fff",
                                 fontSize: "0.95rem",
                                 outline: "none",
-                                boxShadow: "0 0 10px rgba(139, 92, 246, 0.2)",
+                                transition: "border-color 0.2s ease",
                               }}
+                              onFocus={e => (e.target.style.borderColor = "var(--purple)")}
+                              onBlur={e => (e.target.style.borderColor = "var(--border)")}
                             />
-                          </div>
-
-                          {/* Email Address */}
-                          <div style={{ marginBottom: "2rem" }}>
-                            <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "var(--text-muted)", marginBottom: "0.5rem" }}>
-                              Email Address
-                            </label>
-                            <input
-                              type="email"
-                              readOnly
-                              disabled
-                              value={profileUser.email}
-                              style={{
-                                width: "100%",
-                                background: "rgba(0, 0, 0, 0.45)",
-                                border: "1px solid rgba(255, 255, 255, 0.08)",
-                                borderRadius: "10px",
-                                padding: "0.75rem 1rem",
-                                color: "#64748b",
-                                fontSize: "0.95rem",
-                                cursor: "not-allowed",
-                              }}
-                            />
-                          </div>
-
-                          {/* Action Buttons */}
-                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.85rem", borderTop: "1px solid var(--border)", paddingTop: "1.25rem" }}>
                             <button
                               type="button"
-                              className="btn btn-outline"
-                              onClick={() => {
-                                setIsEditingProfile(false);
-                                setProfileEditName(profileUser.name);
-                                setProfileEditAvatar(profileUser.avatar);
-                              }}
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="submit"
-                              className="btn btn-primary"
+                              onClick={() => setShowOldPassword(prev => !prev)}
+                              title={showOldPassword ? "Hide password" : "Show password"}
+                              aria-label={showOldPassword ? "Hide password" : "Show password"}
                               style={{
-                                boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
+                                position: "absolute",
+                                right: "12px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                background: "none",
+                                border: "none",
+                                color: "var(--text-muted)",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                padding: "4px",
+                                transition: "color 0.15s ease",
                               }}
+                              onMouseEnter={e => (e.currentTarget.style.color = "var(--purple-light)")}
+                              onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
                             >
-                              Save Changes
+                              {showOldPassword ? (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              ) : (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                  <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                              )}
                             </button>
                           </div>
-                        </form>
-                      )}
-                    </>
-                  )}
-
-                  {/* ════════ TAB 2: CHANGE PASSWORD ════════ */}
-                  {activeProfileTab === "password" && (
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        setPasswordError("");
-                        setPasswordSuccess(false);
-
-                        // 1. Validation: Current password check
-                        if (!oldPassword.trim()) {
-                          setPasswordError("Please enter your current password.");
-                          return;
-                        }
-
-                        // 2. Validation: Minimum 6 characters for new password
-                        if (newPassword.length < 6) {
-                          setPasswordError("New password must be at least 6 characters long.");
-                          return;
-                        }
-
-                        // 3. Validation: Confirm password must be entered
-                        if (!confirmPassword.trim()) {
-                          setPasswordError("Please enter the confirm password.");
-                          return;
-                        }
-
-                        // 4. Validation: Match new password & confirm password
-                        if (newPassword !== confirmPassword) {
-                          setPasswordError("New password and confirm password do not match.");
-                          return;
-                        }
-
-                        try {
-                          await apiFetch("/auth/admin/profile", {
-                            method: "PUT",
-                            body: JSON.stringify({
-                              email: profileUser.email,
-                              currentPassword: oldPassword,
-                              newPassword,
-                            }),
-                          });
-                        } catch (err) {
-                          setPasswordError(err.message || "Failed to update password.");
-                          return;
-                        }
-
-                        // Success: Reset password form
-                        setPasswordSuccess(true);
-                        setOldPassword("");
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        setTimeout(() => setPasswordSuccess(false), 5000);
-                      }}
-                      style={{
-                        background: "rgba(22, 27, 46, 0.8)",
-                        border: "1px solid var(--border)",
-                        borderRadius: "18px",
-                        padding: "2rem",
-                        boxShadow: "0 10px 30px rgba(0, 0, 0, 0.35)",
-                      }}
-                    >
-                      <div style={{ marginBottom: "1.75rem", borderBottom: "1px solid var(--border)", paddingBottom: "1rem" }}>
-                        <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "#fff", margin: 0 }}>
-                          Change Password
-                        </h2>
-                        <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-                          Ensure your account stays secure by using a strong password of at least 6 characters.
-                        </p>
-                      </div>
-
-                      {/* Error Alert */}
-                      {passwordError && (
-                        <div
-                          style={{
-                            background: "rgba(239, 68, 68, 0.12)",
-                            border: "1px solid rgba(239, 68, 68, 0.3)",
-                            color: "#f87171",
-                            borderRadius: "12px",
-                            padding: "0.85rem 1.25rem",
-                            marginBottom: "1.5rem",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.6rem",
-                            fontSize: "0.88rem",
-                            animation: "fadeInDown 0.2s ease-out",
-                          }}
-                        >
-                          <span style={{ fontSize: "1.1rem" }}>⚠️</span>
-                          <span>{passwordError}</span>
                         </div>
-                      )}
 
-                      {/* Success Alert */}
-                      {passwordSuccess && (
-                        <div
-                          style={{
-                            background: "rgba(16, 185, 129, 0.12)",
-                            border: "1px solid rgba(16, 185, 129, 0.3)",
-                            color: "#34d399",
-                            borderRadius: "12px",
-                            padding: "0.85rem 1.25rem",
-                            marginBottom: "1.5rem",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.6rem",
-                            fontSize: "0.9rem",
-                            animation: "fadeInDown 0.2s ease-out",
-                          }}
-                        >
-                          <span style={{ fontSize: "1.1rem" }}>✅</span>
-                          <span>Password changed successfully! Your account credentials have been updated.</span>
-                        </div>
-                      )}
-
-                      {/* 1. Current Password */}
-                      <div style={{ marginBottom: "1.5rem" }}>
-                        <label style={{ display: "block", fontSize: "0.85rem", fontWeight: 600, color: "#fff", marginBottom: "0.5rem" }}>
-                          Current Password <span style={{ color: "#ef4444" }}>*</span>
-                        </label>
-                        <div style={{ position: "relative" }}>
-                          <input
-                            type={showOldPassword ? "text" : "password"}
-                            value={oldPassword}
-                            onChange={(e) => {
-                              setOldPassword(e.target.value);
-                              if (passwordError) setPasswordError("");
-                            }}
-                            placeholder="Enter current password"
-                            style={{
-                              width: "100%",
-                              background: "rgba(0, 0, 0, 0.25)",
-                              border: "1px solid var(--border)",
-                              borderRadius: "10px",
-                              padding: "0.75rem 2.75rem 0.75rem 1rem",
-                              color: "#fff",
-                              fontSize: "0.95rem",
-                              outline: "none",
-                              transition: "border-color 0.2s ease",
-                            }}
-                            onFocus={e => (e.target.style.borderColor = "var(--purple)")}
-                            onBlur={e => (e.target.style.borderColor = "var(--border)")}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowOldPassword(prev => !prev)}
-                            title={showOldPassword ? "Hide password" : "Show password"}
-                            aria-label={showOldPassword ? "Hide password" : "Show password"}
-                            style={{
-                              position: "absolute",
-                              right: "12px",
-                              top: "50%",
-                              transform: "translateY(-50%)",
-                              background: "none",
-                              border: "none",
-                              color: "var(--text-muted)",
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              padding: "4px",
-                              transition: "color 0.15s ease",
-                            }}
-                            onMouseEnter={e => (e.currentTarget.style.color = "var(--purple-light)")}
-                            onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
-                          >
-                            {showOldPassword ? (
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                            ) : (
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                <line x1="1" y1="1" x2="23" y2="23" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 2. New Password */}
-                      <div style={{ marginBottom: "1.5rem" }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-                          <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff" }}>
-                            New Password <span style={{ color: "#ef4444" }}>*</span>
-                          </label>
-                          <span style={{ fontSize: "0.74rem", color: newPassword.length >= 6 ? "#34d399" : "var(--text-muted)" }}>
-                            {newPassword.length >= 6 ? "✓ Minimum 6 characters met" : "Minimum 6 characters"}
-                          </span>
-                        </div>
-                        <div style={{ position: "relative" }}>
-                          <input
-                            type={showNewPassword ? "text" : "password"}
-                            value={newPassword}
-                            onChange={(e) => {
-                              setNewPassword(e.target.value);
-                              if (passwordError) setPasswordError("");
-                            }}
-                            placeholder="Enter new password (min. 6 characters)"
-                            style={{
-                              width: "100%",
-                              background: "rgba(0, 0, 0, 0.25)",
-                              border: "1px solid var(--border)",
-                              borderRadius: "10px",
-                              padding: "0.75rem 2.75rem 0.75rem 1rem",
-                              color: "#fff",
-                              fontSize: "0.95rem",
-                              outline: "none",
-                              transition: "border-color 0.2s ease",
-                            }}
-                            onFocus={e => (e.target.style.borderColor = "var(--purple)")}
-                            onBlur={e => (e.target.style.borderColor = "var(--border)")}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowNewPassword(prev => !prev)}
-                            title={showNewPassword ? "Hide password" : "Show password"}
-                            aria-label={showNewPassword ? "Hide password" : "Show password"}
-                            style={{
-                              position: "absolute",
-                              right: "12px",
-                              top: "50%",
-                              transform: "translateY(-50%)",
-                              background: "none",
-                              border: "none",
-                              color: "var(--text-muted)",
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              padding: "4px",
-                              transition: "color 0.15s ease",
-                            }}
-                            onMouseEnter={e => (e.currentTarget.style.color = "var(--purple-light)")}
-                            onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
-                          >
-                            {showNewPassword ? (
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                            ) : (
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                <line x1="1" y1="1" x2="23" y2="23" />
-                              </svg>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* 3. Confirm Password */}
-                      <div style={{ marginBottom: "2rem" }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
-                          <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff" }}>
-                            Confirm New Password <span style={{ color: "#ef4444" }}>*</span>
-                          </label>
-                          {confirmPassword && (
-                            <span style={{ fontSize: "0.74rem", color: newPassword === confirmPassword ? "#34d399" : "#ef4444" }}>
-                              {newPassword === confirmPassword ? "✓ Passwords match" : "✕ Passwords do not match"}
+                        {/* 2. New Password */}
+                        <div style={{ marginBottom: "1.5rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+                            <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff" }}>
+                              New Password <span style={{ color: "#ef4444" }}>*</span>
+                            </label>
+                            <span style={{ fontSize: "0.74rem", color: newPassword.length >= 6 ? "#34d399" : "var(--text-muted)" }}>
+                              {newPassword.length >= 6 ? "✓ Minimum 6 characters met" : "Minimum 6 characters"}
                             </span>
-                          )}
+                          </div>
+                          <div style={{ position: "relative" }}>
+                            <input
+                              type={showNewPassword ? "text" : "password"}
+                              value={newPassword}
+                              onChange={(e) => {
+                                setNewPassword(e.target.value);
+                                if (passwordError) setPasswordError("");
+                              }}
+                              placeholder="Enter new password (min. 6 characters)"
+                              style={{
+                                width: "100%",
+                                background: "rgba(0, 0, 0, 0.25)",
+                                border: "1px solid var(--border)",
+                                borderRadius: "10px",
+                                padding: "0.75rem 2.75rem 0.75rem 1rem",
+                                color: "#fff",
+                                fontSize: "0.95rem",
+                                outline: "none",
+                                transition: "border-color 0.2s ease",
+                              }}
+                              onFocus={e => (e.target.style.borderColor = "var(--purple)")}
+                              onBlur={e => (e.target.style.borderColor = "var(--border)")}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowNewPassword(prev => !prev)}
+                              title={showNewPassword ? "Hide password" : "Show password"}
+                              aria-label={showNewPassword ? "Hide password" : "Show password"}
+                              style={{
+                                position: "absolute",
+                                right: "12px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                background: "none",
+                                border: "none",
+                                color: "var(--text-muted)",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                padding: "4px",
+                                transition: "color 0.15s ease",
+                              }}
+                              onMouseEnter={e => (e.currentTarget.style.color = "var(--purple-light)")}
+                              onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
+                            >
+                              {showNewPassword ? (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              ) : (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                  <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
                         </div>
-                        <div style={{ position: "relative" }}>
-                          <input
-                            type={showConfirmPassword ? "text" : "password"}
-                            value={confirmPassword}
-                            onChange={(e) => {
-                              setConfirmPassword(e.target.value);
-                              if (passwordError) setPasswordError("");
-                            }}
-                            placeholder="Confirm your new password"
-                            style={{
-                              width: "100%",
-                              background: "rgba(0, 0, 0, 0.25)",
-                              border: "1px solid var(--border)",
-                              borderRadius: "10px",
-                              padding: "0.75rem 2.75rem 0.75rem 1rem",
-                              color: "#fff",
-                              fontSize: "0.95rem",
-                              outline: "none",
-                              transition: "border-color 0.2s ease",
-                            }}
-                            onFocus={e => (e.target.style.borderColor = "var(--purple)")}
-                            onBlur={e => (e.target.style.borderColor = "var(--border)")}
-                          />
+
+                        {/* 3. Confirm Password */}
+                        <div style={{ marginBottom: "2rem" }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+                            <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff" }}>
+                              Confirm New Password <span style={{ color: "#ef4444" }}>*</span>
+                            </label>
+                            {confirmPassword && (
+                              <span style={{ fontSize: "0.74rem", color: newPassword === confirmPassword ? "#34d399" : "#ef4444" }}>
+                                {newPassword === confirmPassword ? "✓ Passwords match" : "✕ Passwords do not match"}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ position: "relative" }}>
+                            <input
+                              type={showConfirmPassword ? "text" : "password"}
+                              value={confirmPassword}
+                              onChange={(e) => {
+                                setConfirmPassword(e.target.value);
+                                if (passwordError) setPasswordError("");
+                              }}
+                              placeholder="Confirm your new password"
+                              style={{
+                                width: "100%",
+                                background: "rgba(0, 0, 0, 0.25)",
+                                border: "1px solid var(--border)",
+                                borderRadius: "10px",
+                                padding: "0.75rem 2.75rem 0.75rem 1rem",
+                                color: "#fff",
+                                fontSize: "0.95rem",
+                                outline: "none",
+                                transition: "border-color 0.2s ease",
+                              }}
+                              onFocus={e => (e.target.style.borderColor = "var(--purple)")}
+                              onBlur={e => (e.target.style.borderColor = "var(--border)")}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowConfirmPassword(prev => !prev)}
+                              title={showConfirmPassword ? "Hide password" : "Show password"}
+                              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                              style={{
+                                position: "absolute",
+                                right: "12px",
+                                top: "50%",
+                                transform: "translateY(-50%)",
+                                background: "none",
+                                border: "none",
+                                color: "var(--text-muted)",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                padding: "4px",
+                                transition: "color 0.15s ease",
+                              }}
+                              onMouseEnter={e => (e.currentTarget.style.color = "var(--purple-light)")}
+                              onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
+                            >
+                              {showConfirmPassword ? (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                  <circle cx="12" cy="12" r="3" />
+                                </svg>
+                              ) : (
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                                  <line x1="1" y1="1" x2="23" y2="23" />
+                                </svg>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Submit Button */}
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.85rem", borderTop: "1px solid var(--border)", paddingTop: "1.25rem" }}>
                           <button
                             type="button"
-                            onClick={() => setShowConfirmPassword(prev => !prev)}
-                            title={showConfirmPassword ? "Hide password" : "Show password"}
-                            aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                            style={{
-                              position: "absolute",
-                              right: "12px",
-                              top: "50%",
-                              transform: "translateY(-50%)",
-                              background: "none",
-                              border: "none",
-                              color: "var(--text-muted)",
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              padding: "4px",
-                              transition: "color 0.15s ease",
+                            className="btn btn-outline"
+                            onClick={() => {
+                              setOldPassword("");
+                              setNewPassword("");
+                              setConfirmPassword("");
+                              setPasswordError("");
                             }}
-                            onMouseEnter={e => (e.currentTarget.style.color = "var(--purple-light)")}
-                            onMouseLeave={e => (e.currentTarget.style.color = "var(--text-muted)")}
                           >
-                            {showConfirmPassword ? (
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                                <circle cx="12" cy="12" r="3" />
-                              </svg>
-                            ) : (
-                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                                <line x1="1" y1="1" x2="23" y2="23" />
-                              </svg>
-                            )}
+                            Clear
+                          </button>
+                          <button
+                            type="submit"
+                            className="btn btn-primary"
+                            style={{
+                              boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
+                            }}
+                          >
+                            Update Password
                           </button>
                         </div>
-                      </div>
+                      </form>
+                    )}
+                  </div>
+                }
+              />
 
-                      {/* Submit Button */}
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "0.85rem", borderTop: "1px solid var(--border)", paddingTop: "1.25rem" }}>
+              {/* ════════ CUSTOMERS ROUTE ════════ */}
+              <Route
+                path="/customers"
+                element={
+                  <CustomersPage
+                    customers={customersList}
+                    setCustomers={setCustomersList}
+                    isLoading={isHydrating}
+                  />
+                }
+              />
+
+              {/* ════════ CUSTOMER DETAILS SUBPAGE ROUTE (/customers/:customerId) ════════ */}
+              <Route
+                path="/customers/:customerId"
+                element={
+                  <CustomerDetailsSubpage
+                    customersList={customersList}
+                    ordersList={ordersList}
+                    isLoading={isHydrating}
+                    onDeleteOrder={handleDeleteOrderById}
+                    onArchiveCustomer={(updatedCust) => {
+                      apiFetch(`/customers/${encodeURIComponent(updatedCust.id)}`, {
+                        method: "PUT",
+                        body: JSON.stringify({ status: updatedCust.status }),
+                      }).catch(() => { });
+                      setCustomersList(prev =>
+                        prev.map(c => (c.id === updatedCust.id ? updatedCust : c))
+                      );
+                    }}
+                  />
+                }
+              />
+
+              {/* ════════ CONTENT / CMS ROUTE ════════ */}
+              <Route path="/content" element={<ContentCMSPage />} />
+              <Route
+                path="/page-settings"
+                element={
+                  <PageSettingsPage
+                    onSettingsChange={(s) => {
+                      if (s && s.trackingPageEnabled !== undefined) {
+                        setTrackingPageEnabled(Boolean(s.trackingPageEnabled));
+                      }
+                      if (s && s.lowStockAlerts) {
+                        setLowStockAlerts({
+                          enabled: s.lowStockAlerts.enabled !== false,
+                          warningThreshold: Number(s.lowStockAlerts.warningThreshold) || 10,
+                          criticalThreshold: Number(s.lowStockAlerts.criticalThreshold) || 5,
+                        });
+                      }
+                    }}
+                  />
+                }
+              />
+              <Route
+                path="/settings/page-settings"
+                element={
+                  <PageSettingsPage
+                    onSettingsChange={(s) => {
+                      if (s && s.trackingPageEnabled !== undefined) {
+                        setTrackingPageEnabled(Boolean(s.trackingPageEnabled));
+                      }
+                    }}
+                  />
+                }
+              />
+              {/* ════════ FINANCES ROUTE ════════ */}
+              <Route path="/finances" element={<FinancesPage isLoading={isHydrating} />} />
+              <Route path="/finances/khatabook" element={<KhatabookSubpage />} />
+
+              {/* ════════ DISCOUNTS ROUTE (Before Notifications Send) ════════ */}
+              <Route path="/discounts" element={<DiscountsPage />} />
+              <Route path="/discounts/new" element={<CreateDiscountSubpage />} />
+              <Route path="/discounts/edit/:discountId" element={<CreateDiscountSubpage />} />
+              <Route path="/discounts/:discountId" element={<CouponUsageSubpage />} />
+
+              {/* ════════ NOTIFICATIONS SEND ROUTE ════════ */}
+              <Route
+                path="/notifications-send"
+                element={
+                  <NotificationsSendPage
+                    onBroadcastSent={() => { }}
+                  />
+                }
+              />
+              <Route
+                path="/notifications-send/new"
+                element={
+                  <SendNotificationSubpage
+                    customers={customersList}
+                    onBroadcastSent={() => { }}
+                  />
+                }
+              />
+
+              {/* ════════ QUERIES ROUTE (After Notifications Send) ════════ */}
+              <Route path="/queries" element={<QueriesPage isLoading={isHydrating} />} />
+              <Route path="/queries/:queryId" element={<QueryReplySubpage />} />
+
+              {/* ════════ ACTIVITY LOG ROUTE ════════ */}
+              <Route
+                path="/activity-log"
+                element={
+                  <>
+                    {/* Page header */}
+                    <div className="page-header">
+                      <div className="page-header-left">
+                        <h1 className="page-title">Admin Activity Log</h1>
+                        <p className="page-subtitle">Track real-time actions, audit trails, and timestamps of admin operations</p>
+                      </div>
+                      <div className="page-actions" style={{ display: "flex", gap: "10px" }}>
                         <button
-                          type="button"
                           className="btn btn-outline"
                           onClick={() => {
-                            setOldPassword("");
-                            setNewPassword("");
-                            setConfirmPassword("");
-                            setPasswordError("");
+                            if (window.confirm("Clear all recorded admin activity logs?")) {
+                              setActivityLogs([]);
+                              localStorage.removeItem("sb_admin_activity_logs");
+                            }
                           }}
                         >
-                          Clear
+                          🗑️ Clear Logs
                         </button>
-                        <button
-                          type="submit"
-                          className="btn btn-primary"
+                      </div>
+                    </div>
+
+                    {/* Metric Cards */}
+                    <div className="stats-row">
+                      <div className="stat-card" style={{ borderLeft: "3px solid #a78bfa" }}>
+                        <div className="stat-header">
+                          <span className="stat-label">TOTAL LOGGED ACTIONS</span>
+                        </div>
+                        <div className="stat-value">{activityLogs.length}</div>
+                        <div className="stat-period">Recorded audit trail events</div>
+                      </div>
+                      <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
+                        <div className="stat-header">
+                          <span className="stat-label">ACTIVE ADMIN</span>
+                        </div>
+                        <div className="stat-value" style={{ color: "#34d399", fontSize: "1.4rem" }}>{profileUser.name}</div>
+                        <div className="stat-period">{profileUser.role}</div>
+                      </div>
+                      <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
+                        <div className="stat-header">
+                          <span className="stat-label">SYSTEM STATUS</span>
+                        </div>
+                        <div className="stat-value" style={{ color: "#38bdf8" }}>Active</div>
+                        <div className="stat-period">Real-time audit logging enabled</div>
+                      </div>
+                    </div>
+
+                    {/* Toolbar */}
+                    <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
+                      <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
+                        <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
+                          <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
+                          <input
+                            type="text"
+                            placeholder="Search activity by action, details, admin or category..."
+                            value={activitySearch}
+                            onChange={(e) => setActivitySearch(e.target.value)}
+                          />
+                          {activitySearch && (
+                            <button
+                              type="button"
+                              onClick={() => setActivitySearch("")}
+                              style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", alignItems: "center", gap: "6px" }}>
+                        <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                          Category:
+                        </label>
+                        <select
+                          value={activityCategoryFilter}
+                          onChange={(e) => setActivityCategoryFilter(e.target.value)}
                           style={{
-                            boxShadow: "0 4px 15px rgba(139, 92, 246, 0.35)",
+                            background: "var(--bg-card)",
+                            color: activityCategoryFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
+                            border: "1px solid var(--border)",
+                            borderRadius: "var(--radius-md)",
+                            padding: "0.45rem 0.85rem",
+                            fontSize: "0.84rem",
+                            cursor: "pointer",
+                            outline: "none",
+                            fontWeight: activityCategoryFilter !== "all" ? 600 : 500,
                           }}
                         >
-                          Update Password
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </div>
-              }
-            />
-
-            {/* ════════ CUSTOMERS ROUTE ════════ */}
-            <Route
-              path="/customers"
-              element={
-                <CustomersPage
-                  customers={customersList}
-                  setCustomers={setCustomersList}
-                  isLoading={isHydrating}
-                />
-              }
-            />
-
-            {/* ════════ CUSTOMER DETAILS SUBPAGE ROUTE (/customers/:customerId) ════════ */}
-            <Route
-              path="/customers/:customerId"
-              element={
-                <CustomerDetailsSubpage
-                  customersList={customersList}
-                  ordersList={ordersList}
-                  isLoading={isHydrating}
-                  onArchiveCustomer={(updatedCust) => {
-                    apiFetch(`/customers/${encodeURIComponent(updatedCust.id)}`, {
-                      method: "PUT",
-                      body: JSON.stringify({ status: updatedCust.status }),
-                    }).catch(() => { });
-                    setCustomersList(prev =>
-                      prev.map(c => (c.id === updatedCust.id ? updatedCust : c))
-                    );
-                  }}
-                />
-              }
-            />
-
-            {/* ════════ CONTENT / CMS ROUTE ════════ */}
-            <Route path="/content" element={<ContentCMSPage />} />
-
-            {/* ════════ FINANCES ROUTE ════════ */}
-            <Route path="/finances" element={<FinancesPage isLoading={isHydrating} />} />
-            <Route path="/finances/khatabook" element={<KhatabookSubpage />} />
-
-            {/* ════════ DISCOUNTS ROUTE (Before Notifications Send) ════════ */}
-            <Route path="/discounts" element={<DiscountsPage />} />
-            <Route path="/discounts/new" element={<CreateDiscountSubpage />} />
-            <Route path="/discounts/edit/:discountId" element={<CreateDiscountSubpage />} />
-            <Route path="/discounts/:discountId" element={<CouponUsageSubpage />} />
-
-            {/* ════════ NOTIFICATIONS SEND ROUTE ════════ */}
-            <Route
-              path="/notifications-send"
-              element={
-                <NotificationsSendPage
-                  onBroadcastSent={(newNotif) => {
-                    setNotifications(prev => [newNotif, ...prev]);
-                  }}
-                />
-              }
-            />
-            <Route
-              path="/notifications-send/new"
-              element={
-                <SendNotificationSubpage
-                  customers={customersList}
-                  onBroadcastSent={(newNotif) => {
-                    setNotifications(prev => [newNotif, ...prev]);
-                  }}
-                />
-              }
-            />
-
-            {/* ════════ QUERIES ROUTE (After Notifications Send) ════════ */}
-            <Route path="/queries" element={<QueriesPage isLoading={isHydrating} />} />
-            <Route path="/queries/:queryId" element={<QueryReplySubpage />} />
-
-            {/* ════════ ACTIVITY LOG ROUTE ════════ */}
-            <Route
-              path="/activity-log"
-              element={
-                <>
-                  {/* Page header */}
-                  <div className="page-header">
-                    <div className="page-header-left">
-                      <h1 className="page-title">Admin Activity Log</h1>
-                      <p className="page-subtitle">Track real-time actions, audit trails, and timestamps of admin operations</p>
-                    </div>
-                    <div className="page-actions" style={{ display: "flex", gap: "10px" }}>
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => {
-                          if (window.confirm("Clear all recorded admin activity logs?")) {
-                            setActivityLogs([]);
-                            localStorage.removeItem("sb_admin_activity_logs");
-                          }
-                        }}
-                      >
-                        🗑️ Clear Logs
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Metric Cards */}
-                  <div className="stats-row">
-                    <div className="stat-card" style={{ borderLeft: "3px solid #a78bfa" }}>
-                      <div className="stat-header">
-                        <span className="stat-label">TOTAL LOGGED ACTIONS</span>
-                      </div>
-                      <div className="stat-value">{activityLogs.length}</div>
-                      <div className="stat-period">Recorded audit trail events</div>
-                    </div>
-                    <div className="stat-card" style={{ borderLeft: "3px solid #34d399" }}>
-                      <div className="stat-header">
-                        <span className="stat-label">ACTIVE ADMIN</span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#34d399", fontSize: "1.4rem" }}>{profileUser.name}</div>
-                      <div className="stat-period">{profileUser.role}</div>
-                    </div>
-                    <div className="stat-card" style={{ borderLeft: "3px solid #38bdf8" }}>
-                      <div className="stat-header">
-                        <span className="stat-label">SYSTEM STATUS</span>
-                      </div>
-                      <div className="stat-value" style={{ color: "#38bdf8" }}>Active</div>
-                      <div className="stat-period">Real-time audit logging enabled</div>
-                    </div>
-                  </div>
-
-                  {/* Toolbar */}
-                  <div className="toolbar" style={{ flexWrap: "wrap", gap: "1rem" }}>
-                    <div className="toolbar-left" style={{ flex: "1 1 300px" }}>
-                      <div className="toolbar-search" style={{ width: "100%", maxWidth: "380px" }}>
-                        <span style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>🔍</span>
-                        <input
-                          type="text"
-                          placeholder="Search activity by action, details, admin or category..."
-                          value={activitySearch}
-                          onChange={(e) => setActivitySearch(e.target.value)}
-                        />
-                        {activitySearch && (
-                          <button
-                            type="button"
-                            onClick={() => setActivitySearch("")}
-                            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: "0.85rem" }}
-                          >
-                            ✕
-                          </button>
-                        )}
+                          <option value="all">All Modules</option>
+                          <option value="Categories">Categories</option>
+                          <option value="Orders">Orders</option>
+                          <option value="Products">Products</option>
+                          <option value="Authentication">Authentication</option>
+                          <option value="Notifications">Notifications</option>
+                        </select>
                       </div>
                     </div>
 
-                    <div className="toolbar-right" style={{ background: "transparent", border: "none", display: "flex", alignItems: "center", gap: "6px" }}>
-                      <label style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                        Category:
-                      </label>
-                      <select
-                        value={activityCategoryFilter}
-                        onChange={(e) => setActivityCategoryFilter(e.target.value)}
-                        style={{
-                          background: "var(--bg-card)",
-                          color: activityCategoryFilter !== "all" ? "var(--purple-light)" : "var(--text-secondary)",
-                          border: "1px solid var(--border)",
-                          borderRadius: "var(--radius-md)",
-                          padding: "0.45rem 0.85rem",
-                          fontSize: "0.84rem",
-                          cursor: "pointer",
-                          outline: "none",
-                          fontWeight: activityCategoryFilter !== "all" ? 600 : 500,
-                        }}
-                      >
-                        <option value="all">All Modules</option>
-                        <option value="Categories">Categories</option>
-                        <option value="Orders">Orders</option>
-                        <option value="Products">Products</option>
-                        <option value="Authentication">Authentication</option>
-                        <option value="Notifications">Notifications</option>
-                      </select>
-                    </div>
-                  </div>
+                    {/* Activity Table */}
+                    <div className="data-table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th style={{ textAlign: "center" }}>Log ID</th>
+                            <th style={{ textAlign: "center" }}>Action &amp; Module</th>
+                            <th style={{ textAlign: "center" }}>Action Details</th>
+                            <th style={{ textAlign: "center" }}>Performed By</th>
+                            <th style={{ textAlign: "center" }}>Timing &amp; Date</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(() => {
+                            const filteredLogs = filteredLogsAll;
 
-                  {/* Activity Table */}
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th style={{ textAlign: "center" }}>Log ID</th>
-                          <th style={{ textAlign: "center" }}>Action &amp; Module</th>
-                          <th style={{ textAlign: "center" }}>Action Details</th>
-                          <th style={{ textAlign: "center" }}>Performed By</th>
-                          <th style={{ textAlign: "center" }}>Timing &amp; Date</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(() => {
-                          const filteredLogs = activityLogs.filter(log => {
-                            if (activityCategoryFilter !== "all" && log.category !== activityCategoryFilter) return false;
-                            if (activitySearch.trim()) {
-                              const q = activitySearch.toLowerCase();
+                            if (filteredLogs.length === 0) {
                               return (
-                                log.action.toLowerCase().includes(q) ||
-                                log.details.toLowerCase().includes(q) ||
-                                log.category.toLowerCase().includes(q) ||
-                                log.admin.toLowerCase().includes(q) ||
-                                log.id.toLowerCase().includes(q)
+                                <tr>
+                                  <td colSpan={5} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
+                                    <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📋</div>
+                                    <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>
+                                      No activity logs found
+                                    </div>
+                                    <div style={{ fontSize: "0.82rem" }}>
+                                      {activitySearch || activityCategoryFilter !== "all"
+                                        ? "Try adjusting search or category filter."
+                                        : "Admin actions will automatically log here."}
+                                    </div>
+                                  </td>
+                                </tr>
                               );
                             }
-                            return true;
-                          });
 
-                          if (filteredLogs.length === 0) {
-                            return (
-                              <tr>
-                                <td colSpan={5} style={{ textAlign: "center", padding: "3rem 1rem", color: "var(--text-muted)" }}>
-                                  <div style={{ fontSize: "2rem", marginBottom: "0.5rem" }}>📋</div>
-                                  <div style={{ fontWeight: 600, color: "var(--text-secondary)", marginBottom: "0.25rem" }}>
-                                    No activity logs found
+                            return activityPagination.paginatedItems.map((log) => (
+                              <tr key={log.id}>
+                                <td style={{ textAlign: "center" }}>
+                                  <span style={{ fontWeight: 700, color: "var(--purple-light)", fontSize: "0.85rem" }}>
+                                    {log.id}
+                                  </span>
+                                </td>
+                                <td style={{ textAlign: "center" }}>
+                                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px" }}>
+                                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                                      <span style={{ fontSize: "1.15rem" }}>{log.icon || "⚡"}</span>
+                                      <strong style={{ color: "#fff", fontSize: "0.9rem" }}>{log.action}</strong>
+                                    </div>
+                                    <span style={{
+                                      fontSize: "0.72rem",
+                                      color: log.color || "#a78bfa",
+                                      background: `${log.color || "#a78bfa"}1a`,
+                                      border: `1px solid ${log.color || "#a78bfa"}40`,
+                                      padding: "1px 8px",
+                                      borderRadius: "6px",
+                                      fontWeight: 600,
+                                      display: "inline-block"
+                                    }}>
+                                      {log.category}
+                                    </span>
                                   </div>
-                                  <div style={{ fontSize: "0.82rem" }}>
-                                    {activitySearch || activityCategoryFilter !== "all"
-                                      ? "Try adjusting search or category filter."
-                                      : "Admin actions will automatically log here."}
+                                </td>
+                                <td style={{ textAlign: "center", maxWidth: "340px", color: "var(--text-secondary)", fontSize: "0.88rem" }}>
+                                  {log.details}
+                                </td>
+                                <td style={{ textAlign: "center" }}>
+                                  <span style={{ color: "#fff", fontWeight: 600, fontSize: "0.85rem" }}>
+                                    {log.admin}
+                                  </span>
+                                </td>
+                                <td style={{ textAlign: "center" }}>
+                                  <div>
+                                    <div style={{ color: "#38bdf8", fontWeight: 600, fontSize: "0.84rem" }}>
+                                      🕒 {log.time}
+                                    </div>
+                                    <div style={{ color: "var(--text-muted)", fontSize: "0.74rem" }}>
+                                      {log.timestamp ? new Date(log.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}
+                                    </div>
                                   </div>
                                 </td>
                               </tr>
-                            );
-                          }
+                            ));
+                          })()}
+                        </tbody>
+                      </table>
+                    </div>
+                    <Pagination
+                      page={activityPagination.page}
+                      totalItems={activityPagination.totalItems}
+                      pageSize={activityPagination.pageSize}
+                      onPageChange={activityPagination.setPage}
+                      onPageSizeChange={activityPagination.setPageSize}
+                    />
+                  </>
+                }
+              />
 
-                          return filteredLogs.map((log) => (
-                            <tr key={log.id}>
-                              <td style={{ textAlign: "center" }}>
-                                <span style={{ fontWeight: 700, color: "var(--purple-light)", fontSize: "0.85rem" }}>
-                                  {log.id}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "4px" }}>
-                                  <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                    <span style={{ fontSize: "1.15rem" }}>{log.icon || "⚡"}</span>
-                                    <strong style={{ color: "#fff", fontSize: "0.9rem" }}>{log.action}</strong>
-                                  </div>
-                                  <span style={{
-                                    fontSize: "0.72rem",
-                                    color: log.color || "#a78bfa",
-                                    background: `${log.color || "#a78bfa"}1a`,
-                                    border: `1px solid ${log.color || "#a78bfa"}40`,
-                                    padding: "1px 8px",
-                                    borderRadius: "6px",
-                                    fontWeight: 600,
-                                    display: "inline-block"
-                                  }}>
-                                    {log.category}
-                                  </span>
-                                </div>
-                              </td>
-                              <td style={{ textAlign: "center", maxWidth: "340px", color: "var(--text-secondary)", fontSize: "0.88rem" }}>
-                                {log.details}
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <span style={{ color: "#fff", fontWeight: 600, fontSize: "0.85rem" }}>
-                                  {log.admin}
-                                </span>
-                              </td>
-                              <td style={{ textAlign: "center" }}>
-                                <div>
-                                  <div style={{ color: "#38bdf8", fontWeight: 600, fontSize: "0.84rem" }}>
-                                    🕒 {log.time}
-                                  </div>
-                                  <div style={{ color: "var(--text-muted)", fontSize: "0.74rem" }}>
-                                    {log.timestamp ? new Date(log.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          ));
-                        })()}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              }
-            />
+              {/* ════════ PRODUCT VIEW DETAILS SUBPAGE ════════ */}
+              <Route
+                path="/products/:productId"
+                element={
+                  <ProductDetailsSubpage
+                    productsList={productsList}
+                    isLoading={isHydrating}
+                  />
+                }
+              />
 
-            {/* ════════ PRODUCT VIEW DETAILS SUBPAGE ════════ */}
-            <Route
-              path="/products/:productId"
-              element={
-                <ProductDetailsSubpage
-                  productsList={productsList}
-                  isLoading={isHydrating}
-                />
-              }
-            />
+              {/* ════════ PRODUCT CUSTOMER REVIEWS & RATINGS SUBPAGE ════════ */}
+              <Route
+                path="/products/:productId/reviews"
+                element={
+                  <ProductReviewsSubpage
+                    productsList={productsList}
+                    onDeleteReview={handleDeleteProductReview}
+                    onAddReviews={handleAddProductReviews}
+                    isLoading={isHydrating}
+                  />
+                }
+              />
 
-            {/* ════════ PRODUCT CUSTOMER REVIEWS & RATINGS SUBPAGE ════════ */}
-            <Route
-              path="/products/:productId/reviews"
-              element={
-                <ProductReviewsSubpage
-                  productsList={productsList}
-                  onDeleteReview={handleDeleteProductReview}
-                  onAddReviews={handleAddProductReviews}
-                  isLoading={isHydrating}
-                />
-              }
-            />
+              {/* ════════ PRODUCT ADD & EDIT SUBPAGES ════════ */}
+              <Route
+                path="/products/new"
+                element={
+                  <ProductFormSubpage
+                    productsList={productsList}
+                    categoriesList={categoriesList}
+                    onSaveProduct={handleSaveProduct}
+                  />
+                }
+              />
+              <Route
+                path="/products/:productId/edit"
+                element={
+                  <ProductFormSubpage
+                    productsList={productsList}
+                    categoriesList={categoriesList}
+                    onSaveProduct={handleSaveProduct}
+                    isLoading={isHydrating}
+                  />
+                }
+              />
 
-            {/* ════════ PRODUCT ADD & EDIT SUBPAGES ════════ */}
-            <Route
-              path="/products/new"
-              element={
-                <ProductFormSubpage
-                  productsList={productsList}
-                  categoriesList={categoriesList}
-                  onSaveProduct={handleSaveProduct}
-                />
-              }
-            />
-            <Route
-              path="/products/:productId/edit"
-              element={
-                <ProductFormSubpage
-                  productsList={productsList}
-                  categoriesList={categoriesList}
-                  onSaveProduct={handleSaveProduct}
-                  isLoading={isHydrating}
-                />
-              }
-            />
-
-            {/* Catch-all redirect */}
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
+              {/* Catch-all redirect */}
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
           </RouteErrorBoundary>
         </main>
       </div>
@@ -9691,6 +10395,8 @@ export default function AdminPanel() {
                 onClick={() => {
                   setShowLogoutConfirm(false);
                   localStorage.removeItem("sb_admin_auth");
+                  localStorage.removeItem("sb_admin_profile");
+                  localStorage.removeItem("sb_admin_token");
                   setIsAuthenticated(false);
                   navigate("/dashboard");
                 }}
@@ -9721,6 +10427,35 @@ export default function AdminPanel() {
         </div>
       )}
 
+      {/* Permanent floating Notes & Calculator quick tools */}
+      <AdminQuickTools />
+
+      {deleteToast && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "1.5rem",
+            right: "1.5rem",
+            zIndex: 9999,
+            background: "rgba(28, 28, 30, 0.94)",
+            backdropFilter: "saturate(180%) blur(20px)",
+            border: "1px solid rgba(48, 209, 88, 0.35)",
+            color: "#f5f5f7",
+            padding: "0.75rem 1.25rem",
+            borderRadius: "9999px",
+            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+            fontWeight: 500,
+            fontSize: "0.86rem",
+            display: "flex",
+            alignItems: "center",
+            gap: "0.55rem",
+          }}
+        >
+          <span style={{ color: "#30d158", fontWeight: 700 }}>✓</span>
+          <span>{deleteToast}</span>
+        </div>
+      )}
+
       {productToast && (
         <div
           style={{
@@ -9745,6 +10480,38 @@ export default function AdminPanel() {
           <span>{productToast}</span>
         </div>
       )}
+
+      {/* Permanent floating Notes & Calculator quick tools */}
+      <AdminQuickTools />
+
+      {/* Delete Confirmation Popups (Orders & Products) */}
+      <DeleteConfirmModal
+        isOpen={Boolean(orderToDelete)}
+        title="Delete Order?"
+        itemLabel={orderToDelete ? (orderToDelete.id || "") : ""}
+        description="Warning: This will permanently delete this order, its items, coupon redemptions, linked support tickets, and related finance/refund entries. Stock will be restored if not cancelled."
+        isDeleting={isDeletingRow}
+        onCancel={() => setOrderToDelete(null)}
+        onConfirm={handleConfirmDeleteOrder}
+      />
+      <DeleteConfirmModal
+        isOpen={Boolean(productToDelete)}
+        title="Delete Product?"
+        itemLabel={productToDelete ? productToDelete.name : ""}
+        description="This product will be permanently removed from your catalog."
+        isDeleting={isDeletingRow}
+        onCancel={() => setProductToDelete(null)}
+        onConfirm={handleConfirmDeleteProduct}
+      />
+      <DeleteConfirmModal
+        isOpen={Boolean(categoryToDelete)}
+        title="Delete Category?"
+        itemLabel={categoryToDelete ? categoryToDelete.name : ""}
+        description="This category will be permanently removed from Admin and Website."
+        isDeleting={isDeletingRow}
+        onCancel={() => setCategoryToDelete(null)}
+        onConfirm={handleConfirmDeleteCategory}
+      />
 
     </div>
   );

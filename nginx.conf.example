@@ -1,0 +1,129 @@
+# Production Nginx Configuration Template for SB-Website, SB-Admin, and SB-Backend
+# Place this behind Cloudflare (Proxy ON / Orange Cloud) for L3/L4 DDoS protection,
+# managed WAF, CDN caching, and true origin IP hiding.
+
+# Rate limit zones (Nginx layer DDoS protection)
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=auth_limit:10m rate=5r/m;
+limit_conn_zone $binary_remote_addr zone=conn_limit:10m;
+
+# Hide Nginx version
+server_tokens off;
+
+# Redirect all HTTP traffic to HTTPS (SSL)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name yourdomain.com www.yourdomain.com admin.yourdomain.com api.yourdomain.com;
+    return 301 https://$host$request_uri;
+}
+
+# --- Main Website (SB-Website) ---
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name yourdomain.com www.yourdomain.com;
+
+    # Replace with Let's Encrypt or Cloudflare Origin Certificate paths
+    ssl_certificate     /etc/ssl/certs/yourdomain.crt;
+    ssl_certificate_key /etc/ssl/private/yourdomain.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+
+    # Security Headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+
+    # Connection limits & gzip
+    limit_conn conn_limit 30;
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript image/svg+xml;
+
+    root /var/www/sb-website/dist;
+    index index.html;
+
+    # Long cache for hashed static assets
+    location ~* \.(js|css|png|jpg|jpeg|gif|svg|webp|ico|woff2?)$ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+# --- Admin Panel (SB-Admin) ---
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name admin.yourdomain.com;
+
+    ssl_certificate     /etc/ssl/certs/yourdomain.crt;
+    ssl_certificate_key /etc/ssl/private/yourdomain.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+
+    limit_conn conn_limit 20;
+
+    root /var/www/sb-admin/dist;
+    index index.html;
+
+    # Optional: restrict admin access to office/VPN IPs only
+    # allow 203.0.113.10;
+    # deny all;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+# --- Backend API (SB-Backend) ---
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name api.yourdomain.com;
+
+    ssl_certificate     /etc/ssl/certs/yourdomain.crt;
+    ssl_certificate_key /etc/ssl/private/yourdomain.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    client_max_body_size 50m;
+    limit_conn conn_limit 40;
+
+    location /api/auth/ {
+        limit_req zone=auth_limit burst=10 nodelay;
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_hide_header X-Powered-By;
+    }
+
+    location / {
+        limit_req zone=api_limit burst=40 nodelay;
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_hide_header X-Powered-By;
+    }
+}

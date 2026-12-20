@@ -3,9 +3,10 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../db/pool");
 const { getTodayFormatted, logActivity } = require("../utils/helpers");
+const { getJwtSecret, requireAdmin } = require("../middleware/auth");
+const { logAnalyticsEvent } = require("./analytics");
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || "sb_bhatias_super_secret_jwt_key_2026";
 
 // Admin Login (accepts email or 'admin' username)
 router.post("/admin/login", async (req, res) => {
@@ -17,7 +18,7 @@ router.post("/admin/login", async (req, res) => {
     }
 
     const [rows] = await pool.query(
-      `SELECT * FROM admins WHERE LOWER(email) = ? OR (? = 'admin' AND email = 'admin@sb.com') LIMIT 1`,
+      `SELECT * FROM admins WHERE LOWER(email) = ? OR (? = 'admin' AND email = 'admin@admin.com') LIMIT 1`,
       [identifier, identifier]
     );
 
@@ -31,7 +32,7 @@ router.post("/admin/login", async (req, res) => {
       return res.status(401).json({ error: "Invalid credentials" });
     }
 
-    const token = jwt.sign({ id: admin.id, email: admin.email, role: admin.role }, JWT_SECRET, { expiresIn: "7d" });
+    const token = jwt.sign({ id: admin.id, email: admin.email, role: admin.role }, getJwtSecret(), { expiresIn: "7d" });
     await logActivity("Admin Login", `Admin (${admin.name})`, admin.email, "Signed in to SB Admin", "auth");
 
     res.json({
@@ -49,11 +50,11 @@ router.post("/admin/login", async (req, res) => {
   }
 });
 
-// Update Admin Profile / Password
-router.put("/admin/profile", async (req, res) => {
+// Update Admin Profile / Password (requires valid Admin JWT)
+router.put("/admin/profile", requireAdmin, async (req, res) => {
   try {
-    const { email, name, newEmail, avatar, currentPassword, newPassword } = req.body;
-    const [rows] = await pool.query(`SELECT * FROM admins WHERE email = ? LIMIT 1`, [email || "admin@sb.com"]);
+    const { name, newEmail, avatar, currentPassword, newPassword } = req.body;
+    const [rows] = await pool.query(`SELECT * FROM admins WHERE id = ? LIMIT 1`, [req.admin.id]);
     if (rows.length === 0) return res.status(404).json({ error: "Admin not found" });
     const admin = rows[0];
 
@@ -115,7 +116,8 @@ router.post("/customer/login", async (req, res) => {
     );
 
     let customer;
-    if (rows.length > 0) {
+    const isExistingCustomer = rows.length > 0;
+    if (isExistingCustomer) {
       customer = rows[0];
       if (customer.status && customer.status !== "active") {
         return res.status(403).json({ error: `Your account is ${customer.status}. Please contact support.` });
@@ -159,6 +161,26 @@ router.post("/customer/login", async (req, res) => {
       const [created] = await pool.query(`SELECT * FROM customers WHERE id = ?`, [custId]);
       customer = created[0];
       await logActivity("New Customer Registered", displayName, custId, `Signed in via OTP (${formattedPhone})`, "customers");
+      logAnalyticsEvent({
+        eventType: "signup",
+        userId: customer.id,
+        userName: customer.name,
+        userEmail: customer.email,
+        userPhone: customer.phone,
+        pagePath: "/login",
+      }).catch(() => {});
+    }
+
+    // Track login event for existing users (isNewSignup already tracked above)
+    if (customer && isExistingCustomer) {
+      logAnalyticsEvent({
+        eventType: "login",
+        userId: customer.id,
+        userName: customer.name,
+        userEmail: customer.email,
+        userPhone: customer.phone,
+        pagePath: "/login",
+      }).catch(() => {});
     }
 
     const [addresses] = await pool.query(`SELECT * FROM customer_addresses WHERE customer_id = ? ORDER BY id ASC`, [customer.id]);
@@ -225,15 +247,65 @@ router.put("/customer/:id", async (req, res) => {
     );
 
     if (Array.isArray(addresses)) {
-      await pool.query(`DELETE FROM customer_addresses WHERE customer_id = ?`, [custId]);
+      // Deduplicate incoming addresses & guarantee strictly ONE isDefault = true
+      const seenAddr = new Set();
+      const uniqueAddresses = [];
       for (const a of addresses) {
-        await pool.query(
-          `INSERT INTO customer_addresses (customer_id, label, name, address, city, state, pincode, phone, is_default)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [custId, a.label || "Home", a.name || name || "Customer", a.address, a.city, a.state, a.pincode, a.phone || phone || "", a.isDefault ? 1 : 0]
-        );
+        const key = [
+          String(a.address || "").trim().toLowerCase(),
+          String(a.city || "").trim().toLowerCase(),
+          String(a.state || "").trim().toLowerCase(),
+          String(a.pincode || "").trim(),
+        ].join("|");
+        if (!key.replace(/\|/g, "") || seenAddr.has(key)) continue;
+        seenAddr.add(key);
+        uniqueAddresses.push(a);
       }
-      const primaryAddr = addresses.find((a) => a.isDefault) || addresses[0];
+
+      let foundDefault = false;
+      const normalizedAddresses = uniqueAddresses.map((a) => {
+        if (a.isDefault && !foundDefault) {
+          foundDefault = true;
+          return { ...a, isDefault: true };
+        }
+        return { ...a, isDefault: false };
+      });
+      if (!foundDefault && normalizedAddresses.length > 0) {
+        normalizedAddresses[0].isDefault = true;
+      }
+
+      // Use a MySQL transaction with customer row lock to prevent concurrent duplicate inserts
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        await conn.query(`SELECT id FROM customers WHERE id = ? FOR UPDATE`, [custId]);
+        await conn.query(`DELETE FROM customer_addresses WHERE customer_id = ?`, [custId]);
+        for (const a of normalizedAddresses) {
+          await conn.query(
+            `INSERT INTO customer_addresses (customer_id, label, name, address, city, state, pincode, phone, is_default)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+              custId,
+              a.label || "Home",
+              a.name || name || "Customer",
+              a.address,
+              a.city,
+              a.state,
+              a.pincode,
+              a.phone || phone || "",
+              a.isDefault ? 1 : 0,
+            ]
+          );
+        }
+        await conn.commit();
+      } catch (txErr) {
+        await conn.rollback();
+        throw txErr;
+      } finally {
+        conn.release();
+      }
+
+      const primaryAddr = normalizedAddresses.find((a) => a.isDefault) || normalizedAddresses[0];
       if (primaryAddr && primaryAddr.city) {
         const newCity = primaryAddr.city;
         const newLocation = primaryAddr.state ? `${primaryAddr.city}, ${primaryAddr.state}` : primaryAddr.city;

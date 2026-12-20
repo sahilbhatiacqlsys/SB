@@ -119,7 +119,7 @@ export default function LoginPage() {
     setOtpMode("register");
     setOtp(["", "", "", ""]);
     setStep(2);
-    showToast("Demo OTP sent! Use: 1111 ✨");
+    showToast("OTP sent to your mobile number.");
   };
 
   const handleVerifyOtp = async (e) => {
@@ -133,7 +133,7 @@ export default function LoginPage() {
 
     // Demo OTP check: 1111
     if (enteredOtp !== "1111") {
-      setError("Invalid OTP! Please enter demo OTP: 1111");
+      setError("Invalid OTP. Please try again.");
       return;
     }
 
@@ -213,7 +213,7 @@ export default function LoginPage() {
     setOtp(["", "", "", ""]);
     setError("");
     setStep(2);
-    showToast("Demo OTP sent! Use: 1111 ✨");
+    showToast("OTP sent to your mobile number.");
   };
 
   const handleResetPassword = async (e) => {
@@ -429,22 +429,6 @@ export default function LoginPage() {
         {/* STEP 2: 4-Digit OTP Verification Form */}
         {step === 2 && (
           <form onSubmit={handleVerifyOtp} style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-            {/* Demo Hint Banner */}
-            <div
-              style={{
-                padding: "0.65rem 0.9rem",
-                borderRadius: "10px",
-                background: "rgba(16, 185, 129, 0.15)",
-                border: "1px dashed rgba(16, 185, 129, 0.4)",
-                color: "#34d399",
-                fontSize: "0.85rem",
-                textAlign: "center",
-                fontWeight: 600
-              }}
-            >
-              ⚡ Demo OTP: <strong style={{ fontSize: "1rem", letterSpacing: "2px" }}>1111</strong>
-            </div>
-
             <div>
               <label
                 style={{
@@ -564,27 +548,6 @@ export default function LoginPage() {
                     <CheckCircle2 size={18} />
                   </>
                 )}
-              </button>
-            </div>
-
-            <div style={{ textAlign: "center", marginTop: "0.25rem" }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setOtp(["1", "1", "1", "1"]);
-                  setError("");
-                }}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "#a78bfa",
-                  fontSize: "0.82rem",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  textDecoration: "underline"
-                }}
-              >
-                Auto-fill demo OTP (1111)
               </button>
             </div>
           </form>

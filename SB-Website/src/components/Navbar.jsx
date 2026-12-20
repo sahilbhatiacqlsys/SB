@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
 import { ShoppingBag, Heart, User, Search, Package, Menu, X, Sparkles, ChevronDown, LogIn, LogOut, Settings } from "lucide-react";
+import LogoutConfirmModal from "./LogoutConfirmModal";
 
 export default function Navbar() {
   const { cart, wishlist, user, logout, categories: CATEGORIES } = useStore();
@@ -11,9 +12,84 @@ export default function Navbar() {
 
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeDropdown, setActiveDropdown] = useState(null); // id of the category currently hovered/clicked
   const [mobileExpandedCat, setMobileExpandedCat] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [activeNotifIdx, setActiveNotifIdx] = useState(0);
+  const [notifPaused, setNotifPaused] = useState(false);
+
+  // Fetch live broadcast notifications from backend filtered for the current user
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = () => {
+      const params = new URLSearchParams({ audience: "web" });
+      if (user?.id) params.set("userId", String(user.id));
+      if (user?.email) params.set("email", String(user.email));
+      if (user?.phone) params.set("phone", String(user.phone));
+      fetch(`http://localhost:5000/api/notifications?${params.toString()}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          if (active && Array.isArray(data)) {
+            setNotifications(data);
+            setActiveNotifIdx((prev) => (data.length > 0 ? prev % data.length : 0));
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadNotifications();
+    window.addEventListener("focus", loadNotifications);
+    const interval = setInterval(loadNotifications, 5000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", loadNotifications);
+      clearInterval(interval);
+    };
+  }, [user?.id, user?.email, user?.phone]);
+
+  // Auto-rotate top notification banner every 3.5s (pauses on hover)
+  useEffect(() => {
+    if (notifications.length <= 1 || notifPaused) return;
+    const timer = setInterval(() => {
+      setActiveNotifIdx((prev) => (prev + 1) % notifications.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [notifications.length, notifPaused]);
+
+  const handlePrevNotif = () => {
+    if (notifications.length <= 1) return;
+    setActiveNotifIdx((prev) => (prev - 1 + notifications.length) % notifications.length);
+  };
+
+  const handleNotifClick = (notif) => {
+    if (!notif?.id) return;
+    fetch(`http://localhost:5000/api/notifications/${encodeURIComponent(notif.id)}/click`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: user?.id || "",
+        email: user?.email || "",
+        phone: user?.phone || "",
+      }),
+      keepalive: true,
+    }).catch(() => {});
+  };
+
+  const handleNextNotif = () => {
+    if (notifications.length <= 1) return;
+    setActiveNotifIdx((prev) => (prev + 1) % notifications.length);
+  };
+
+  const activeNotif = notifications.length > 0 ? notifications[activeNotifIdx % notifications.length] : null;
+  const rawNotifRoute = (activeNotif?.targetRoute || "/shop").trim();
+  const isExternalNotifRoute =
+    /^https?:\/\//i.test(rawNotifRoute) ||
+    (!rawNotifRoute.startsWith("/") && /^[a-z0-9.-]+\.[a-z]{2,}/i.test(rawNotifRoute));
+  const normalizedNotifHref = /^https?:\/\//i.test(rawNotifRoute)
+    ? rawNotifRoute
+    : `https://${rawNotifRoute}`;
 
   const navRef = useRef(null);
   const mobileMenuRef = useRef(null);
@@ -100,41 +176,197 @@ export default function Navbar() {
           width: "100%",
         }}
       >
-      {/* Top Notification Bar for Store Promotions */}
-      <div
-        className="promo-top-bar"
-        style={{
-          background: "linear-gradient(90deg, #7c3aed 0%, #2563eb 50%, #06b6d4 100%)",
-          color: "#fff",
-          fontSize: "0.78rem",
-          fontWeight: 600,
-          textAlign: "center",
-          padding: "0.28rem 0.75rem",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          flexWrap: "wrap",
-          gap: "4px 8px",
-          position: "relative",
-          zIndex: 60,
-          letterSpacing: "0.2px",
-          lineHeight: 1.3
-        }}
-      >
-        <Sparkles size={13} className="animate-spin-slow" />
-        <span>Festive Sale! Use code <strong>CYBER25</strong> for 25% OFF.</span>
-        <Link
-          to="/shop"
+      {/* Top Notification Bar (only rendered when this user has a live notification) */}
+      {activeNotif && (
+        <div
+          className="promo-top-bar"
+          onMouseEnter={() => setNotifPaused(true)}
+          onMouseLeave={() => setNotifPaused(false)}
           style={{
-            marginLeft: "4px",
-            textDecoration: "underline",
-            fontWeight: 800,
-            color: "#ffedd5"
+            background: "linear-gradient(90deg, #6d28d9 0%, #2563eb 50%, #0891b2 100%)",
+            borderBottom: "1px solid rgba(255,255,255,0.14)",
+            color: "#fff",
+            fontSize: "0.78rem",
+            fontWeight: 500,
+            padding: "0.35rem 1rem",
+            minHeight: "34px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            position: "relative",
+            zIndex: 60,
+            letterSpacing: "0.15px",
+            lineHeight: 1.3
           }}
         >
-          Explore →
-        </Link>
-      </div>
+          <div
+            style={{
+              width: "100%",
+              maxWidth: "1280px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+            }}
+          >
+            {/* Left Prev Arrow */}
+            <div style={{ width: "64px", display: "flex", alignItems: "center", justifyContent: "flex-start", flexShrink: 0 }}>
+              {notifications.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handlePrevNotif}
+                  aria-label="Previous notification"
+                  title="Previous"
+                  style={{
+                    background: "rgba(255,255,255,0.14)",
+                    border: "1px solid rgba(255,255,255,0.22)",
+                    color: "#fff",
+                    width: "22px",
+                    height: "22px",
+                    borderRadius: "6px",
+                    display: "inline-grid",
+                    placeItems: "center",
+                    cursor: "pointer",
+                    fontSize: "0.95rem",
+                    lineHeight: 1,
+                    padding: 0,
+                    transition: "background 0.15s ease",
+                  }}
+                >
+                  ‹
+                </button>
+              )}
+            </div>
+
+            {/* Center Content */}
+            <div
+              key={activeNotif.id || activeNotifIdx}
+              className="animate-fade-in"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                textAlign: "center",
+                overflow: "hidden",
+              }}
+            >
+              <Sparkles size={13} style={{ flexShrink: 0, opacity: 0.9 }} />
+              <span
+                style={{
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                <strong style={{ fontWeight: 700, color: "#fff" }}>{activeNotif.title}</strong>
+                {activeNotif.message ? (
+                  <span style={{ opacity: 0.92 }}>{` — ${activeNotif.message}`}</span>
+                ) : null}
+              </span>
+              {isExternalNotifRoute ? (
+                <a
+                  href={normalizedNotifHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => handleNotifClick(activeNotif)}
+                  style={{
+                    flexShrink: 0,
+                    padding: "2px 10px",
+                    borderRadius: "999px",
+                    background: "rgba(255,255,255,0.2)",
+                    border: "1px solid rgba(255,255,255,0.32)",
+                    color: "#fff",
+                    textDecoration: "none",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                    letterSpacing: "0.2px",
+                    transition: "background 0.15s ease",
+                  }}
+                >
+                  Explore →
+                </a>
+              ) : (
+                <Link
+                  to={rawNotifRoute || "/shop"}
+                  onClick={() => handleNotifClick(activeNotif)}
+                  style={{
+                    flexShrink: 0,
+                    padding: "2px 10px",
+                    borderRadius: "999px",
+                    background: "rgba(255,255,255,0.2)",
+                    border: "1px solid rgba(255,255,255,0.32)",
+                    color: "#fff",
+                    textDecoration: "none",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                    letterSpacing: "0.2px",
+                    transition: "background 0.15s ease",
+                  }}
+                >
+                  Explore →
+                </Link>
+              )}
+            </div>
+
+            {/* Right Dots + Next Arrow */}
+            <div style={{ width: "64px", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "6px", flexShrink: 0 }}>
+              {notifications.length > 1 && (
+                <>
+                  <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                    {notifications.map((n, idx) => {
+                      const isActive = idx === activeNotifIdx % notifications.length;
+                      return (
+                        <button
+                          key={n.id || idx}
+                          type="button"
+                          onClick={() => setActiveNotifIdx(idx)}
+                          aria-label={`Show notification ${idx + 1}`}
+                          style={{
+                            width: isActive ? "14px" : "5px",
+                            height: "5px",
+                            borderRadius: "999px",
+                            border: "none",
+                            padding: 0,
+                            cursor: "pointer",
+                            background: isActive ? "#fff" : "rgba(255,255,255,0.45)",
+                            transition: "all 0.2s ease",
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleNextNotif}
+                    aria-label="Next notification"
+                    title="Next"
+                    style={{
+                      background: "rgba(255,255,255,0.14)",
+                      border: "1px solid rgba(255,255,255,0.22)",
+                      color: "#fff",
+                      width: "22px",
+                      height: "22px",
+                      borderRadius: "6px",
+                      display: "inline-grid",
+                      placeItems: "center",
+                      cursor: "pointer",
+                      fontSize: "0.95rem",
+                      lineHeight: 1,
+                      padding: 0,
+                      transition: "background 0.15s ease",
+                    }}
+                  >
+                    ›
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Glassmorphic Navigation Bar */}
       <header
@@ -700,7 +932,7 @@ export default function Navbar() {
                       type="button"
                       onClick={() => {
                         setUserDropdownOpen(false);
-                        logout();
+                        setShowLogoutConfirm(true);
                       }}
                       style={{
                         display: "flex",
@@ -1030,6 +1262,14 @@ export default function Navbar() {
           }
         }
       `}</style>
+      <LogoutConfirmModal
+        isOpen={showLogoutConfirm}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={() => {
+          setShowLogoutConfirm(false);
+          logout();
+        }}
+      />
     </>
   );
 }

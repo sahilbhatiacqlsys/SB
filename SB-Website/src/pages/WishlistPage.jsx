@@ -29,7 +29,7 @@ export default function WishlistPage() {
           <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem" }}>
             Tap the heart icon on any product to save it here for later.
           </p>
-          <Link to="/shop" className="btn-primary">Browse New Gear <ArrowRight size={16} /></Link>
+          <Link to="/shop" className="btn-primary">Explore Products <ArrowRight size={16} /></Link>
         </div>
       ) : (
         <div

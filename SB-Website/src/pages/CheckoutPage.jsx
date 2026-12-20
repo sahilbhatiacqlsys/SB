@@ -1,5 +1,6 @@
 // src/pages/CheckoutPage.jsx
 import React, { useState, useEffect, useRef } from "react";
+import { wrapTooltip } from "../utils/wrapTooltip";
 import { createPortal } from "react-dom";
 import { useNavigate, Link, Navigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
@@ -238,9 +239,16 @@ function CheckoutContent() {
 
   if (cart.length === 0) {
     return (
-      <div style={{ maxWidth: "600px", margin: "5rem auto", textAlign: "center", padding: "0 1.5rem" }}>
+      <div style={{ maxWidth: "600px", margin: "5rem auto", textAlign: "center", padding: "0 1.5rem", position: "relative", zIndex: 10 }}>
         <h2 style={{ color: "#fff", marginBottom: "1rem" }}>No items in cart for checkout</h2>
-        <Link to="/shop" className="btn-primary">Go to Catalog</Link>
+        <button
+          type="button"
+          className="btn-primary"
+          onClick={() => navigate("/shop")}
+          style={{ cursor: "pointer", position: "relative", zIndex: 11 }}
+        >
+          Go to Catalog
+        </button>
       </div>
     );
   }
@@ -516,22 +524,40 @@ function CheckoutContent() {
         <div className="glass-panel" style={{ borderRadius: "20px", padding: "1.75rem" }}>
           <h3 style={{ fontSize: "1.2rem", color: "#fff", marginBottom: "1.25rem" }}>Order Summary</h3>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginBottom: "1.5rem" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginBottom: "1.5rem" }}>
             {cart.map((item) => {
               const thumbSrc = item.product.img || products.find((p) => String(p.id) === String(item.product.id))?.img || "";
               return (
-                <div key={`${item.product.id}-${item.selectedVariant || ""}`} style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <div
+                  key={`${item.product.id}-${item.selectedVariant || ""}`}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "12px",
+                    padding: "0.75rem",
+                    borderRadius: "12px",
+                    background: "rgba(255, 255, 255, 0.03)",
+                    border: "1px solid rgba(255, 255, 255, 0.07)"
+                  }}
+                >
                   {thumbSrc ? (
                     <img
                       src={thumbSrc}
                       alt={item.product.name}
-                      style={{ width: "54px", height: "54px", borderRadius: "10px", objectFit: "cover", flexShrink: 0 }}
+                      style={{
+                        width: "56px",
+                        height: "56px",
+                        borderRadius: "10px",
+                        objectFit: "cover",
+                        flexShrink: 0,
+                        border: "1px solid rgba(255, 255, 255, 0.1)"
+                      }}
                     />
                   ) : (
                     <div
                       style={{
-                        width: "54px",
-                        height: "54px",
+                        width: "56px",
+                        height: "56px",
                         borderRadius: "10px",
                         background: "rgba(255,255,255,0.05)",
                         border: "1px solid var(--border)",
@@ -539,27 +565,80 @@ function CheckoutContent() {
                       }}
                     />
                   )}
-                  <div style={{ flex: 1, minWidth: 0, fontSize: "0.88rem" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "10px" }}>
+                      <div
+                        title={wrapTooltip(item.product.name)}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          color: "#f8fafc",
+                          fontSize: "0.85rem",
+                          fontWeight: 600,
+                          lineHeight: 1.4,
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          wordBreak: "break-word"
+                        }}
+                      >
+                        {item.product.name}
+                      </div>
+                      <div
+                        style={{
+                          color: "#fff",
+                          fontWeight: 700,
+                          fontSize: "0.92rem",
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                          lineHeight: 1.4
+                        }}
+                      >
+                        {formatINR(item.product.price * item.quantity)}
+                      </div>
+                    </div>
                     <div
-                      title={item.product.name}
                       style={{
-                        color: "#fff",
-                        fontWeight: 600,
-                        display: "-webkit-box",
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: "vertical",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        overflowWrap: "anywhere",
-                        lineHeight: 1.35
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        gap: "6px",
+                        marginTop: "6px"
                       }}
                     >
-                      {item.product.name}
+                      {item.selectedVariant && (
+                        <span
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 600,
+                            color: "#c4b5fd",
+                            background: "rgba(139, 92, 246, 0.14)",
+                            border: "1px solid rgba(139, 92, 246, 0.28)",
+                            padding: "2px 8px",
+                            borderRadius: "999px",
+                            whiteSpace: "nowrap"
+                          }}
+                        >
+                          Color: {item.selectedVariant}
+                        </span>
+                      )}
+                      <span
+                        style={{
+                          fontSize: "0.72rem",
+                          fontWeight: 600,
+                          color: "var(--text-secondary)",
+                          background: "rgba(255, 255, 255, 0.06)",
+                          border: "1px solid rgba(255, 255, 255, 0.1)",
+                          padding: "2px 8px",
+                          borderRadius: "999px",
+                          whiteSpace: "nowrap"
+                        }}
+                      >
+                        Qty: {item.quantity}
+                      </span>
                     </div>
-                    <div style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>Qty: {item.quantity}</div>
-                  </div>
-                  <div style={{ color: "#fff", fontWeight: 700, fontSize: "0.92rem" }}>
-                    {formatINR(item.product.price * item.quantity)}
                   </div>
                 </div>
               );
@@ -597,7 +676,7 @@ function CheckoutContent() {
               </div>
             )}
             <div style={{ display: "flex", justifyContent: "space-between", color: "var(--text-secondary)" }}>
-              <span>Shipping</span>
+              <span>Delivery Charges</span>
               <span style={{ color: shippingCost === 0 ? "#34d399" : "#fff" }}>
                 {shippingCost === 0 ? "FREE" : formatINR(shippingCost)}
               </span>

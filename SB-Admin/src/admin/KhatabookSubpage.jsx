@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { formatINR, formatAmountNumber, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
+import Pagination, { usePagination } from "./Pagination";
 
 const TIME_FILTER_OPTIONS = [
   { id: "today", label: "Today" },
@@ -207,37 +208,37 @@ export default function KhatabookSubpage() {
     if (timeFilter === "today") {
       return txnDate === todayStr;
     } else if (timeFilter === "7days") {
-      const d7 = new Date();
-      d7.setDate(d7.getDate() - 7);
-      return txnDate >= d7.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 7);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "14days") {
-      const d14 = new Date();
-      d14.setDate(d14.getDate() - 14);
-      return txnDate >= d14.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 14);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "1month") {
-      const d30 = new Date();
-      d30.setDate(d30.getDate() - 30);
-      return txnDate >= d30.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 30);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "3months") {
-      const d90 = new Date();
-      d90.setDate(d90.getDate() - 90);
-      return txnDate >= d90.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 90);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "6months") {
-      const d180 = new Date();
-      d180.setDate(d180.getDate() - 180);
-      return txnDate >= d180.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 180);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "1year") {
-      const d365 = new Date();
-      d365.setDate(d365.getDate() - 365);
-      return txnDate >= d365.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 365);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "2years") {
-      const d730 = new Date();
-      d730.setDate(d730.getDate() - 730);
-      return txnDate >= d730.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 730);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "3years") {
-      const d1095 = new Date();
-      d1095.setDate(d1095.getDate() - 1095);
-      return txnDate >= d1095.toISOString().split("T")[0];
+      const d = new Date();
+      d.setDate(d.getDate() - 1095);
+      return txnDate >= `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     } else if (timeFilter === "custom") {
       if (!isCustomRangeValid) return true; // Show all until valid date range picked
       return txnDate >= customStartDate && txnDate <= customEndDate;
@@ -277,6 +278,8 @@ export default function KhatabookSubpage() {
     }
     return true;
   });
+
+  const khatabookPagination = usePagination(filteredTransactions, 10);
 
   const handleOpenAddModal = (defaultType = "got") => {
     setTxnType(defaultType);
@@ -795,7 +798,7 @@ export default function KhatabookSubpage() {
                 </td>
               </tr>
             ) : (
-              filteredTransactions.map((t) => {
+              khatabookPagination.paginatedItems.map((t) => {
                 const isGot = t.type === "got";
                 return (
                   <tr key={t.id}>
@@ -858,6 +861,14 @@ export default function KhatabookSubpage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={khatabookPagination.page}
+        totalItems={khatabookPagination.totalItems}
+        pageSize={khatabookPagination.pageSize}
+        onPageChange={khatabookPagination.setPage}
+        onPageSizeChange={khatabookPagination.setPageSize}
+      />
 
       {/* Add New Transaction Modal */}
       {showAddModal && (

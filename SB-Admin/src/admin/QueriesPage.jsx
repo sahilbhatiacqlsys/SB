@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { MessageIcon, TrashIcon } from "./ActionIcons";
+import Pagination, { usePagination } from "./Pagination";
 
 export const INITIAL_QUERIES = [
   {
@@ -146,6 +148,8 @@ export default function QueriesPage({ isLoading = false }) {
     }
     return true;
   });
+
+  const queriesPagination = usePagination(filteredQueries, 10);
 
   const [modalStatus, setModalStatus] = useState("in_progress"); // 'in_progress' | 'resolved'
   const [modalError, setModalError] = useState("");
@@ -427,7 +431,7 @@ export default function QueriesPage({ isLoading = false }) {
                 </td>
               </tr>
             ) : (
-              filteredQueries.map(q => (
+              queriesPagination.paginatedItems.map(q => (
                 <tr key={q.id}>
                   <td style={{ textAlign: "center", verticalAlign: "middle" }}>
                     <span
@@ -498,16 +502,17 @@ export default function QueriesPage({ isLoading = false }) {
                       <button
                         type="button"
                         className="order-view-details-btn"
-                        title="View and reply to query"
+                        title={q.status === "resolved" ? "View ticket" : "View and reply to query"}
+                        aria-label={q.status === "resolved" ? "View ticket" : "View and reply to query"}
                         onClick={() => navigate(`/queries/${encodeURIComponent(q.id)}`)}
                       >
-                        <span>💬</span>
-                        <span>{q.status === "resolved" ? "View" : "Reply"}</span>
+                        <span><MessageIcon /></span>
                       </button>
                       <button
                         type="button"
                         className="order-view-details-btn"
                         title="Delete ticket"
+                        aria-label="Delete ticket"
                         onClick={() => handleDeleteClick(q)}
                         style={{
                           color: "#f87171",
@@ -515,7 +520,7 @@ export default function QueriesPage({ isLoading = false }) {
                           background: "rgba(248, 113, 113, 0.08)",
                         }}
                       >
-                        <span>🗑️</span>
+                        <span><TrashIcon /></span>
                       </button>
                     </div>
                   </td>
@@ -525,6 +530,14 @@ export default function QueriesPage({ isLoading = false }) {
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={queriesPagination.page}
+        totalItems={queriesPagination.totalItems}
+        pageSize={queriesPagination.pageSize}
+        onPageChange={queriesPagination.setPage}
+        onPageSizeChange={queriesPagination.setPageSize}
+      />
 
       {/* Query Detail & Reply Modal */}
       {selectedQuery && (

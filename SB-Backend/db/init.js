@@ -32,12 +32,17 @@ async function initDatabase() {
   console.log("Seeding 'bhatias' database with unified Website & Admin data...");
 
   // 1. Admin
-  const adminHash = await bcrypt.hash("Admin@12345", 10);
+  const defaultAdminEmail = process.env.SEED_ADMIN_EMAIL || "admin@admin.com";
+  const defaultAdminPassword = process.env.SEED_ADMIN_PASSWORD || "123456";
+  if (!process.env.SEED_ADMIN_PASSWORD) {
+    console.warn("[Security Warning] Using default seed admin password. Set SEED_ADMIN_PASSWORD in .env and change password before going live.");
+  }
+  const adminHash = await bcrypt.hash(defaultAdminPassword, 10);
   await pool.query(
     `INSERT INTO admins (name, email, password_hash, role, avatar) VALUES (?, ?, ?, ?, ?)`,
     [
       "John Doe",
-      "admin@sb.com",
+      defaultAdminEmail,
       adminHash,
       "Super Admin",
       "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
