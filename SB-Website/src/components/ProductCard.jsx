@@ -1,15 +1,29 @@
 // src/components/ProductCard.jsx
-import React from "react";
+import React, { useRef } from "react";
 import { wrapTooltip } from "../utils/wrapTooltip";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
-import { Heart, ShoppingBag, Star, Zap } from "lucide-react";
+import { Heart, ShoppingBag, Star, Plus, Minus, ArrowRight } from "lucide-react";
 import { fireMiniSparkles } from "../utils/confetti";
+import { flyToCart } from "../utils/flyToCart";
 import { formatINR } from "../utils/currency";
 
 export default function ProductCard({ product }) {
-  const { wishlist, toggleWishlist, addToCart } = useStore();
+  const { cart, wishlist, toggleWishlist, addToCart, updateQuantity, getAvailableStock } = useStore();
+  const imgRef = useRef(null);
   const isWishlisted = wishlist.includes(product.id);
+
+  const defaultVariantObj =
+    Array.isArray(product?.colorVariants) && product.colorVariants.length > 0
+      ? product.colorVariants.find((v) => v?.stock === undefined || v?.stock === null || v?.stock === "" || Number(v.stock) > 0) || product.colorVariants[0]
+      : null;
+  const defaultVariant = defaultVariantObj?.color || "";
+  const cartItem = cart.find(
+    (item) =>
+      String(item?.product?.id) === String(product.id) &&
+      (item.selectedVariant || "") === defaultVariant
+  );
+  const cartQty = cartItem ? Number(cartItem.quantity) || 0 : 0;
 
   const discountPercent = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -49,6 +63,7 @@ export default function ProductCard({ product }) {
       >
         <Link to={`/product/${product.id}`} style={{ display: "block" }}>
           <img
+            ref={imgRef}
             src={product.img}
             alt={product.name}
             loading="lazy"
@@ -240,36 +255,151 @@ export default function ProductCard({ product }) {
             const isOutOfStock =
               product.status === "outstock" ||
               (product.stock !== undefined && product.stock !== null && Number(product.stock) <= 0);
+
+            if (isOutOfStock) {
+              return (
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled
+                  style={{
+                    width: "100%",
+                    padding: "0.65rem 1rem",
+                    fontSize: "0.88rem",
+                    borderRadius: "10px",
+                    background: "rgba(239, 68, 68, 0.15)",
+                    border: "1px solid rgba(239, 68, 68, 0.4)",
+                    color: "#f87171",
+                    cursor: "not-allowed",
+                    boxShadow: "none",
+                  }}
+                >
+                  Out of Stock
+                </button>
+              );
+            }
+
+            if (cartQty > 0) {
+              const maxStock = getAvailableStock(product, defaultVariant);
+              return (
+                <div style={{ display: "flex", gap: "8px", alignItems: "stretch", width: "100%" }}>
+                  {/* Inline Quantity Stepper */}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      background: "rgba(255, 255, 255, 0.06)",
+                      border: "1px solid rgba(139, 92, 246, 0.45)",
+                      borderRadius: "10px",
+                      padding: "2px",
+                      minWidth: "98px",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(product.id, -1, defaultVariant)}
+                      aria-label="Decrease quantity"
+                      style={{
+                        width: "30px",
+                        height: "34px",
+                        borderRadius: "8px",
+                        color: "#fff",
+                        display: "grid",
+                        placeItems: "center",
+                        cursor: "pointer",
+                        background: "transparent",
+                        border: "none",
+                      }}
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span
+                      style={{
+                        minWidth: "24px",
+                        textAlign: "center",
+                        fontWeight: 800,
+                        fontSize: "0.9rem",
+                        color: "#fff",
+                      }}
+                    >
+                      {cartQty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        const prevQty = cartQty;
+                        updateQuantity(product.id, 1, defaultVariant);
+                        if (prevQty < maxStock) {
+                          flyToCart(imgRef.current || e.currentTarget, product.img);
+                        }
+                      }}
+                      aria-label="Increase quantity"
+                      style={{
+                        width: "30px",
+                        height: "34px",
+                        borderRadius: "8px",
+                        color: "#fff",
+                        display: "grid",
+                        placeItems: "center",
+                        cursor: cartQty >= maxStock ? "not-allowed" : "pointer",
+                        opacity: cartQty >= maxStock ? 0.45 : 1,
+                        background: "transparent",
+                        border: "none",
+                      }}
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+
+                  {/* Direct View Cart Button */}
+                  <Link
+                    to="/cart"
+                    className="btn-primary"
+                    style={{
+                      flex: 1,
+                      padding: "0.62rem 0.65rem",
+                      fontSize: "0.84rem",
+                      borderRadius: "10px",
+                      textDecoration: "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: "5px",
+                      whiteSpace: "nowrap",
+                      background: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
+                      boxShadow: "0 4px 14px rgba(16, 185, 129, 0.35)",
+                    }}
+                  >
+                    View Cart <ArrowRight size={14} />
+                  </Link>
+                </div>
+              );
+            }
+
             return (
               <button
                 type="button"
                 className="btn-primary"
-                disabled={isOutOfStock}
                 onClick={(e) => {
-                  if (isOutOfStock) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  const x = (rect.left + rect.width / 2) / window.innerWidth;
-                  const y = (rect.top + rect.height / 2) / window.innerHeight;
-                  fireMiniSparkles(x, y);
-                  addToCart(product, 1);
+                  const added = addToCart(product, 1);
+                  if (added) {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = (rect.left + rect.width / 2) / window.innerWidth;
+                    const y = (rect.top + rect.height / 2) / window.innerHeight;
+                    fireMiniSparkles(x, y);
+                    flyToCart(imgRef.current || e.currentTarget, product.img);
+                  }
                 }}
                 style={{
                   width: "100%",
                   padding: "0.65rem 1rem",
                   fontSize: "0.88rem",
                   borderRadius: "10px",
-                  ...(isOutOfStock
-                    ? {
-                        background: "rgba(239, 68, 68, 0.15)",
-                        border: "1px solid rgba(239, 68, 68, 0.4)",
-                        color: "#f87171",
-                        cursor: "not-allowed",
-                        boxShadow: "none",
-                      }
-                    : {}),
                 }}
               >
-                {isOutOfStock ? "Out of Stock" : <><ShoppingBag size={16} /> Add to Cart</>}
+                <ShoppingBag size={16} /> Add to Cart
               </button>
             );
           })()}

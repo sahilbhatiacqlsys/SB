@@ -6,14 +6,34 @@ function formatINR(num) {
   return `${sign}₹${Math.abs(Math.round(n)).toLocaleString("en-IN")}`;
 }
 
+function formatDateDDMMYYYY(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return formatDateDDMMYYYY(new Date());
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
+function formatDateTimeDDMMYYYY(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return formatDateTimeDDMMYYYY(new Date());
+  const datePart = formatDateDDMMYYYY(d);
+  const timeStr = d.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  return `${datePart}, ${timeStr}`;
+}
+
 function getTodayFormatted() {
   const d = new Date();
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const dd = String(d.getDate()).padStart(2, "0");
+  const ddmm = formatDateDDMMYYYY(d);
   return {
     rawDate: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-    dateLabel: `${dd} ${months[d.getMonth()]}, ${d.getFullYear()}`,
-    webDateLabel: `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`,
+    dateLabel: ddmm,
+    webDateLabel: ddmm,
   };
 }
 
@@ -28,4 +48,4 @@ async function logActivity(action, actor = "Admin (John Doe)", target = "", deta
   }
 }
 
-module.exports = { formatINR, getTodayFormatted, logActivity };
+module.exports = { formatINR, formatDateDDMMYYYY, formatDateTimeDDMMYYYY, getTodayFormatted, logActivity };

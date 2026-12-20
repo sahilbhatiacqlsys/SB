@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { INITIAL_CUSTOMERS } from "./CustomersPage";
 import { formatCurrencyString } from "../utils/currency";
+import { formatDateTimeDDMMYYYY } from "../utils/dateFormat";
 import { apiFetch } from "../api/client";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { EyeIcon, TrashIcon } from "./ActionIcons";
@@ -98,7 +99,7 @@ export default function CustomerDetailsSubpage({ customersList = INITIAL_CUSTOME
     if (latest) {
       const dt = parseOrderDate(latest);
       if (dt) {
-        lastLabel = dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+        lastLabel = formatDateTimeDDMMYYYY(dt);
       } else if (latest.date) {
         lastLabel = String(latest.date).split(",")[0].trim();
       } else {

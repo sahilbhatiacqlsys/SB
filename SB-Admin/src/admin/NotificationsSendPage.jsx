@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
+import { formatDateTimeDDMMYYYY } from "../utils/dateFormat";
 import { EditIcon, PauseIcon, PlayIcon, TrashIcon } from "./ActionIcons";
 import Pagination, { usePagination } from "./Pagination";
 
@@ -210,7 +211,7 @@ export default function NotificationsSendPage({ onBroadcastSent }) {
       type: created?.type || formData.type,
       target: formData.target,
       targetLabel: created?.target || targetLabels[formData.target] || "All Users",
-      sentAt: created?.sentAt || "Just now",
+      sentAt: created?.sentAt || formatDateTimeDDMMYYYY(),
       sentBy: "Admin John",
       status: created?.status || "sent",
       reach: String(created?.sentCount ?? 0),

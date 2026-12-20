@@ -1,5 +1,5 @@
 // src/pages/ProductDetailPage.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
@@ -7,11 +7,13 @@ import ProductCard from "../components/ProductCard";
 import CuteLoader from "../components/CuteLoader";
 import { Star, ShoppingBag, Heart, ShieldCheck, Truck, RotateCcw, RefreshCw, Banknote, PackageCheck, Lock, Check, Sparkles, ArrowLeft } from "lucide-react";
 import { fireMiniSparkles } from "../utils/confetti";
+import { flyToCart } from "../utils/flyToCart";
 import { formatINR } from "../utils/currency";
 
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const mediaContainerRef = useRef(null);
   const { products, productsLoading, addToCart, getAvailableStock, wishlist, toggleWishlist } = useStore();
 
   const product = products.find((p) => String(p.id) === String(id));
@@ -107,6 +109,7 @@ export default function ProductDetailPage() {
         {/* Left Gallery / Main Visual with Zoom effect */}
         <div style={{ position: "relative" }}>
           <div
+            ref={mediaContainerRef}
             className="product-detail-img-box"
             style={{
               position: "relative",
@@ -369,15 +372,21 @@ export default function ProductDetailPage() {
                     disabled={isOutOfStock}
                     onClick={(e) => {
                       if (isOutOfStock) return;
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      const x = (rect.left + rect.width / 2) / window.innerWidth;
-                      const y = (rect.top + rect.height / 2) / window.innerHeight;
-                      fireMiniSparkles(x, y);
-                      addToCart(
+                      const added = addToCart(
                         activePrice !== product.price ? { ...product, price: activePrice } : product,
                         quantity,
                         { selectedVariant: selectedColor }
                       );
+                      if (added) {
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const x = (rect.left + rect.width / 2) / window.innerWidth;
+                        const y = (rect.top + rect.height / 2) / window.innerHeight;
+                        fireMiniSparkles(x, y);
+                        flyToCart(
+                          mediaContainerRef.current || e.currentTarget,
+                          activeMedia?.type === "video" ? product.img : (activeMedia?.url || product.img)
+                        );
+                      }
                     }}
                     style={{
                       flex: 1,

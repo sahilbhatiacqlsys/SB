@@ -7,6 +7,7 @@ import { useStore } from "../context/StoreContext";
 import { Package, Truck, CheckCircle2, Clock, ChevronRight, ChevronDown, ShieldCheck, ArrowRight } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { formatINR } from "../utils/currency";
+import { formatDateTimeDDMMYYYY } from "../utils/dateFormat";
 import Pagination, { usePagination } from "../components/Pagination";
 
 export default function OrdersPage() {
@@ -63,7 +64,7 @@ export default function OrdersPage() {
     doc.setFontSize(10);
     doc.setTextColor(30, 41, 59);
     doc.text(`Order ID: ${order.id || ""}`, pageW - margin, y, { align: "right" });
-    doc.text(`Order Date: ${order.date || ""}`, pageW - margin, y + 15, { align: "right" });
+    doc.text(`Order Date: ${order.orderDateTime || order.displayDate || order.date || ""}`, pageW - margin, y + 15, { align: "right" });
     doc.text(`Status: ${order.status || ""}`, pageW - margin, y + 30, { align: "right" });
 
     y += 48;
@@ -378,7 +379,7 @@ export default function OrdersPage() {
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Placed on {order.date}</div>
+                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Placed on {order.orderDateTime || order.displayDate || order.date}</div>
                     </div>
                     <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "#fff" }}>
                       {formatINR(order.total)}
@@ -938,7 +939,7 @@ export default function OrdersPage() {
                             {entry.label || entry.status}
                           </span>
                           <span style={{ color: "var(--text-muted)", fontSize: "0.76rem", whiteSpace: "nowrap" }}>
-                            {entry.dateTime || (entry.timestamp ? new Date(entry.timestamp).toLocaleString("en-IN") : "")}
+                            {entry.dateTime || (entry.timestamp ? formatDateTimeDDMMYYYY(entry.timestamp) : "")}
                           </span>
                         </div>
                         {entry.note && (

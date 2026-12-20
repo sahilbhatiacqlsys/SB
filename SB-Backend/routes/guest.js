@@ -74,23 +74,35 @@ router.get("/:guestId", async (req, res) => {
 
 // PUT sync guest cart
 router.put("/:guestId/cart", async (req, res) => {
+  let conn;
   try {
     const { guestId } = req.params;
     const { items } = req.body;
-    await pool.query(`DELETE FROM guest_cart_items WHERE guest_id = ?`, [guestId]);
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+    await conn.query(`DELETE FROM guest_cart_items WHERE guest_id = ?`, [guestId]);
     if (Array.isArray(items) && items.length > 0) {
-      for (const it of items) {
-        const pid = it.product?.id || it.productId;
-        if (!pid) continue;
-        await pool.query(
-          `INSERT INTO guest_cart_items (guest_id, product_id, quantity, selected_variant) VALUES (?, ?, ?, ?)`,
-          [guestId, pid, Number(it.quantity) || 1, it.selectedVariant || ""]
+      const values = items
+        .map((it) => {
+          const pid = it.product?.id || it.productId;
+          if (!pid) return null;
+          return [guestId, pid, Number(it.quantity) || 1, it.selectedVariant || ""];
+        })
+        .filter(Boolean);
+      if (values.length > 0) {
+        await conn.query(
+          `INSERT INTO guest_cart_items (guest_id, product_id, quantity, selected_variant) VALUES ?`,
+          [values]
         );
       }
     }
+    await conn.commit();
     res.json({ success: true });
   } catch (err) {
+    if (conn) await conn.rollback().catch(() => {});
     res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) conn.release();
   }
 });
 

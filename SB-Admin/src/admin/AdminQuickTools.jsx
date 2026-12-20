@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { formatDateTimeDDMMYYYY } from "../utils/dateFormat";
 
 const NOTES_STORAGE_KEY = "sb_admin_quick_notes";
 
@@ -240,7 +241,7 @@ function MiniNotes() {
       id: `note-${Date.now()}`,
       title: "",
       body: "",
-      updatedAt: new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }),
+      updatedAt: formatDateTimeDDMMYYYY(),
     };
     const next = [newNote, ...notes];
     persist(next);
@@ -251,7 +252,7 @@ function MiniNotes() {
 
   const handleSaveNote = () => {
     if (!title.trim() && !body.trim()) return;
-    const stamp = new Date().toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    const stamp = formatDateTimeDDMMYYYY();
     if (activeId && notes.some((n) => n.id === activeId)) {
       const next = notes.map((n) =>
         n.id === activeId

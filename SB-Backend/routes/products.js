@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db/pool");
-const { formatINR, getTodayFormatted, logActivity } = require("../utils/helpers");
+const { formatINR, formatDateTimeDDMMYYYY, getTodayFormatted, logActivity } = require("../utils/helpers");
 
 const router = express.Router();
 
@@ -111,7 +111,9 @@ function formatProductRow(p, reviews = []) {
     subCategorySlug: p.sub_category ? String(p.sub_category).toLowerCase().replace(/[^a-z0-9]+/g, "-") : "",
     categorySlug: p.category_slug || "",
     sku: p.sku,
-    date: p.date_label || "Jan 01, 2024",
+    date: p.created_at ? formatDateTimeDDMMYYYY(p.created_at) : (p.date_label || ""),
+    createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,
+    updatedAt: (p.updated_at || p.created_at) ? new Date(p.updated_at || p.created_at).toISOString() : null,
     // Website numeric fields
     price: priceNum,
     originalPrice: origNum,
@@ -138,7 +140,7 @@ function formatProductRow(p, reviews = []) {
       customerName: r.customer_name,
       customerEmail: r.customer_email || "",
       rating: r.rating,
-      date: r.review_date,
+      date: r.created_at ? formatDateTimeDDMMYYYY(r.created_at) : r.review_date,
       comment: r.comment,
       attachments: parseReviewAttachments(r.attachments),
     })),

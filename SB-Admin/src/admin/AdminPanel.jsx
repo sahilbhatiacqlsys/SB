@@ -1,5 +1,6 @@
 // src/admin/AdminPanel.jsx – Full-page admin panel matching reference design
 import { useState, useRef, useEffect, useCallback, Component } from "react";
+import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from "../utils/dateFormat";
 
 class RouteErrorBoundary extends Component {
   constructor(props) {
@@ -3257,7 +3258,7 @@ function ProductReviewsSubpage({ productsList, onDeleteReview, onAddReviews, isL
                     setCustomReviewError("Each review must have a reviewer name and rating (1–5).");
                     return;
                   }
-                  const todayLabel = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+                  const todayLabel = formatDateDDMMYYYY();
                   const prepared = newReviews.map((r, i) => ({
                     id: `REV-${product.id}-${Date.now()}-${i}`,
                     customerName: r.customerName.trim(),
@@ -4013,7 +4014,7 @@ function ProductFormSubpage({ productsList, categoriesList = [], onSaveProduct, 
       subCategory,
       description: description.trim(),
       sku: isEditing ? existingProduct.sku : `#KMI${Math.floor(100000 + Math.random() * 900000)}`,
-      date: isEditing ? existingProduct.date : new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" }),
+      date: isEditing ? existingProduct.date : formatDateDDMMYYYY(),
       price: formattedActualPrice,
       sellPrice: formattedCutPrice,
       stock: numericStock,
@@ -5761,7 +5762,7 @@ export default function AdminPanel() {
             category: l.category || "System",
             details: l.details || "",
             admin: l.actor || "Admin",
-            time: l.timestamp ? new Date(l.timestamp).toLocaleString() : "Just now",
+            time: l.timestamp ? formatDateTimeDDMMYYYY(l.timestamp) : "Just now",
             timestamp: l.timestamp,
             icon: "📋",
             color: "#a78bfa",
@@ -5789,6 +5790,10 @@ export default function AdminPanel() {
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [confirmClearNotifs, setConfirmClearNotifs] = useState(false);
   const [notifTab, setNotifTab] = useState("all"); // 'all' | 'unread'
+  const [collapsedNotifGroups, setCollapsedNotifGroups] = useState({});
+  const toggleNotifGroup = (groupKey) => {
+    setCollapsedNotifGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+  };
   const notifDropdownRef = useRef(null);
 
   // Admin Activity Log State
@@ -6164,7 +6169,8 @@ export default function AdminPanel() {
           icon: "❌",
           title: `Order Cancelled #${o.id}`,
           description: `${o.customer || "Customer"}'s order was cancelled`,
-          time: cancelEntry?.time || o.date || "Recent",
+          time: cancelEntry?.dateTime || cancelEntry?.time || o.orderDateTime || o.displayDate || o.date || "Recent",
+          timestamp: cancelEntry?.timestamp || cancelEntry?.dateTime || o.createdAt || o.orderDateTime || o.displayDate || o.date || null,
           orderId: o.id,
           route: `/orders/${encodeURIComponent(o.id)}`,
           read: false,
@@ -6181,7 +6187,8 @@ export default function AdminPanel() {
           icon: "↩️",
           title: `Return / Refund #${o.id}`,
           description: `${o.customer || "Customer"} requested a return/refund`,
-          time: retEntry?.time || o.date || "Recent",
+          time: retEntry?.dateTime || retEntry?.time || o.orderDateTime || o.displayDate || o.date || "Recent",
+          timestamp: retEntry?.timestamp || retEntry?.dateTime || o.createdAt || o.orderDateTime || o.displayDate || o.date || null,
           orderId: o.id,
           route: `/orders/${encodeURIComponent(o.id)}`,
           read: false,
@@ -6195,7 +6202,8 @@ export default function AdminPanel() {
           icon: "🔄",
           title: `Replacement #${o.id}`,
           description: `${o.customer || "Customer"} requested a replacement`,
-          time: repEntry?.time || o.date || "Recent",
+          time: repEntry?.dateTime || repEntry?.time || o.orderDateTime || o.displayDate || o.date || "Recent",
+          timestamp: repEntry?.timestamp || repEntry?.dateTime || o.createdAt || o.orderDateTime || o.displayDate || o.date || null,
           orderId: o.id,
           route: `/orders/${encodeURIComponent(o.id)}`,
           read: false,
@@ -6213,7 +6221,8 @@ export default function AdminPanel() {
         icon: "🛒",
         title: `New Order #${o.id}`,
         description: `${o.customer || "Customer"} placed an order (${o.amount || ""})`,
-        time: placedEntry?.time || o.date || "Recent",
+        time: placedEntry?.dateTime || placedEntry?.time || o.orderDateTime || o.displayDate || o.date || "Recent",
+        timestamp: placedEntry?.timestamp || placedEntry?.dateTime || o.createdAt || o.orderDateTime || o.displayDate || o.date || null,
         orderId: o.id,
         route: `/orders/${encodeURIComponent(o.id)}`,
         read: false,
@@ -6230,6 +6239,8 @@ export default function AdminPanel() {
       const stockNum = hasStockNum ? Number(p.stock) : null;
       const out = p.status === "outstock" || (stockNum !== null && stockNum <= 0);
       const displayName = shortName(p.name, 26);
+      const stockTs = p.updatedAt || p.createdAt || p.date || null;
+      const stockTimeLabel = stockTs ? formatDateTimeDDMMYYYY(stockTs) : "";
       if (out) {
         alerts.push({
           id: `prod-oos-${p.id}`,
@@ -6237,7 +6248,8 @@ export default function AdminPanel() {
           icon: "🚨",
           title: `Out of Stock: ${displayName}`,
           description: "No units left — restock needed",
-          time: "Out of stock",
+          time: stockTimeLabel || p.date || "Recent",
+          timestamp: stockTs,
           route: `/products/${encodeURIComponent(p.id)}`,
           read: false,
         });
@@ -6251,7 +6263,8 @@ export default function AdminPanel() {
             icon: "🔴",
             title: `Urgent: ${displayName}`,
             description: `Only ${stockNum} ${stockNum === 1 ? "unit" : "units"} left — restock soon`,
-            time: "Urgent",
+            time: stockTimeLabel || p.date || "Recent",
+            timestamp: stockTs,
             route: `/products/${encodeURIComponent(p.id)}`,
             read: false,
           });
@@ -6262,7 +6275,8 @@ export default function AdminPanel() {
             icon: "⚠️",
             title: `Low Stock: ${displayName}`,
             description: `Only ${stockNum} ${stockNum === 1 ? "unit" : "units"} left in stock`,
-            time: "Low stock",
+            time: stockTimeLabel || p.date || "Recent",
+            timestamp: stockTs,
             route: `/products/${encodeURIComponent(p.id)}`,
             read: false,
           });
@@ -6280,6 +6294,7 @@ export default function AdminPanel() {
           title: `New Query ${q.id}`,
           description: `${q.customerName || q.name || "Customer"}: ${q.subject || ""}`,
           time: q.date || "Recent",
+          timestamp: q.createdAt || q.date || null,
           route: `/queries/${encodeURIComponent(q.id)}`,
           read: false,
         });
@@ -7153,170 +7168,315 @@ export default function AdminPanel() {
                     ))}
                   </div>
 
-                  {/* Notification Items List */}
+                  {/* Notification Items List (Grouped: Today / Yesterday / DD-MM-YYYY) */}
                   <div
                     style={{
                       maxHeight: "380px",
                       overflowY: "auto",
-                      padding: "0.4rem 0",
+                      padding: "0.25rem 0 0.4rem",
                     }}
                   >
-                    {notifications.filter(n => {
-                      if (notifTab === "unread") return !n.read;
-                      return true;
-                    }).length === 0 ? (
-                      <div
-                        style={{
-                          padding: "2.5rem 1rem",
-                          textAlign: "center",
-                          color: "var(--text-muted, #94a3b8)",
-                          fontSize: "0.85rem",
-                        }}
-                      >
-                        <div style={{ fontSize: "1.8rem", marginBottom: "0.5rem" }}>🔔</div>
-                        <p style={{ margin: 0 }}>No notifications found</p>
-                      </div>
-                    ) : (
-                      notifications
-                        .filter(n => {
-                          if (notifTab === "unread") return !n.read;
-                          return true;
-                        })
-                        .map(n => (
+                    {(() => {
+                      const filteredNotifs = notifications.filter((n) =>
+                        notifTab === "unread" ? !n.read : true
+                      );
+                      if (filteredNotifs.length === 0) {
+                        return (
                           <div
-                            key={n.id}
-                            onClick={() => {
-                              markNotifAsRead(n.id);
-                              if (n.route) {
-                                setIsNotifOpen(false);
-                                navigate(n.route);
-                              } else if (n.orderId) {
-                                setIsNotifOpen(false);
-                                navigate(`/orders/${n.orderId}`);
-                              }
-                            }}
                             style={{
-                              display: "flex",
-                              alignItems: "flex-start",
-                              gap: "0.85rem",
-                              padding: "0.85rem 1.25rem",
-                              borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
-                              background: n.read ? "transparent" : "rgba(139, 92, 246, 0.06)",
-                              cursor: n.route || n.orderId ? "pointer" : "default",
-                              transition: "background 0.15s",
-                              position: "relative",
+                              padding: "2.5rem 1rem",
+                              textAlign: "center",
+                              color: "var(--text-muted, #94a3b8)",
+                              fontSize: "0.85rem",
                             }}
-                            onMouseEnter={e => (e.currentTarget.style.background = "rgba(255, 255, 255, 0.05)")}
-                            onMouseLeave={e =>
-                              (e.currentTarget.style.background = n.read ? "transparent" : "rgba(139, 92, 246, 0.06)")
-                            }
                           >
-                            {/* Icon badge */}
-                            <div
+                            <div style={{ fontSize: "1.8rem", marginBottom: "0.5rem" }}>🔔</div>
+                            <p style={{ margin: 0 }}>No notifications found</p>
+                          </div>
+                        );
+                      }
+
+                      const parseNotifDate = (val) => {
+                        if (!val) return null;
+                        if (val instanceof Date) return Number.isNaN(val.getTime()) ? null : val;
+                        const s = String(val).trim();
+                        if (!s) return null;
+                        const m = s.match(/^(\d{2})-(\d{2})-(\d{4})(?:,\s*(\d{1,2}):(\d{2})\s*(am|pm)?)?$/i);
+                        if (m) {
+                          const dd = Number(m[1]);
+                          const mm = Number(m[2]) - 1;
+                          const yyyy = Number(m[3]);
+                          let hh = m[4] !== undefined ? Number(m[4]) : 0;
+                          const min = m[5] !== undefined ? Number(m[5]) : 0;
+                          const ap = (m[6] || "").toLowerCase();
+                          if (ap === "pm" && hh < 12) hh += 12;
+                          if (ap === "am" && hh === 12) hh = 0;
+                          const dt = new Date(yyyy, mm, dd, hh, min, 0);
+                          return Number.isNaN(dt.getTime()) ? null : dt;
+                        }
+                        const dt = new Date(s);
+                        return Number.isNaN(dt.getTime()) ? null : dt;
+                      };
+
+                      const now = new Date();
+                      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                      const yesterdayStart = todayStart - 86400000;
+
+                      const groupMap = new Map();
+                      filteredNotifs.forEach((n) => {
+                        const dt = parseNotifDate(n.timestamp) || parseNotifDate(n.time);
+                        let key = "Today";
+                        let label = "Today";
+                        let sortOrder = 0;
+                        let sortDateMs = todayStart;
+                        let timeDisplay = n.time || "";
+
+                        if (dt) {
+                          const dayStart = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+                          const formattedTime = dt.toLocaleTimeString("en-IN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: true,
+                          });
+                          if (dayStart >= todayStart) {
+                            key = "Today";
+                            label = "Today";
+                            sortOrder = 0;
+                            sortDateMs = todayStart;
+                            timeDisplay = formattedTime;
+                          } else if (dayStart >= yesterdayStart) {
+                            key = "Yesterday";
+                            label = "Yesterday";
+                            sortOrder = 1;
+                            sortDateMs = yesterdayStart;
+                            timeDisplay = formattedTime;
+                          } else {
+                            const dateStr = formatDateDDMMYYYY(dt);
+                            key = dateStr;
+                            label = dateStr;
+                            sortOrder = 2;
+                            sortDateMs = dayStart;
+                            timeDisplay = formattedTime;
+                          }
+                        } else if (n.type !== "stock") {
+                          key = "Earlier";
+                          label = "Earlier";
+                          sortOrder = 3;
+                          sortDateMs = 0;
+                        }
+
+                        if (!groupMap.has(key)) {
+                          groupMap.set(key, { key, label, sortOrder, sortDateMs, items: [] });
+                        }
+                        groupMap.get(key).items.push({
+                          ...n,
+                          displayTime: timeDisplay,
+                          fullDateTime: dt ? formatDateTimeDDMMYYYY(dt) : n.time || "",
+                        });
+                      });
+
+                      const groups = Array.from(groupMap.values()).sort((a, b) => {
+                        if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+                        return b.sortDateMs - a.sortDateMs;
+                      });
+
+                      return groups.map((group) => {
+                        const isCollapsed = Boolean(collapsedNotifGroups[group.key]);
+                        return (
+                          <div key={group.key}>
+                            <button
+                              type="button"
+                              onClick={() => toggleNotifGroup(group.key)}
                               style={{
-                                width: "36px",
-                                height: "36px",
-                                borderRadius: "10px",
-                                background: n.badgeBg || "rgba(255,255,255,0.08)",
-                                border: `1px solid ${n.badgeColor || "rgba(255,255,255,0.15)"}44`,
+                                width: "100%",
                                 display: "flex",
                                 alignItems: "center",
-                                justifyContent: "center",
-                                fontSize: "1.05rem",
-                                flexShrink: 0,
-                                marginTop: "2px",
+                                justifyContent: "space-between",
+                                padding: "0.45rem 1.25rem",
+                                background: "rgba(255, 255, 255, 0.04)",
+                                borderTop: "1px solid rgba(255, 255, 255, 0.05)",
+                                borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+                                borderLeft: "none",
+                                borderRight: "none",
+                                cursor: "pointer",
+                                color: "#e2e8f0",
+                                fontSize: "0.75rem",
+                                fontWeight: 700,
+                                letterSpacing: "0.02em",
+                                position: "sticky",
+                                top: 0,
+                                zIndex: 2,
+                                backdropFilter: "blur(8px)",
                               }}
                             >
-                              {n.icon}
-                            </div>
-
-                            {/* Content */}
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "space-between",
-                                  marginBottom: "0.2rem",
-                                }}
-                              >
-                                <span
-                                  title={n.title}
-                                  style={{
-                                    fontSize: "0.86rem",
-                                    fontWeight: n.read ? 600 : 700,
-                                    color: n.read ? "#cbd5e1" : "#fff",
-                                    minWidth: 0,
-                                    flex: 1,
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                  }}
-                                >
-                                  {n.title}
-                                </span>
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
                                 <span
                                   style={{
+                                    display: "inline-block",
                                     fontSize: "0.7rem",
-                                    color: "var(--text-muted, #94a3b8)",
-                                    whiteSpace: "nowrap",
-                                    flexShrink: 0,
-                                    marginLeft: "0.5rem",
+                                    color: "#a78bfa",
+                                    transform: isCollapsed ? "rotate(-90deg)" : "rotate(0deg)",
+                                    transition: "transform 0.18s ease",
                                   }}
                                 >
-                                  {n.time}
+                                  ▾
                                 </span>
-                              </div>
-                              <p
+                                <span>{group.label}</span>
+                              </span>
+                              <span
                                 style={{
-                                  margin: 0,
-                                  fontSize: "0.79rem",
-                                  color: "var(--text-secondary, #94a3b8)",
-                                  lineHeight: 1.4,
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  display: "-webkit-box",
-                                  WebkitLineClamp: 2,
-                                  WebkitBoxOrient: "vertical",
+                                  background: "rgba(139, 92, 246, 0.2)",
+                                  color: "#c084fc",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                  padding: "0.08rem 0.45rem",
+                                  borderRadius: "10px",
                                 }}
                               >
-                                {n.description}
-                              </p>
-                              {n.orderId && (
-                                <div
-                                  style={{
-                                    marginTop: "0.35rem",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "0.3rem",
-                                    fontSize: "0.72rem",
-                                    color: "var(--purple-light, #a78bfa)",
-                                    fontWeight: 600,
-                                  }}
-                                >
-                                  <span>View Order #{n.orderId}</span>
-                                  <span>→</span>
-                                </div>
-                              )}
-                            </div>
+                                {group.items.length}
+                              </span>
+                            </button>
 
-                            {/* Unread indicator dot */}
-                            {!n.read && (
-                              <div
-                                style={{
-                                  width: "7px",
-                                  height: "7px",
-                                  borderRadius: "50%",
-                                  background: "#8b5cf6",
-                                  boxShadow: "0 0 6px #8b5cf6",
-                                  flexShrink: 0,
-                                  marginTop: "8px",
-                                }}
-                              />
-                            )}
+                            {!isCollapsed &&
+                              group.items.map((n) => (
+                                <div
+                                  key={n.id}
+                                  onClick={() => {
+                                    markNotifAsRead(n.id);
+                                    if (n.route) {
+                                      setIsNotifOpen(false);
+                                      navigate(n.route);
+                                    } else if (n.orderId) {
+                                      setIsNotifOpen(false);
+                                      navigate(`/orders/${n.orderId}`);
+                                    }
+                                  }}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "flex-start",
+                                    gap: "0.85rem",
+                                    padding: "0.85rem 1.25rem",
+                                    borderBottom: "1px solid rgba(255, 255, 255, 0.04)",
+                                    background: n.read ? "transparent" : "rgba(139, 92, 246, 0.06)",
+                                    cursor: n.route || n.orderId ? "pointer" : "default",
+                                    transition: "background 0.15s",
+                                    position: "relative",
+                                  }}
+                                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255, 255, 255, 0.05)")}
+                                  onMouseLeave={(e) =>
+                                    (e.currentTarget.style.background = n.read ? "transparent" : "rgba(139, 92, 246, 0.06)")
+                                  }
+                                >
+                                  {/* Icon badge */}
+                                  <div
+                                    style={{
+                                      width: "36px",
+                                      height: "36px",
+                                      borderRadius: "10px",
+                                      background: n.badgeBg || "rgba(255,255,255,0.08)",
+                                      border: `1px solid ${n.badgeColor || "rgba(255,255,255,0.15)"}44`,
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      fontSize: "1.05rem",
+                                      flexShrink: 0,
+                                      marginTop: "2px",
+                                    }}
+                                  >
+                                    {n.icon}
+                                  </div>
+
+                                  {/* Content */}
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div
+                                      style={{
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "space-between",
+                                        marginBottom: "0.2rem",
+                                      }}
+                                    >
+                                      <span
+                                        title={n.title}
+                                        style={{
+                                          fontSize: "0.86rem",
+                                          fontWeight: n.read ? 600 : 700,
+                                          color: n.read ? "#cbd5e1" : "#fff",
+                                          minWidth: 0,
+                                          flex: 1,
+                                          overflow: "hidden",
+                                          textOverflow: "ellipsis",
+                                          whiteSpace: "nowrap",
+                                        }}
+                                      >
+                                        {n.title}
+                                      </span>
+                                      <span
+                                        title={n.fullDateTime}
+                                        style={{
+                                          fontSize: "0.7rem",
+                                          color: "var(--text-muted, #94a3b8)",
+                                          whiteSpace: "nowrap",
+                                          flexShrink: 0,
+                                          marginLeft: "0.5rem",
+                                        }}
+                                      >
+                                        {n.displayTime}
+                                      </span>
+                                    </div>
+                                    <p
+                                      style={{
+                                        margin: 0,
+                                        fontSize: "0.79rem",
+                                        color: "var(--text-secondary, #94a3b8)",
+                                        lineHeight: 1.4,
+                                        overflow: "hidden",
+                                        textOverflow: "ellipsis",
+                                        display: "-webkit-box",
+                                        WebkitLineClamp: 2,
+                                        WebkitBoxOrient: "vertical",
+                                      }}
+                                    >
+                                      {n.description}
+                                    </p>
+                                    {n.orderId && (
+                                      <div
+                                        style={{
+                                          marginTop: "0.35rem",
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: "0.3rem",
+                                          fontSize: "0.72rem",
+                                          color: "var(--purple-light, #a78bfa)",
+                                          fontWeight: 600,
+                                        }}
+                                      >
+                                        <span>View Order #{n.orderId}</span>
+                                        <span>→</span>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Unread indicator dot */}
+                                  {!n.read && (
+                                    <div
+                                      style={{
+                                        width: "7px",
+                                        height: "7px",
+                                        borderRadius: "50%",
+                                        background: "#8b5cf6",
+                                        boxShadow: "0 0 6px #8b5cf6",
+                                        flexShrink: 0,
+                                        marginTop: "8px",
+                                      }}
+                                    />
+                                  )}
+                                </div>
+                              ))}
                           </div>
-                        ))
-                    )}
+                        );
+                      });
+                    })()}
                   </div>
 
                   {/* Footer: Clear all notifications with confirmation */}
@@ -8657,8 +8817,8 @@ export default function AdminPanel() {
                                   </td>
                                   <td style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
                                     {(() => {
-                                      const dt = o.orderDateTime ? String(o.orderDateTime).split(",")[0].trim() : "";
-                                      if (dt) return dt;
+                                      if (o.displayDate) return o.displayDate;
+                                      if (o.orderDateTime) return o.orderDateTime;
                                       if (/^\d{4}-\d{2}-\d{2}$/.test(o.date || "")) {
                                         const [y, m, d] = o.date.split("-");
                                         return `${d}-${m}-${y}`;
@@ -10217,14 +10377,9 @@ export default function AdminPanel() {
                                     {log.admin}
                                   </span>
                                 </td>
-                                <td style={{ textAlign: "center" }}>
-                                  <div>
-                                    <div style={{ color: "#38bdf8", fontWeight: 600, fontSize: "0.84rem" }}>
-                                      🕒 {log.time}
-                                    </div>
-                                    <div style={{ color: "var(--text-muted)", fontSize: "0.74rem" }}>
-                                      {log.timestamp ? new Date(log.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—"}
-                                    </div>
+                                <td style={{ textAlign: "center", whiteSpace: "nowrap" }}>
+                                  <div style={{ color: "#38bdf8", fontWeight: 600, fontSize: "0.84rem" }}>
+                                    🕒 {log.timestamp ? formatDateTimeDDMMYYYY(log.timestamp) : (log.time || "—")}
                                   </div>
                                 </td>
                               </tr>

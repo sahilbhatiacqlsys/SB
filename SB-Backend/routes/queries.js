@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db/pool");
-const { getTodayFormatted, logActivity } = require("../utils/helpers");
+const { formatDateTimeDDMMYYYY, getTodayFormatted, logActivity } = require("../utils/helpers");
 
 const router = express.Router();
 
@@ -38,7 +38,7 @@ function formatQueryRow(q, messages = []) {
     phone: q.customer_phone || "",
     subject: q.subject,
     message: q.message,
-    date: q.date_label || "",
+    date: q.created_at ? formatDateTimeDDMMYYYY(q.created_at) : (q.date_label || ""),
     status: q.status,
     webStatus,
     priority: q.priority,
@@ -48,7 +48,7 @@ function formatQueryRow(q, messages = []) {
     messages: messages.map((m) => ({
       sender: m.sender,
       text: m.text,
-      time: m.time_label || "Just now",
+      time: m.created_at ? formatDateTimeDDMMYYYY(m.created_at) : (m.time_label || "Just now"),
       attachments: parseAttachments(m.attachments),
     })),
   };
@@ -106,7 +106,7 @@ router.post("/", async (req, res) => {
     const id = `#QRY-${Math.floor(110 + Math.random() * 880)}`;
     const { webDateLabel } = getTodayFormatted();
     const finalSubject = subject || (message.length > 55 ? `${message.slice(0, 52)}...` : message);
-    const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const timeLabel = formatDateTimeDDMMYYYY();
 
     await pool.query(
       `INSERT INTO queries (id, customer_id, guest_id, customer_name, customer_email, customer_phone, subject, message, date_label, status, priority, category, order_id, reply)
@@ -138,7 +138,7 @@ router.post("/:id/reply", async (req, res) => {
     const { sender = "admin", text, status, attachments } = req.body;
     const safeAttachments = Array.isArray(attachments) ? attachments : [];
     if (!text && safeAttachments.length === 0) return res.status(400).json({ error: "Reply text or attachment is required" });
-    const timeLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const timeLabel = formatDateTimeDDMMYYYY();
 
     await pool.query(
       `INSERT INTO query_messages (query_id, sender, text, time_label, attachments) VALUES (?, ?, ?, ?, ?)`,

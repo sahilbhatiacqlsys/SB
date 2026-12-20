@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db/pool");
-const { formatINR, logActivity } = require("../utils/helpers");
+const { formatINR, formatDateDDMMYYYY, formatDateTimeDDMMYYYY, logActivity } = require("../utils/helpers");
 const { requireAdmin } = require("../middleware/auth");
 const { getOnlineCustomerKeys, isLoggedOutSince } = require("./analytics");
 
@@ -52,7 +52,7 @@ function formatCustomerRow(c, onlineIds = new Set(), onlineEmails = new Set(), a
     phone: c.phone || "",
     city: c.city || "",
     location: c.location || `${c.city || ""}, IN`,
-    joinedDate: c.joined_date || "",
+    joinedDate: c.created_at ? formatDateTimeDDMMYYYY(c.created_at) : (c.joined_date || ""),
     ordersCount: metrics.ordersCount,
     totalSpent: formatINR(metrics.totalSpent),
     numericTotalSpent: metrics.totalSpent,
@@ -122,7 +122,7 @@ router.get("/:id", async (req, res) => {
         items: o.items_summary,
         amount: formatINR(o.amount),
         status: o.status,
-        date: o.order_date ? new Date(o.order_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "",
+        date: o.created_at ? formatDateTimeDDMMYYYY(o.created_at) : (o.order_date ? formatDateDDMMYYYY(o.order_date) : ""),
       })),
     });
   } catch (err) {

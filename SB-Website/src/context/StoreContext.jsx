@@ -1,8 +1,9 @@
 // src/context/StoreContext.jsx
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { PRODUCTS as DEFAULT_PRODUCTS, CATEGORIES as DEFAULT_CATEGORIES, ACTIVE_COUPONS, INITIAL_USER_ORDERS, INITIAL_USER_QUERIES } from "../data/storeData";
 import { apiFetch, API_BASE } from "../api/client";
 import { formatINR } from "../utils/currency";
+import { formatDateTimeDDMMYYYY } from "../utils/dateFormat";
 
 const StoreContext = createContext(null);
 
@@ -333,10 +334,12 @@ export function StoreProvider({ children }) {
 
   // Toast notifications state
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
   const showToast = (message, type = "success") => {
     setToast({ message, type, id: Date.now() });
-    setTimeout(() => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
       setToast(null);
     }, 3500);
   };
@@ -397,7 +400,9 @@ export function StoreProvider({ children }) {
                 const merged = [...savedUserCart];
                 prev.forEach((item) => {
                   const idx = merged.findIndex(
-                    (m) => m.id === item.id && m.selectedVariant === item.selectedVariant
+                    (m) =>
+                      String(m?.product?.id) === String(item?.product?.id) &&
+                      (m.selectedVariant || "") === (item.selectedVariant || "")
                   );
                   if (idx >= 0) {
                     merged[idx] = { ...merged[idx], quantity: merged[idx].quantity + item.quantity };
@@ -527,6 +532,7 @@ export function StoreProvider({ children }) {
   };
 
   // Sync to local storage & MySQL guest persistence
+  const guestCartSyncTimerRef = useRef(null);
   useEffect(() => {
     const compactCart = compactCartForStorage(cart);
     safeSetStorage("sb_cart", compactCart);
@@ -534,11 +540,17 @@ export function StoreProvider({ children }) {
     if (uKey) {
       safeSetStorage(`sb_user_cart_${uKey}`, compactCart);
     } else if (guestHydrated && !user) {
-      apiFetch(`/guest/${encodeURIComponent(guestId)}/cart`, {
-        method: "PUT",
-        body: JSON.stringify({ items: cart }),
-      }).catch(() => { });
+      if (guestCartSyncTimerRef.current) clearTimeout(guestCartSyncTimerRef.current);
+      guestCartSyncTimerRef.current = setTimeout(() => {
+        apiFetch(`/guest/${encodeURIComponent(guestId)}/cart`, {
+          method: "PUT",
+          body: JSON.stringify({ items: cart }),
+        }).catch(() => { });
+      }, 150);
     }
+    return () => {
+      if (guestCartSyncTimerRef.current) clearTimeout(guestCartSyncTimerRef.current);
+    };
   }, [cart, guestHydrated, user, guestId]);
 
   useEffect(() => {
@@ -603,7 +615,7 @@ export function StoreProvider({ children }) {
 
   // Cart operations
   const addToCart = (product, quantity = 1, options = {}) => {
-    if (!product || !product.id) return;
+    if (!product || !product.id) return false;
     const liveProduct = products.find((p) => String(p.id) === String(product.id)) || product;
     const defaultVariantObj =
       Array.isArray(liveProduct?.colorVariants) && liveProduct.colorVariants.length > 0
@@ -626,18 +638,20 @@ export function StoreProvider({ children }) {
 
     if (maxStock <= 0) {
       showToast("Sorry, this item is currently out of stock.", "error");
-      return;
+      return false;
     }
     if (currentQty >= maxStock) {
       showToast(`Only ${maxStock} left in stock — maximum limit reached in your cart.`, "error");
-      return;
+      return false;
     }
 
     const allowedAddQty = Math.min(quantity, maxStock - currentQty);
 
     setCart((prevCart) => {
       const existingIndex = prevCart.findIndex(
-        (item) => item?.product?.id === product.id && (item.selectedVariant || "") === targetVariant
+        (item) =>
+          String(item?.product?.id) === String(product.id) &&
+          (item.selectedVariant || "") === targetVariant
       );
       if (existingIndex > -1) {
         const updated = [...prevCart];
@@ -652,14 +666,8 @@ export function StoreProvider({ children }) {
       return [...prevCart, { product: resolvedProduct, quantity: allowedAddQty, ...options, selectedVariant: targetVariant }];
     });
 
-    const shortName =
-      product.name && product.name.length > 32
-        ? `${product.name.slice(0, 32).trim()}...`
-        : product.name || "Item";
     if (allowedAddQty < quantity) {
       showToast(`Only ${maxStock} available in stock. Cart updated to ${maxStock}.`);
-    } else {
-      showToast(`Added "${shortName}" to your cart ✨`);
     }
 
     // Track Add to Cart live in Website Tracking (backend ignores if tracking is OFF)
@@ -686,10 +694,11 @@ export function StoreProvider({ children }) {
     } catch {
       // ignore tracking errors
     }
+    return true;
   };
 
   const isSameCartItem = (item, productId, selectedVariant) =>
-    item?.product?.id === productId &&
+    String(item?.product?.id) === String(productId) &&
     (selectedVariant === undefined || (item.selectedVariant || "") === (selectedVariant || ""));
 
   const removeFromCart = (productId, selectedVariant) => {
@@ -931,7 +940,7 @@ export function StoreProvider({ children }) {
     } catch {
       const newOrder = {
         id: `#ORD-${Math.floor(1000 + Math.random() * 9000)}`,
-        date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+        date: formatDateTimeDDMMYYYY(),
         status: "Order Placed",
         statusStep: 1,
         carrier: "",
@@ -1036,8 +1045,8 @@ export function StoreProvider({ children }) {
       phone: formattedPhone,
       subject: finalSubject,
       status: "New",
-      date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-      messages: [{ sender: "user", text: message, time: "Just now" }]
+      date: formatDateTimeDDMMYYYY(),
+      messages: [{ sender: "user", text: message, time: formatDateTimeDDMMYYYY() }]
     };
 
     setQueries((prev) => [newQuery, ...prev]);

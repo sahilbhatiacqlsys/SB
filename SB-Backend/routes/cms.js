@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db/pool");
-const { formatINR, logActivity } = require("../utils/helpers");
+const { formatINR, formatDateTimeDDMMYYYY, logActivity } = require("../utils/helpers");
 
 const router = express.Router();
 
@@ -28,7 +28,7 @@ router.get("/cms", async (req, res) => {
 router.put("/cms/:id", async (req, res) => {
   try {
     const { title, slug, status, summary, content } = req.body;
-    const nowLabel = `Today, ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    const nowLabel = formatDateTimeDDMMYYYY();
     await pool.query(
       `UPDATE cms_pages SET title = COALESCE(?, title), slug = COALESCE(?, slug), status = COALESCE(?, status), summary = COALESCE(?, summary), content = COALESCE(?, content), updated_at_label = ? WHERE id = ?`,
       [
@@ -87,7 +87,7 @@ router.get("/notifications", async (req, res) => {
       target: n.target_audience,
       targetRoute: n.target_route,
       targetUserIds: parseTargetUserIds(n.target_user_ids),
-      sentAt: n.sent_at,
+      sentAt: n.created_at ? formatDateTimeDDMMYYYY(n.created_at) : n.sent_at,
       sentCount: Number(n.sent_count || 0),
       clickCount: Number(n.click_count || 0),
       openRate: n.open_rate,
@@ -154,7 +154,7 @@ router.post("/notifications", async (req, res) => {
     const { title, message, type, target, targetRoute, sentCount: requestedCount, targetUserIds } = req.body;
     if (!title || !message) return res.status(400).json({ error: "Title and message required" });
     const id = `NOTIF-${Math.floor(110 + Math.random() * 880)}`;
-    const sentAt = `Today, ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    const sentAt = formatDateTimeDDMMYYYY();
     const targetLabel = target || "All Users";
     const normalizedIds = Array.isArray(targetUserIds)
       ? targetUserIds.map((x) => String(x)).filter(Boolean)

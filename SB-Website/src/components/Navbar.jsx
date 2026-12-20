@@ -737,6 +737,7 @@ export default function Navbar() {
             {/* Cart with Live Count Badge */}
             <Link
               to="/cart"
+              data-cart-target="true"
               className="nav-icon-btn"
               style={{
                 position: "relative",

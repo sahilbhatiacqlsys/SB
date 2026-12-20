@@ -77,6 +77,7 @@ function ToastContainer() {
         bottom: "30px",
         right: "30px",
         zIndex: 9999,
+        pointerEvents: "none",
         background: "rgba(28, 28, 30, 0.88)",
         backdropFilter: "saturate(180%) blur(20px)",
         WebkitBackdropFilter: "saturate(180%) blur(20px)",

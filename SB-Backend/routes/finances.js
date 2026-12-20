@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db/pool");
-const { formatINR, getTodayFormatted, logActivity } = require("../utils/helpers");
+const { formatINR, formatDateTimeDDMMYYYY, getTodayFormatted, logActivity } = require("../utils/helpers");
 
 const router = express.Router();
 
@@ -20,7 +20,7 @@ router.get("/finances", async (req, res) => {
         const net = Number(t.net);
         return {
           id: t.id,
-          date: t.date_label,
+          date: t.created_at ? formatDateTimeDDMMYYYY(t.created_at) : t.date_label,
           rawDate: t.raw_date ? formatLocalYMD(t.raw_date) : "",
           type: t.type,
           title: t.title,
@@ -121,7 +121,8 @@ router.post("/finances", async (req, res) => {
   try {
     const { type, title, amount, fee, channel, status } = req.body;
     const id = `TXN-${Math.floor(9100 + Math.random() * 899)}`;
-    const { rawDate, dateLabel } = getTodayFormatted();
+    const { rawDate } = getTodayFormatted();
+    const dateLabel = formatDateTimeDDMMYYYY();
     const numAmt = Number(amount) || 0;
     const numFee = Number(fee) || 0;
     const numNet = numAmt + numFee;
@@ -151,7 +152,7 @@ router.get("/khatabook", async (req, res) => {
     res.json(
       rows.map((k) => ({
         id: k.id,
-        date: k.date_label,
+        date: k.created_at ? formatDateTimeDDMMYYYY(k.created_at) : k.date_label,
         rawDate: k.raw_date ? formatLocalYMD(k.raw_date) : "",
         type: k.type,
         amount: Number(k.amount),
@@ -170,7 +171,8 @@ router.post("/khatabook", async (req, res) => {
     if (!type || !amount) return res.status(400).json({ error: "Type and amount are required" });
 
     const id = `KB-${Math.floor(200 + Math.random() * 799)}`;
-    const { rawDate, dateLabel } = getTodayFormatted();
+    const { rawDate } = getTodayFormatted();
+    const dateLabel = formatDateTimeDDMMYYYY();
 
     await pool.query(
       `INSERT INTO khatabook_transactions (id, date_label, raw_date, type, amount, note) VALUES (?, ?, ?, ?, ?, ?)`,

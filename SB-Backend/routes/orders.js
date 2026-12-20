@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../db/pool");
-const { formatINR, getTodayFormatted, logActivity } = require("../utils/helpers");
+const { formatINR, formatDateDDMMYYYY, formatDateTimeDDMMYYYY, getTodayFormatted, logActivity } = require("../utils/helpers");
 const { requireAdmin } = require("../middleware/auth");
 const { logAnalyticsEvent } = require("./analytics");
 
@@ -44,13 +44,7 @@ function getHistoryStatusLabel(status) {
 }
 
 function formatHistoryDateTime(dateInput = new Date()) {
-  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return formatHistoryDateTime(new Date());
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
-  const timeStr = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-  return `${dd}-${mm}-${yyyy}, ${timeStr}`;
+  return formatDateTimeDDMMYYYY(dateInput);
 }
 
 function parseStatusHistory(o) {
@@ -144,9 +138,11 @@ function formatOrderRow(o, items = [], couponCode = null) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const dateStr = o.order_date ? formatLocalYMD(o.order_date) : getTodayFormatted().rawDate;
-  const displayDate = o.order_date
-    ? new Date(o.order_date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-    : getTodayFormatted().webDateLabel;
+  const displayDate = o.created_at
+    ? formatDateTimeDDMMYYYY(o.created_at)
+    : o.order_date
+      ? formatDateDDMMYYYY(o.order_date)
+      : formatDateTimeDDMMYYYY();
 
   return {
     id: o.id,
@@ -189,6 +185,7 @@ function formatOrderRow(o, items = [], couponCode = null) {
     shippingAddress,
     date: dateStr,
     displayDate,
+    createdAt: o.created_at ? new Date(o.created_at).toISOString() : null,
     orderDateTime: formatHistoryDateTime(o.created_at || o.order_date),
     time: o.time_label && o.time_label !== "Just now" ? o.time_label : formatHistoryDateTime(o.created_at || o.order_date),
     rating: o.rating,
