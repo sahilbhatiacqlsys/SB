@@ -34,6 +34,13 @@ export default function LoginPage() {
   const [pendingNavUrl, setPendingNavUrl] = useState(null);
 
   const otpInputsRef = useRef([]);
+  const passwordInputRef = useRef(null);
+
+  useEffect(() => {
+    if (step === "password") {
+      passwordInputRef.current?.focus();
+    }
+  }, [step]);
 
   useEffect(() => {
     if (user && step !== 3) {
@@ -692,8 +699,10 @@ export default function LoginPage() {
               <div style={{ position: "relative" }}>
                 <Lock size={16} style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", color: "#a78bfa" }} />
                 <input
+                  ref={passwordInputRef}
                   type={showPassword ? "text" : "password"}
                   placeholder="Enter your password"
+                  autoFocus
                   value={loginPassword}
                   onChange={(e) => {
                     setLoginPassword(e.target.value);

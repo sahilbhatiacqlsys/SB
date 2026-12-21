@@ -105,7 +105,7 @@ export default function ProductCard({ product }) {
         style={{
           position: "relative",
           width: "100%",
-          paddingTop: "90%",
+          paddingTop: "75%",
           background: "linear-gradient(180deg, rgba(255, 255, 255, 0.02) 0%, rgba(0, 0, 0, 0.4) 100%)",
           overflow: "hidden"
         }}
@@ -140,7 +140,8 @@ export default function ProductCard({ product }) {
                 left: 0,
                 width: "100%",
                 height: "100%",
-                objectFit: "contain",
+                objectFit: "cover",
+                objectPosition: "center",
                 transition: "transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)"
               }}
               onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.08)")}

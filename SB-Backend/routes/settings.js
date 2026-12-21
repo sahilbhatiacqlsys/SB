@@ -217,21 +217,25 @@ const DEFAULT_HOME_DESIGN = {
   ],
 };
 
-// GET /api/settings/home-design
+// GET /api/settings/home-design (use ?live=1 for published storefront version)
 router.get("/home-design", async (req, res) => {
   try {
-    const saved = await readSetting("homePageDesign", DEFAULT_HOME_DESIGN);
+    const isLive = req.query.live === "1" || req.query.live === "true";
+    const key = isLive ? "homePageDesignPublished" : "homePageDesign";
+    const fallback = isLive ? { items: [], banners: [], sections: [] } : DEFAULT_HOME_DESIGN;
+    const saved = await readSetting(key, fallback);
     res.json({
       items: Array.isArray(saved?.items) ? saved.items : null,
-      banners: Array.isArray(saved?.banners) ? saved.banners : DEFAULT_HOME_DESIGN.banners,
-      sections: Array.isArray(saved?.sections) ? saved.sections : DEFAULT_HOME_DESIGN.sections,
+      banners: Array.isArray(saved?.banners) ? saved.banners : fallback.banners,
+      sections: Array.isArray(saved?.sections) ? saved.sections : fallback.sections,
+      publishedAt: saved?.publishedAt || null,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// PUT /api/settings/home-design
+// PUT /api/settings/home-design (saves Draft)
 router.put("/home-design", async (req, res) => {
   try {
     const { items, banners, sections } = req.body || {};
@@ -242,6 +246,27 @@ router.put("/home-design", async (req, res) => {
     };
     await writeSetting("homePageDesign", payload);
     res.json({ ok: true, ...payload });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/settings/home-design/publish (publishes Draft to Live)
+router.post("/home-design/publish", async (req, res) => {
+  try {
+    const { items, banners, sections } = req.body || {};
+    const draft = Array.isArray(items)
+      ? {
+          items,
+          banners: Array.isArray(banners) ? banners : items.filter((i) => i.kind === "banner"),
+          sections: Array.isArray(sections) ? sections : items.filter((i) => i.kind === "section"),
+        }
+      : await readSetting("homePageDesign", { items: [], banners: [], sections: [] });
+    const publishedAt = new Date().toISOString();
+    const payload = { ...draft, publishedAt };
+    await writeSetting("homePageDesign", draft);
+    await writeSetting("homePageDesignPublished", payload);
+    res.json({ ok: true, publishedAt, ...payload });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
