@@ -1,6 +1,7 @@
 // src/admin/AdminPanel.jsx – Full-page admin panel matching reference design
 import { useState, useRef, useEffect, useCallback, Component } from "react";
 import { formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from "../utils/dateFormat";
+import ExportMenu from "./ExportMenu";
 
 class RouteErrorBoundary extends Component {
   constructor(props) {
@@ -52,6 +53,7 @@ import CouponUsageSubpage from "./CouponUsageSubpage";
 
 import NotificationsSendPage from "./NotificationsSendPage";
 import PageSettingsPage from "./PageSettingsPage";
+import HomePageDesignPage from "./HomePageDesignPage";
 import Pagination, { usePagination } from "./Pagination";
 import AdminQuickTools from "./AdminQuickTools";
 import SendNotificationSubpage from "./SendNotificationSubpage";
@@ -6923,15 +6925,15 @@ export default function AdminPanel() {
             to="/settings"
             title={profileUser.name}
             className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
-            style={{ marginBottom: "0.35rem", gap: "0.65rem" }}
+            style={{ marginBottom: "0.1rem", gap: "0.55rem" }}
           >
             <img
               src={profileUser.avatar}
               alt={profileUser.name}
               style={{
-                width: "26px",
-                height: "26px",
-                minWidth: "26px",
+                width: "22px",
+                height: "22px",
+                minWidth: "22px",
                 borderRadius: "50%",
                 objectFit: "cover",
                 border: "1px solid rgba(167, 139, 250, 0.45)",
@@ -6952,6 +6954,14 @@ export default function AdminPanel() {
             >
               {profileUser.name}
             </span>
+          </NavLink>
+          <NavLink
+            to="/home-design"
+            title="Home Page Design"
+            className={({ isActive }) => `menu-item ${isActive ? "active" : ""}`}
+          >
+            <span className="menu-icon">🏠</span>
+            <span className="menu-text">Home Page Design</span>
           </NavLink>
           <NavLink
             to="/page-settings"
@@ -8354,7 +8364,20 @@ export default function AdminPanel() {
                         <p className="page-subtitle">Track, filter and manage customer orders across all channels</p>
                       </div>
                       <div className="page-actions">
-                        <button className="btn btn-outline">↗ Export</button>
+                        <ExportMenu
+                          title="Orders Report"
+                          filename="orders"
+                          rows={filteredOrders}
+                          columns={[
+                            { label: "Order ID", value: (r) => r.id || "" },
+                            { label: "Customer", value: (r) => r.customer || r.customerName || "" },
+                            { label: "Date", value: (r) => r.date || "" },
+                            { label: "Items", value: (r) => r.items ?? "" },
+                            { label: "Amount", value: (r) => r.amount ?? r.total ?? "" },
+                            { label: "Payment", value: (r) => r.payment || "" },
+                            { label: "Status", value: (r) => r.status || "" },
+                          ]}
+                        />
                       </div>
                     </div>
 
@@ -8905,7 +8928,20 @@ export default function AdminPanel() {
                         <p className="page-subtitle">Manage inventory, pricing and availability across your store</p>
                       </div>
                       <div className="page-actions">
-                        <button className="btn btn-outline">↗ Export</button>
+                        <ExportMenu
+                          title="Products Catalog"
+                          filename="products"
+                          rows={filteredProducts}
+                          columns={[
+                            { label: "ID", value: (r) => r.id || "" },
+                            { label: "Name", value: (r) => r.name || r.title || "" },
+                            { label: "SKU", value: (r) => r.sku || "" },
+                            { label: "Category", value: (r) => r.category || "" },
+                            { label: "Price", value: (r) => r.price ?? "" },
+                            { label: "Stock", value: (r) => r.stock ?? "" },
+                            { label: "Status", value: (r) => r.status || "" },
+                          ]}
+                        />
                         <button
                           className="btn btn-primary"
                           onClick={() => navigate("/products/new")}
@@ -10138,6 +10174,9 @@ export default function AdminPanel() {
                   />
                 }
               />
+
+              {/* ════════ HOME PAGE DESIGN ROUTE ════════ */}
+              <Route path="/home-design" element={<HomePageDesignPage />} />
 
               {/* ════════ CONTENT / CMS ROUTE ════════ */}
               <Route path="/content" element={<ContentCMSPage />} />

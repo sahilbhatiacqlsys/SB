@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { formatINR, formatCurrencyString } from "../utils/currency";
 import Pagination, { usePagination } from "./Pagination";
+import ExportMenu from "./ExportMenu";
 
 const getRelativeDate = (daysAgo) => {
   const date = new Date();
@@ -591,13 +592,20 @@ export default function FinancesPage() {
             <span style={{ fontSize: "1.05rem" }}>📖</span> Khatabook
           </button>
 
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => alert("Exporting Financial Data...")}
-          >
-            ↗ Export
-          </button>
+          <ExportMenu
+            title="Financial Transactions"
+            filename="finances"
+            rows={filteredTxns}
+            columns={[
+              { label: "ID", value: (r) => r.id || "" },
+              { label: "Date", value: (r) => r.date || "" },
+              { label: "Type", value: (r) => r.type || "" },
+              { label: "Category", value: (r) => r.category || "" },
+              { label: "Description", value: (r) => r.description || r.note || r.title || "" },
+              { label: "Amount", value: (r) => r.amount ?? "" },
+              { label: "Status", value: (r) => r.status || "" },
+            ]}
+          />
         </div>
       </div>
 

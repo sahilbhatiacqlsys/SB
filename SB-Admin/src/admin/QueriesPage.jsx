@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { MessageIcon, TrashIcon } from "./ActionIcons";
 import Pagination, { usePagination } from "./Pagination";
+import ExportMenu from "./ExportMenu";
 
 export const INITIAL_QUERIES = [
   {
@@ -232,9 +233,19 @@ export default function QueriesPage({ isLoading = false }) {
           <p className="page-subtitle">View and respond to inquiries, order questions, exchanges, and feedback sent by users</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-outline" onClick={() => alert("Exporting query tickets to CSV...")}>
-            📥 Export CSV
-          </button>
+          <ExportMenu
+            title="User Queries & Support Tickets"
+            filename="queries"
+            rows={filteredQueries}
+            columns={[
+              { label: "Ticket ID", value: (r) => r.id || "" },
+              { label: "Customer", value: (r) => r.customerName || r.name || "" },
+              { label: "Email", value: (r) => r.email || "" },
+              { label: "Subject", value: (r) => r.subject || "" },
+              { label: "Status", value: (r) => r.status || "" },
+              { label: "Date", value: (r) => r.date || r.createdAt || "" },
+            ]}
+          />
         </div>
       </div>
 

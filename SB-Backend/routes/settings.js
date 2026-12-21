@@ -159,4 +159,92 @@ router.put("/", async (req, res) => {
   }
 });
 
+// Default Home Page Design config
+const DEFAULT_HOME_DESIGN = {
+  banners: [
+    {
+      id: "banner-1",
+      imageUrl: "",
+      linkUrl: "/shop",
+      tagText: "NEW SEASON",
+      title: "Discover Everyday Essentials",
+      subtitle: "Curated collections tailored for you",
+      buttonText: "Shop Now",
+      active: true,
+    },
+  ],
+  sections: [
+    {
+      id: "sec-favorites",
+      tagLine: "TOP RATED",
+      title: "Customer Favorites & Top Picks",
+      sourceType: "products",
+      categoryId: "",
+      subCategory: "",
+      productIds: [],
+      active: true,
+    },
+    {
+      id: "sec-music",
+      tagLine: "FEATURED COLLECTION",
+      title: "Electric & Acoustic Collection",
+      sourceType: "category",
+      categoryId: "",
+      subCategory: "",
+      productIds: [],
+      active: true,
+    },
+    {
+      id: "sec-footwear",
+      tagLine: "TRENDING NOW",
+      title: "Footwear & Sneaker Drops",
+      sourceType: "category",
+      categoryId: "",
+      subCategory: "",
+      productIds: [],
+      active: true,
+    },
+    {
+      id: "sec-under-5000",
+      tagLine: "POCKET FRIENDLY PICKS",
+      title: "Under ₹5,000 Everyday Essentials",
+      sourceType: "products",
+      categoryId: "",
+      subCategory: "",
+      productIds: [],
+      active: true,
+    },
+  ],
+};
+
+// GET /api/settings/home-design
+router.get("/home-design", async (req, res) => {
+  try {
+    const saved = await readSetting("homePageDesign", DEFAULT_HOME_DESIGN);
+    res.json({
+      items: Array.isArray(saved?.items) ? saved.items : null,
+      banners: Array.isArray(saved?.banners) ? saved.banners : DEFAULT_HOME_DESIGN.banners,
+      sections: Array.isArray(saved?.sections) ? saved.sections : DEFAULT_HOME_DESIGN.sections,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/settings/home-design
+router.put("/home-design", async (req, res) => {
+  try {
+    const { items, banners, sections } = req.body || {};
+    const payload = {
+      items: Array.isArray(items) ? items : [],
+      banners: Array.isArray(banners) ? banners : [],
+      sections: Array.isArray(sections) ? sections : [],
+    };
+    await writeSetting("homePageDesign", payload);
+    res.json({ ok: true, ...payload });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 module.exports = router;

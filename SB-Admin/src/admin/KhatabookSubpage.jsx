@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../api/client";
 import { formatINR, formatAmountNumber, sanitizeDecimalInput, formatDecimalOnBlur } from "../utils/currency";
 import Pagination, { usePagination } from "./Pagination";
+import ExportMenu from "./ExportMenu";
 
 const TIME_FILTER_OPTIONS = [
   { id: "today", label: "Today" },
@@ -392,13 +393,19 @@ export default function KhatabookSubpage() {
           >
             <span style={{ fontSize: "1.1rem", lineHeight: 1 }}>+</span> Add New Transaction
           </button>
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => alert("Exporting Khatabook Statement (PDF / Excel)...")}
-          >
-            ↗ Export
-          </button>
+          <ExportMenu
+            title="Khatabook Statement"
+            filename="khatabook"
+            rows={filteredTransactions}
+            columns={[
+              { label: "ID", value: (r) => r.id || "" },
+              { label: "Date", value: (r) => r.date || "" },
+              { label: "Party / Title", value: (r) => r.partyName || r.party || r.name || r.title || "" },
+              { label: "Type", value: (r) => r.type || "" },
+              { label: "Amount", value: (r) => r.amount ?? "" },
+              { label: "Note", value: (r) => r.note || r.description || "" },
+            ]}
+          />
         </div>
       </div>
 

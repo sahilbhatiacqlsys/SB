@@ -5,6 +5,7 @@ import { apiFetch } from "../api/client";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 import { EyeIcon, TrashIcon } from "./ActionIcons";
 import Pagination, { usePagination } from "./Pagination";
+import ExportMenu from "./ExportMenu";
 
 // Mock customer data
 export const INITIAL_CUSTOMERS = [
@@ -185,9 +186,20 @@ export default function CustomersPage({ customers = INITIAL_CUSTOMERS, setCustom
           <p className="page-subtitle">Manage customer profiles, contact info, and purchase histories</p>
         </div>
         <div className="page-actions">
-          <button className="btn btn-outline" onClick={() => alert("Exporting customer dataset (CSV)...")}>
-            📥 Export CSV
-          </button>
+          <ExportMenu
+            title="Customers Directory"
+            filename="customers"
+            rows={filteredCustomers}
+            columns={[
+              { label: "ID", value: (r) => r.id || "" },
+              { label: "Name", value: (r) => r.name || "" },
+              { label: "Email", value: (r) => r.email || "" },
+              { label: "Phone", value: (r) => r.phone || "" },
+              { label: "Orders", value: (r) => r.ordersCount ?? r.orders ?? r.orderCount ?? 0 },
+              { label: "Total Spent", value: (r) => r.totalSpent ?? r.spent ?? "" },
+              { label: "Status", value: (r) => r.status || "" },
+            ]}
+          />
         </div>
       </div>
 

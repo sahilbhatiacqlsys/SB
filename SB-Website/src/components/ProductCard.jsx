@@ -1,5 +1,5 @@
 // src/components/ProductCard.jsx
-import React, { useRef } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import { wrapTooltip } from "../utils/wrapTooltip";
 import { Link } from "react-router-dom";
 import { useStore } from "../context/StoreContext";
@@ -11,7 +11,40 @@ import { formatINR } from "../utils/currency";
 export default function ProductCard({ product }) {
   const { cart, wishlist, toggleWishlist, addToCart, updateQuantity, getAvailableStock } = useStore();
   const imgRef = useRef(null);
+  const touchStartX = useRef(null);
   const isWishlisted = wishlist.includes(product.id);
+  const [isHovered, setIsHovered] = useState(false);
+  const [mediaIdx, setMediaIdx] = useState(0);
+
+  const mediaList = useMemo(() => {
+    const list = [];
+    const pushUnique = (url, type) => {
+      if (!url || list.some((m) => m.url === url)) return;
+      const isVideo =
+        type === "video" ||
+        String(url).startsWith("data:video/") ||
+        /\.(mp4|webm|ogg)(\?|$)/i.test(String(url));
+      list.push({ url, isVideo });
+    };
+    if (Array.isArray(product?.mediaFiles)) {
+      product.mediaFiles.forEach((m) => {
+        if (typeof m === "string") pushUnique(m);
+        else if (m && (m.url || m.src)) pushUnique(m.url || m.src, m.type || m.mediaType);
+      });
+    }
+    pushUnique(product?.img);
+    return list;
+  }, [product?.mediaFiles, product?.img]);
+
+  useEffect(() => {
+    if (!isHovered || mediaList.length <= 1) return;
+    const timer = setInterval(() => {
+      setMediaIdx((prev) => (prev + 1) % mediaList.length);
+    }, 1600);
+    return () => clearInterval(timer);
+  }, [isHovered, mediaList.length]);
+
+  const currentMedia = mediaList[mediaIdx % Math.max(mediaList.length, 1)] || { url: product.img, isVideo: false };
 
   const defaultVariantObj =
     Array.isArray(product?.colorVariants) && product.colorVariants.length > 0
@@ -41,11 +74,14 @@ export default function ProductCard({ product }) {
         transition: "transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease, border-color 0.4s ease"
       }}
       onMouseEnter={(e) => {
+        setIsHovered(true);
         e.currentTarget.style.transform = "perspective(1000px) translateY(-10px) rotateX(3deg) scale(1.02)";
         e.currentTarget.style.boxShadow = "0 30px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(139, 92, 246, 0.4)";
         e.currentTarget.style.borderColor = "rgba(139, 92, 246, 0.6)";
       }}
       onMouseLeave={(e) => {
+        setIsHovered(false);
+        setMediaIdx(0);
         e.currentTarget.style.transform = "perspective(1000px) translateY(0) rotateX(0deg) scale(1)";
         e.currentTarget.style.boxShadow = "var(--shadow-md)";
         e.currentTarget.style.borderColor = "var(--border)";
@@ -53,6 +89,19 @@ export default function ProductCard({ product }) {
     >
       {/* Product Image Area with Badges & Wishlist Trigger */}
       <div
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches?.[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current == null || mediaList.length <= 1) return;
+          const endX = e.changedTouches?.[0]?.clientX ?? touchStartX.current;
+          const delta = touchStartX.current - endX;
+          touchStartX.current = null;
+          if (Math.abs(delta) < 35) return;
+          setMediaIdx((prev) =>
+            delta > 0 ? (prev + 1) % mediaList.length : (prev - 1 + mediaList.length) % mediaList.length
+          );
+        }}
         style={{
           position: "relative",
           width: "100%",
@@ -62,24 +111,84 @@ export default function ProductCard({ product }) {
         }}
       >
         <Link to={`/product/${product.id}`} style={{ display: "block" }}>
-          <img
-            ref={imgRef}
-            src={product.img}
-            alt={product.name}
-            loading="lazy"
+          {currentMedia.isVideo ? (
+            <video
+              key={currentMedia.url}
+              src={currentMedia.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+              }}
+            />
+          ) : (
+            <img
+              ref={imgRef}
+              src={currentMedia.url}
+              alt={product.name}
+              loading="lazy"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                width: "100%",
+                height: "100%",
+                objectFit: "contain",
+                transition: "transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)"
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.08)")}
+              onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+            />
+          )}
+        </Link>
+
+        {mediaList.length > 1 && (
+          <div
             style={{
               position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-              transition: "transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)"
+              bottom: "10px",
+              left: "50%",
+              transform: "translateX(-50%)",
+              display: "flex",
+              gap: "5px",
+              padding: "4px 8px",
+              borderRadius: "999px",
+              background: "rgba(10, 13, 24, 0.65)",
+              backdropFilter: "blur(6px)",
+              zIndex: 3,
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.08)")}
-            onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
-          />
-        </Link>
+          >
+            {mediaList.map((m, mi) => (
+              <button
+                key={mi}
+                type="button"
+                aria-label={`View media ${mi + 1}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setMediaIdx(mi);
+                }}
+                style={{
+                  width: mi === mediaIdx ? "16px" : "6px",
+                  height: "6px",
+                  borderRadius: "999px",
+                  border: "none",
+                  cursor: "pointer",
+                  padding: 0,
+                  background: mi === mediaIdx ? "#a78bfa" : "rgba(255, 255, 255, 0.5)",
+                  transition: "all 0.2s ease",
+                }}
+              />
+            ))}
+          </div>
+        )}
 
         {/* Floating Badges */}
         <div
