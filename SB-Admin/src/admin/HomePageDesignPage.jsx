@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { ArrowRight, Sparkles, Zap, Star, CheckCircle2, ChevronLeft, ChevronRight, Monitor, Tablet, Smartphone, Copy, Check } from "lucide-react";
 import { apiFetch } from "../api/client";
 import DeleteConfirmModal from "./DeleteConfirmModal";
 
@@ -36,6 +37,8 @@ function PreviewProductCard({ p }) {
   const price = Number(p.price || 0);
   const orig = Number(p.originalPrice || 0);
   const discountPct = orig > price && price > 0 ? Math.round(((orig - price) / orig) * 100) : 0;
+  const ratingVal = Number(p.rating || 0);
+  const reviewsCount = Number(p.reviewsCount || 0);
 
   return (
     <div
@@ -124,14 +127,18 @@ function PreviewProductCard({ p }) {
           {p.badge && (
             <span
               style={{
-                background: "rgba(59,130,246,0.9)",
-                color: "#fff",
+                background: "rgba(10, 14, 24, 0.84)",
+                border: "1px solid rgba(255, 255, 255, 0.16)",
+                backdropFilter: "blur(8px)",
+                WebkitBackdropFilter: "blur(8px)",
+                color: "#f8fafc",
                 fontSize: "0.62rem",
-                fontWeight: 800,
-                padding: "0.18rem 0.5rem",
+                fontWeight: 700,
+                padding: "0.2rem 0.55rem",
                 borderRadius: "999px",
                 letterSpacing: "0.4px",
                 textTransform: "uppercase",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.35)",
               }}
             >
               {p.badge}
@@ -140,13 +147,14 @@ function PreviewProductCard({ p }) {
           {discountPct > 0 && (
             <span
               style={{
-                background: "rgba(34,197,94,0.22)",
-                border: "1px solid rgba(34,197,94,0.45)",
-                color: "#4ade80",
+                background: "#059669",
+                border: "1px solid rgba(255, 255, 255, 0.16)",
+                color: "#ffffff",
                 fontSize: "0.62rem",
                 fontWeight: 800,
-                padding: "0.16rem 0.48rem",
+                padding: "0.18rem 0.52rem",
                 borderRadius: "999px",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
               }}
             >
               -{discountPct}% OFF
@@ -162,12 +170,15 @@ function PreviewProductCard({ p }) {
             width: "28px",
             height: "28px",
             borderRadius: "50%",
-            background: "rgba(0,0,0,0.55)",
+            background: "rgba(10, 14, 24, 0.82)",
+            backdropFilter: "blur(8px)",
+            WebkitBackdropFilter: "blur(8px)",
             border: "1px solid rgba(255,255,255,0.18)",
-            color: "#fff",
+            color: "#f8fafc",
             fontSize: "0.85rem",
             display: "grid",
             placeItems: "center",
+            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
           }}
         >
           ♡
@@ -236,12 +247,16 @@ function PreviewProductCard({ p }) {
             {p.category || "Category"}
             {p.subCategory ? ` › ${p.subCategory}` : ""}
           </span>
-          <span style={{ color: "#fbbf24", fontWeight: 700, whiteSpace: "nowrap" }}>
-            ★ {Number(p.rating || 0)}{" "}
-            <span style={{ color: "#9ca3af", fontWeight: 400 }}>
-              ({Number(p.reviewsCount || 0)})
+          {ratingVal > 0 && (
+            <span style={{ color: "#fbbf24", fontWeight: 700, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+              ★ {ratingVal}{" "}
+              {reviewsCount > 0 && (
+                <span style={{ color: "#9ca3af", fontWeight: 400 }}>
+                  ({reviewsCount})
+                </span>
+              )}
             </span>
-          </span>
+          )}
         </div>
 
         <div
@@ -262,11 +277,11 @@ function PreviewProductCard({ p }) {
         </div>
 
         <div style={{ display: "flex", alignItems: "baseline", gap: "0.45rem", marginBottom: "0.7rem", marginTop: "auto" }}>
-          <span style={{ fontSize: "0.95rem", fontWeight: 800, color: "#fff" }}>
+          <span style={{ fontSize: "0.98rem", fontWeight: 800, color: "#fff", fontVariantNumeric: "tabular-nums" }}>
             ₹{price.toLocaleString("en-IN")}
           </span>
           {orig > price && (
-            <span style={{ fontSize: "0.74rem", color: "#6b7280", textDecoration: "line-through" }}>
+            <span style={{ fontSize: "0.74rem", color: "#94a3b8", textDecoration: "line-through", fontVariantNumeric: "tabular-nums" }}>
               ₹{orig.toLocaleString("en-IN")}
             </span>
           )}
@@ -291,71 +306,6 @@ function PreviewProductCard({ p }) {
           🛍️ Add to Cart
         </div>
       </div>
-      <DeleteConfirmModal
-        isOpen={Boolean(deleteTarget)}
-        title={deleteTarget?.type === "slide" ? "Delete Slide?" : "Delete Block?"}
-        itemLabel={deleteTarget?.label || ""}
-        description="This action cannot be undone after saving."
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={confirmDelete}
-      />
-
-      {pendingLeaveTarget && (
-        <div
-          onClick={() => setPendingLeaveTarget(null)}
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(6, 8, 16, 0.78)",
-            backdropFilter: "blur(6px)",
-            zIndex: 10001,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "1rem",
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: "440px",
-              background: "#121625",
-              border: "1px solid rgba(251, 191, 36, 0.4)",
-              borderRadius: "16px",
-              padding: "1.75rem",
-              textAlign: "center",
-              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
-            }}
-          >
-            <div style={{ fontSize: "1.9rem", marginBottom: "0.75rem" }}>⚠️</div>
-            <h3 style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff", marginBottom: "0.5rem" }}>
-              Unsaved Changes
-            </h3>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", lineHeight: 1.5, marginBottom: "1.5rem" }}>
-              You have unsaved changes in <strong>Home Page Design</strong>. Do you want to save your draft before leaving?
-            </p>
-            <div style={{ display: "flex", gap: "0.6rem", justifyContent: "center", flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="btn btn-outline"
-                style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.45)" }}
-                onClick={proceedPendingLeave}
-              >
-                Leave
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={saving}
-                onClick={handleSaveAndLeave}
-              >
-                {saving ? "Saving..." : "💾 Save & Leave"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -423,6 +373,22 @@ const createCategoriesBlock = () => ({
   active: true,
 });
 
+const createCouponBlock = () => ({
+  id: makeId("coupon"),
+  kind: "coupon",
+  tagLine: "",
+  heading: "",
+  description: "",
+  couponCode: "",
+  buttonText: "",
+  buttonLink: "",
+  feature1Title: "",
+  feature1Desc: "",
+  feature2Title: "",
+  feature2Desc: "",
+  active: true,
+});
+
 function normalizeLoadedItems(designRes) {
   if (Array.isArray(designRes?.items) && designRes.items.length > 0) {
     return designRes.items.map((item) => {
@@ -430,16 +396,16 @@ function normalizeLoadedItems(designRes) {
         const slides = Array.isArray(item.slides) && item.slides.length > 0
           ? item.slides
           : [
-              {
-                id: makeId("slide"),
-                imageUrl: item.imageUrl || "",
-                linkUrl: item.linkUrl || "",
-                tagText: item.tagText || "",
-                title: item.title || "",
-                subtitle: item.subtitle || "",
-                buttonText: item.buttonText || "",
-              },
-            ];
+            {
+              id: makeId("slide"),
+              imageUrl: item.imageUrl || "",
+              linkUrl: item.linkUrl || "",
+              tagText: item.tagText || "",
+              title: item.title || "",
+              subtitle: item.subtitle || "",
+              buttonText: item.buttonText || "",
+            },
+          ];
         return { ...item, slides };
       }
       if (item.kind === "text") {
@@ -447,6 +413,9 @@ function normalizeLoadedItems(designRes) {
       }
       if (item.kind === "categories") {
         return { ...item, kind: "categories" };
+      }
+      if (item.kind === "coupon") {
+        return { ...item, kind: "coupon" };
       }
       return { ...item, kind: "section" };
     });
@@ -463,16 +432,16 @@ function normalizeLoadedItems(designRes) {
         slides: Array.isArray(b.slides) && b.slides.length > 0
           ? b.slides
           : [
-              {
-                id: makeId("slide"),
-                imageUrl: b.imageUrl || "",
-                linkUrl: b.linkUrl || "",
-                tagText: b.tagText || "",
-                title: b.title || "",
-                subtitle: b.subtitle || "",
-                buttonText: b.buttonText || "",
-              },
-            ],
+            {
+              id: makeId("slide"),
+              imageUrl: b.imageUrl || "",
+              linkUrl: b.linkUrl || "",
+              tagText: b.tagText || "",
+              title: b.title || "",
+              subtitle: b.subtitle || "",
+              buttonText: b.buttonText || "",
+            },
+          ],
       });
     });
   }
@@ -495,6 +464,29 @@ export default function HomePageDesignPage() {
   const [productSearches, setProductSearches] = useState({});
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewSlides, setPreviewSlides] = useState({});
+  const [previewDevice, setPreviewDevice] = useState("desktop");
+  const previewBannerTouchX = useRef({});
+  const previewStripRefs = useRef({});
+  const [previewStripScrollState, setPreviewStripScrollState] = useState({});
+  const [copiedCouponId, setCopiedCouponId] = useState(null);
+
+  const handleCopyCoupon = (id, code) => {
+    if (!code) return;
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopiedCouponId(id);
+    setTimeout(() => setCopiedCouponId((cur) => (cur === id ? null : cur)), 2000);
+  };
+
+  const syncPreviewStripScroll = (id, el) => {
+    if (!el) return;
+    const canLeft = el.scrollLeft > 2;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setPreviewStripScrollState((prev) => {
+      const cur = prev[id];
+      if (cur && cur.canLeft === canLeft && cur.canRight === canRight) return prev;
+      return { ...prev, [id]: { canLeft, canRight } };
+    });
+  };
   const [collapsedIds, setCollapsedIds] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [expandedPreviewSections, setExpandedPreviewSections] = useState({});
@@ -558,19 +550,19 @@ export default function HomePageDesignPage() {
         const prodList = Array.isArray(prodRes)
           ? prodRes
           : Array.isArray(prodRes?.products)
-          ? prodRes.products
-          : Array.isArray(prodRes?.data)
-          ? prodRes.data
-          : [];
+            ? prodRes.products
+            : Array.isArray(prodRes?.data)
+              ? prodRes.data
+              : [];
         setProducts(prodList);
 
         const catList = Array.isArray(catRes)
           ? catRes
           : Array.isArray(catRes?.categories)
-          ? catRes.categories
-          : Array.isArray(catRes?.data)
-          ? catRes.data
-          : [];
+            ? catRes.categories
+            : Array.isArray(catRes?.data)
+              ? catRes.data
+              : [];
         setCategories(catList);
       } catch (err) {
         if (active) showToast(err.message || "Failed to load home page design", "error");
@@ -630,6 +622,31 @@ export default function HomePageDesignPage() {
           nextFieldErrors[`${item.id}:heading`] = msg;
           invalidIds[item.id] = true;
         }
+      } else if (item.kind === "coupon") {
+        const requiredCouponFields = [
+          ["tagLine", "Tag Line"],
+          ["heading", "Heading"],
+          ["couponCode", "Coupon Code"],
+          ["description", "Description"],
+          ["buttonText", "Button Text"],
+          ["buttonLink", "Button Link"],
+          ["feature1Title", "Feature 1 Title"],
+          ["feature1Desc", "Feature 1 Subtitle"],
+        ];
+        requiredCouponFields.forEach(([key, fieldLabel]) => {
+          const val = String(item[key] || "").trim();
+          if (!val) {
+            const msg = `${fieldLabel} is required.`;
+            errs.push(`Coupon Ads #${idx + 1}: ${msg}`);
+            nextFieldErrors[`${item.id}:${key}`] = msg;
+            invalidIds[item.id] = true;
+          } else if (key === "buttonLink" && !/^(\/|https?:\/\/|www\.)/i.test(val)) {
+            const msg = 'Must start with "/", "http://", "https://", or "www.".';
+            errs.push(`Coupon Ads #${idx + 1}, Button Link: ${msg}`);
+            nextFieldErrors[`${item.id}:buttonLink`] = msg;
+            invalidIds[item.id] = true;
+          }
+        });
       } else {
         if (!String(item.title || "").trim()) {
           const msg = "Section Title is required.";
@@ -786,6 +803,7 @@ export default function HomePageDesignPage() {
   const addSection = () => setItems((prev) => [...prev, createSectionBlock()]);
   const addTextField = () => setItems((prev) => [...prev, createTextFieldBlock()]);
   const addCategories = () => setItems((prev) => [...prev, createCategoriesBlock()]);
+  const addCoupon = () => setItems((prev) => [...prev, createCouponBlock()]);
 
   const updateItem = (id, patch) => {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
@@ -839,11 +857,11 @@ export default function HomePageDesignPage() {
       prev.map((it) =>
         it.id === bannerId
           ? {
-              ...it,
-              slides: (it.slides || []).map((sl) =>
-                sl.id === slideId ? { ...sl, ...patch } : sl
-              ),
-            }
+            ...it,
+            slides: (it.slides || []).map((sl) =>
+              sl.id === slideId ? { ...sl, ...patch } : sl
+            ),
+          }
           : it
       )
     );
@@ -913,44 +931,66 @@ export default function HomePageDesignPage() {
   return (
     <div className="page-container">
       {/* Header */}
-      <div className="page-header">
-        <div className="page-header-left">
-          <h1 className="page-title">Home Page Design</h1>
-          <p className="page-subtitle">
-            Combine banners (single or multi-slide) and product/category sections in any order
-          </p>
+      <div className="page-header" style={{ flexDirection: "column", alignItems: "stretch", gap: "0.9rem" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.75rem" }}>
+          <div className="page-header-left">
+            <h1 className="page-title">Home Page Design</h1>
+            <p className="page-subtitle">
+              Combine banners (single or multi-slide) and product/category sections in any order
+            </p>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => setPreviewOpen(true)}
+            >
+              👁️ Preview Draft
+            </button>
+            <button type="button" className="btn btn-outline" onClick={handleSave} disabled={saving || publishing}>
+              {saving ? "Saving..." : "💾 Save Changes"}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ background: "linear-gradient(135deg, #10b981, #059669)", borderColor: "#10b981" }}
+              onClick={handlePublish}
+              disabled={publishing || saving}
+            >
+              {publishing ? "Publishing..." : "🚀 Publish"}
+            </button>
+          </div>
         </div>
-        <div className="page-actions">
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={() => setPreviewOpen(true)}
-          >
-            👁️ Preview Draft
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            flexWrap: "wrap",
+            padding: "0.6rem 0.85rem",
+            borderRadius: "var(--radius-md)",
+            background: "rgba(255, 255, 255, 0.03)",
+            border: "1px solid rgba(255, 255, 255, 0.08)",
+          }}
+        >
+          <span style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)", marginRight: "0.25rem" }}>
+            Add Block:
+          </span>
+          <button type="button" className="btn btn-outline" style={{ padding: "0.4rem 0.8rem", fontSize: "0.82rem" }} onClick={addBanner}>
+            + Banner
           </button>
-          <button type="button" className="btn btn-outline" onClick={addBanner}>
-            + Add Banner
+          <button type="button" className="btn btn-outline" style={{ padding: "0.4rem 0.8rem", fontSize: "0.82rem" }} onClick={addTextField}>
+            + Section with Data
           </button>
-          <button type="button" className="btn btn-outline" onClick={addTextField}>
-            + Add Section with Data
+          <button type="button" className="btn btn-outline" style={{ padding: "0.4rem 0.8rem", fontSize: "0.82rem" }} onClick={addCategories}>
+            + Categories
           </button>
-          <button type="button" className="btn btn-outline" onClick={addCategories}>
-            + Add Categories
+          <button type="button" className="btn btn-outline" style={{ padding: "0.4rem 0.8rem", fontSize: "0.82rem" }} onClick={addCoupon}>
+            + Coupon Ads
           </button>
-          <button type="button" className="btn btn-outline" onClick={addSection}>
-            + Add Section with Product
-          </button>
-          <button type="button" className="btn btn-outline" onClick={handleSave} disabled={saving || publishing}>
-            {saving ? "Saving..." : "💾 Save Changes"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            style={{ background: "linear-gradient(135deg, #10b981, #059669)", borderColor: "#10b981" }}
-            onClick={handlePublish}
-            disabled={publishing || saving}
-          >
-            {publishing ? "Publishing..." : "🚀 Publish"}
+          <button type="button" className="btn btn-outline" style={{ padding: "0.4rem 0.8rem", fontSize: "0.82rem" }} onClick={addSection}>
+            + Section with Product
           </button>
         </div>
       </div>
@@ -990,13 +1030,14 @@ export default function HomePageDesignPage() {
             const isBanner = item.kind === "banner";
             const isText = item.kind === "text";
             const isCats = item.kind === "categories";
+            const isCoupon = item.kind === "coupon";
             const isCollapsed = Boolean(collapsedIds[item.id]);
             return (
               <div
                 key={item.id}
                 style={{
                   border: "1px solid var(--border)",
-                  borderLeft: `3px solid ${isBanner ? "#38bdf8" : isText ? "#34d399" : isCats ? "#60a5fa" : "#a78bfa"}`,
+                  borderLeft: `3px solid ${isBanner ? "#38bdf8" : isText ? "#34d399" : isCats ? "#60a5fa" : isCoupon ? "#22c55e" : "#a78bfa"}`,
                   borderRadius: "var(--radius-lg)",
                   padding: "0.85rem 1rem",
                   background: "var(--bg-card)",
@@ -1028,11 +1069,11 @@ export default function HomePageDesignPage() {
                           letterSpacing: "0.5px",
                           padding: "0.12rem 0.5rem",
                           borderRadius: "999px",
-                          background: isBanner ? "rgba(56,189,248,0.14)" : isText ? "rgba(52,211,153,0.14)" : isCats ? "rgba(96,165,250,0.14)" : "rgba(167,139,250,0.14)",
-                          color: isBanner ? "#38bdf8" : isText ? "#34d399" : isCats ? "#60a5fa" : "#a78bfa",
+                          background: isBanner ? "rgba(56,189,248,0.14)" : isText ? "rgba(52,211,153,0.14)" : isCats ? "rgba(96,165,250,0.14)" : isCoupon ? "rgba(34,197,94,0.14)" : "rgba(167,139,250,0.14)",
+                          color: isBanner ? "#38bdf8" : isText ? "#34d399" : isCats ? "#60a5fa" : isCoupon ? "#4ade80" : "#a78bfa",
                         }}
                       >
-                        #{idx + 1} • {isBanner ? `Banner (${(item.slides || []).length} slide${(item.slides || []).length === 1 ? "" : "s"})` : isText ? "Section with Data" : isCats ? "Live Categories" : "Section with Product"}
+                        #{idx + 1} • {isBanner ? `Banner (${(item.slides || []).length} slide${(item.slides || []).length === 1 ? "" : "s"})` : isText ? "Section with Data" : isCats ? "Live Categories" : isCoupon ? "Coupon Ads" : "Section with Product"}
                       </span>
                       {(isBanner ? item.tagLine : item.tagLine) && (
                         <span
@@ -1056,7 +1097,7 @@ export default function HomePageDesignPage() {
                       )}
                     </div>
                     <div style={{ fontSize: "1.02rem", fontWeight: 800, color: "#fff" }}>
-                      {isBanner ? item.label || "Banner Slider" : isText ? item.heading || "Untitled Text Block" : isCats ? item.title || "Browse by Category" : item.title || "Untitled Section"}
+                      {isBanner ? item.label || "Banner Slider" : isText ? item.heading || "Untitled Text Block" : isCats ? item.title || "Browse by Category" : isCoupon ? item.heading || item.couponCode || "Coupon Ads" : item.title || "Untitled Section"}
                     </div>
                   </div>
 
@@ -1149,7 +1190,7 @@ export default function HomePageDesignPage() {
                 {!isCollapsed && (isBanner ? (
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "0.75rem", marginBottom: "0.65rem", flexWrap: "wrap" }}>
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "0.6rem", flex: "1 1 420px", maxWidth: "600px" }}>
+                      <div className="admin-builder-grid-3" style={{ flex: "1 1 520px", maxWidth: "780px" }}>
                         <div>
                           <label style={labelStyle}>Tag Line (Pill Badge) (Optional)</label>
                           <input
@@ -1169,6 +1210,19 @@ export default function HomePageDesignPage() {
                             value={item.label || ""}
                             onChange={(e) => updateItem(item.id, { label: e.target.value })}
                           />
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Banner Layout</label>
+                          <select
+                            style={inputStyle}
+                            value={String(item.layout || ((item.slides || []).length >= 3 ? 3 : Math.max(1, (item.slides || []).length)))}
+                            onChange={(e) => updateItem(item.id, { layout: Number(e.target.value) })}
+                          >
+                            <option value="1">Full-Width Slider (1 per row)</option>
+                            <option value="2">2 Cards Row (Promo Strip)</option>
+                            <option value="3">3 Cards Row (Promo Strip)</option>
+                            <option value="4">4 Cards Row (Promo Strip)</option>
+                          </select>
                         </div>
                       </div>
                       <button
@@ -1471,7 +1525,7 @@ export default function HomePageDesignPage() {
                       />
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "0.6rem" }}>
+                    <div className="admin-builder-grid-4">
                       <div>
                         <label style={labelStyle}>Primary Button Text</label>
                         <input
@@ -1514,7 +1568,7 @@ export default function HomePageDesignPage() {
                       </div>
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "0.6rem" }}>
+                    <div className="admin-builder-grid-4">
                       <div>
                         <label style={labelStyle}>Stat 1 Value</label>
                         <input
@@ -1558,12 +1612,10 @@ export default function HomePageDesignPage() {
                     </div>
 
                     <div
+                      className="admin-builder-grid-4"
                       style={{
                         borderTop: "1px solid var(--border-light)",
                         paddingTop: "0.65rem",
-                        display: "grid",
-                        gridTemplateColumns: "1.2fr 1fr 1fr 1fr",
-                        gap: "0.6rem",
                       }}
                     >
                       <div>
@@ -1651,7 +1703,7 @@ export default function HomePageDesignPage() {
                             {isUnlocked ? "Editing Unlocked" : "Enable Edit"}
                           </label>
                         </div>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1.6fr", gap: "0.65rem" }}>
+                        <div className="admin-builder-grid-3">
                           <div>
                             <label style={labelStyle}>Tag Line</label>
                             <input
@@ -1700,6 +1752,138 @@ export default function HomePageDesignPage() {
                       </div>
                     );
                   })()
+                ) : isCoupon ? (
+                  /* ── COUPON ADS BLOCK BODY ── */
+                  (() => {
+                    const errStyle = (key) =>
+                      fieldErrors[`${item.id}:${key}`]
+                        ? { borderColor: "#f87171", boxShadow: "0 0 0 1px rgba(248,113,113,0.3)" }
+                        : {};
+                    const errMsg = (key) =>
+                      fieldErrors[`${item.id}:${key}`] ? (
+                        <div style={{ color: "#f87171", fontSize: "0.7rem", marginTop: "0.22rem" }}>
+                          {fieldErrors[`${item.id}:${key}`]}
+                        </div>
+                      ) : null;
+                    return (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.7rem" }}>
+                        <div className="admin-builder-grid-3">
+                          <div>
+                            <label style={labelStyle}>Tag Line (Pill Badge) *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, ...errStyle("tagLine") }}
+                              placeholder="EXCLUSIVE PROMO"
+                              value={item.tagLine || ""}
+                              onChange={(e) => updateItem(item.id, { tagLine: e.target.value })}
+                            />
+                            {errMsg("tagLine")}
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Heading *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, ...errStyle("heading") }}
+                              placeholder="Get 25% Off Your Entire Cart"
+                              value={item.heading || ""}
+                              onChange={(e) => updateItem(item.id, { heading: e.target.value })}
+                            />
+                            {errMsg("heading")}
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Coupon Code *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, textTransform: "uppercase", fontFamily: "monospace", letterSpacing: "0.08em", ...errStyle("couponCode") }}
+                              placeholder="CYBER25"
+                              value={item.couponCode || ""}
+                              onChange={(e) => updateItem(item.id, { couponCode: e.target.value.toUpperCase() })}
+                            />
+                            {errMsg("couponCode")}
+                          </div>
+                        </div>
+                        <div>
+                          <label style={labelStyle}>Description *</label>
+                          <textarea
+                            rows={2}
+                            style={{ ...inputStyle, resize: "vertical", ...errStyle("description") }}
+                            placeholder="Apply code CYBER25 at checkout on all orders above ₹1,999..."
+                            value={item.description || ""}
+                            onChange={(e) => updateItem(item.id, { description: e.target.value })}
+                          />
+                          {errMsg("description")}
+                        </div>
+                        <div className="admin-builder-grid-4">
+                          <div>
+                            <label style={labelStyle}>Button Text *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, ...errStyle("buttonText") }}
+                              placeholder="Shop Deal Now"
+                              value={item.buttonText || ""}
+                              onChange={(e) => updateItem(item.id, { buttonText: e.target.value })}
+                            />
+                            {errMsg("buttonText")}
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Button Link *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, ...errStyle("buttonLink") }}
+                              placeholder="/shop"
+                              value={item.buttonLink || ""}
+                              onChange={(e) => updateItem(item.id, { buttonLink: e.target.value })}
+                            />
+                            {errMsg("buttonLink")}
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Feature 1 Title *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, ...errStyle("feature1Title") }}
+                              placeholder="Instant Redemption at Checkout"
+                              value={item.feature1Title || ""}
+                              onChange={(e) => updateItem(item.id, { feature1Title: e.target.value })}
+                            />
+                            {errMsg("feature1Title")}
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Feature 1 Subtitle *</label>
+                            <input
+                              type="text"
+                              style={{ ...inputStyle, ...errStyle("feature1Desc") }}
+                              placeholder="One-click auto apply button on Cart & Checkout pages"
+                              value={item.feature1Desc || ""}
+                              onChange={(e) => updateItem(item.id, { feature1Desc: e.target.value })}
+                            />
+                            {errMsg("feature1Desc")}
+                          </div>
+                        </div>
+                        <div className="admin-builder-grid-3">
+                          <div>
+                            <label style={labelStyle}>Feature 2 Title (Optional)</label>
+                            <input
+                              type="text"
+                              style={inputStyle}
+                              placeholder="COD & UPI Supported"
+                              value={item.feature2Title || ""}
+                              onChange={(e) => updateItem(item.id, { feature2Title: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <label style={labelStyle}>Feature 2 Subtitle (Optional)</label>
+                            <input
+                              type="text"
+                              style={inputStyle}
+                              placeholder="Pay via Razorpay, Google Pay, PhonePe, or Cash on Delivery"
+                              value={item.feature2Desc || ""}
+                              onChange={(e) => updateItem(item.id, { feature2Desc: e.target.value })}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : (
                   /* ── SECTION BLOCK BODY ── */
                   (() => {
@@ -1715,7 +1899,7 @@ export default function HomePageDesignPage() {
 
                     return (
                       <div>
-                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1.4fr 1fr", gap: "0.6rem", marginBottom: "0.6rem" }}>
+                        <div className="admin-builder-grid-3" style={{ marginBottom: "0.6rem" }}>
                           <div>
                             <label style={labelStyle}>Tag Line (Pill Badge) (Optional)</label>
                             <input
@@ -1759,14 +1943,14 @@ export default function HomePageDesignPage() {
                           const catNameLower = String(matchedCat?.name || matchedCat?.title || "").toLowerCase();
                           const catProds = matchedCat
                             ? products.filter((p) => {
-                                const inCat = String(p.category || p.category_name || "").toLowerCase().includes(catNameLower);
-                                if (!inCat) return false;
-                                if (item.subCategory && String(item.subCategory).trim()) {
-                                  const subQ = String(item.subCategory).toLowerCase().trim();
-                                  return `${p.subCategory || ""} ${p.subcategory || ""}`.toLowerCase().includes(subQ);
-                                }
-                                return true;
-                              })
+                              const inCat = String(p.category || p.category_name || "").toLowerCase().includes(catNameLower);
+                              if (!inCat) return false;
+                              if (item.subCategory && String(item.subCategory).trim()) {
+                                const subQ = String(item.subCategory).toLowerCase().trim();
+                                return `${p.subCategory || ""} ${p.subcategory || ""}`.toLowerCase().includes(subQ);
+                              }
+                              return true;
+                            })
                             : [];
 
                           return (
@@ -1811,8 +1995,8 @@ export default function HomePageDesignPage() {
                                       {!matchedCat
                                         ? "-- Select category first --"
                                         : subList.length === 0
-                                        ? "-- No sub-categories --"
-                                        : "-- All sub-categories --"}
+                                          ? "-- No sub-categories --"
+                                          : "-- All sub-categories --"}
                                     </option>
                                     {subList.map((sc) => {
                                       const scName = typeof sc === "string" ? sc : sc.name || sc.title || "";
@@ -1996,6 +2180,8 @@ export default function HomePageDesignPage() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                flexWrap: "wrap",
+                gap: "0.65rem",
                 padding: "0.75rem 1.25rem",
                 borderBottom: "1px solid var(--border)",
                 background: "#0f1322",
@@ -2020,6 +2206,29 @@ export default function HomePageDesignPage() {
                   Unsaved Draft
                 </span>
               </div>
+              <div className="admin-preview-device-group" role="group" aria-label="Preview viewport size">
+                <button
+                  type="button"
+                  className={`admin-preview-device-btn${previewDevice === "desktop" ? " active" : ""}`}
+                  onClick={() => setPreviewDevice("desktop")}
+                >
+                  <Monitor size={13} aria-hidden="true" /> Desktop
+                </button>
+                <button
+                  type="button"
+                  className={`admin-preview-device-btn${previewDevice === "tablet" ? " active" : ""}`}
+                  onClick={() => setPreviewDevice("tablet")}
+                >
+                  <Tablet size={13} aria-hidden="true" /> Tablet
+                </button>
+                <button
+                  type="button"
+                  className={`admin-preview-device-btn${previewDevice === "mobile" ? " active" : ""}`}
+                  onClick={() => setPreviewDevice("mobile")}
+                >
+                  <Smartphone size={13} aria-hidden="true" /> Mobile
+                </button>
+              </div>
               <div style={{ display: "flex", gap: "0.5rem" }}>
                 <button
                   type="button"
@@ -2042,62 +2251,189 @@ export default function HomePageDesignPage() {
             </div>
 
             {/* Modal body (simulated storefront) */}
-            <div style={{ flex: 1, overflowY: "auto", padding: "1.5rem 2rem", background: "#050608" }}>
+            <div style={{ flex: 1, overflowY: "auto", padding: "clamp(1rem, 2.5vw, 1.5rem) clamp(0.75rem, 2.5vw, 2rem)", background: "#050608" }}>
               {items.filter((i) => i.active !== false).length === 0 ? (
                 <div style={{ textAlign: "center", padding: "4rem", color: "var(--text-muted)" }}>
                   No active banners or sections to preview.
                 </div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "2rem" }}>
+                <div className={`admin-preview-frame device-${previewDevice}`} style={{ display: "flex", flexDirection: "column", gap: "clamp(1.5rem, 3vw, 2rem)" }}>
                   {items
                     .filter((i) => i.active !== false)
                     .map((item) => {
                       if (item.kind === "banner") {
                         const slides = Array.isArray(item.slides) && item.slides.length > 0 ? item.slides : [];
+                        const rawLayout = Number(item.layout);
+                        const layoutCols =
+                          rawLayout >= 1 && rawLayout <= 4
+                            ? rawLayout
+                            : slides.length >= 3
+                              ? 3
+                              : Math.max(1, slides.length);
+
+                        if (layoutCols >= 2 && slides.length > 0) {
+                          const scrollState = previewStripScrollState[item.id] || {
+                            canLeft: false,
+                            canRight: slides.length > layoutCols,
+                          };
+                          const scrollStrip = (dir) => {
+                            const el = previewStripRefs.current[item.id];
+                            if (!el) return;
+                            el.scrollBy({ left: dir * Math.max(240, el.clientWidth * 0.72), behavior: "smooth" });
+                          };
+                          return (
+                            <section key={item.id} className="home-banner-wrap" aria-label={item.tagLine || item.label || "Promo Banners Preview"}>
+                              {item.tagLine && (
+                                <div className="home-banner-tag">{item.tagLine}</div>
+                              )}
+                              <div className="home-banner-strip-outer">
+                                {slides.length > layoutCols && (
+                                  <button
+                                    type="button"
+                                    aria-label="Scroll banners left"
+                                    className="home-banner-strip-nav prev"
+                                    disabled={!scrollState.canLeft}
+                                    onClick={() => scrollStrip(-1)}
+                                  >
+                                    <ChevronLeft size={18} />
+                                  </button>
+                                )}
+                                <div
+                                  ref={(el) => {
+                                    previewStripRefs.current[item.id] = el;
+                                    if (el && !previewStripScrollState[item.id]) {
+                                      requestAnimationFrame(() => syncPreviewStripScroll(item.id, el));
+                                    }
+                                  }}
+                                  onScroll={(e) => syncPreviewStripScroll(item.id, e.currentTarget)}
+                                  className={`home-banner-strip cols-${layoutCols}`}
+                                  style={{ "--banner-cols": layoutCols }}
+                                >
+                                  {slides.map((sl, si) => {
+                                    const isVid = sl.mediaType === "video" || String(sl.imageUrl || "").startsWith("data:video/");
+                                    const hasTop = Boolean(sl.tagText || sl.title || sl.subtitle);
+                                    const hasCardText = hasTop || Boolean(sl.buttonText);
+                                    const raw = (sl.linkUrl || "").trim();
+                                    const isExt = raw && (/^(https?:\/\/|www\.)/i.test(raw) || (!raw.startsWith("/") && raw.includes(".")));
+                                    const href = !raw ? undefined : isExt ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : raw;
+                                    return (
+                                      <article
+                                        key={sl.id || si}
+                                        className="home-banner-strip-card"
+                                        style={{ cursor: href ? "pointer" : "default" }}
+                                        onClick={(e) => {
+                                          if (e.target.closest("a, button")) return;
+                                          if (isExt && href) window.open(href, "_blank", "noopener,noreferrer");
+                                        }}
+                                      >
+                                        {sl.imageUrl && (
+                                          isVid ? (
+                                            <video
+                                              src={sl.imageUrl}
+                                              autoPlay
+                                              muted
+                                              loop
+                                              playsInline
+                                              className="home-banner-media"
+                                            />
+                                          ) : (
+                                            <img
+                                              src={sl.imageUrl}
+                                              alt={sl.title || item.tagLine || `Offer ${si + 1}`}
+                                              loading="lazy"
+                                              decoding="async"
+                                              className="home-banner-media"
+                                            />
+                                          )
+                                        )}
+                                        {hasCardText && <div className="home-banner-strip-scrim" />}
+                                        {hasTop && (
+                                          <div className="home-banner-strip-top">
+                                            {sl.tagText && <span className="home-banner-strip-eyebrow">{sl.tagText}</span>}
+                                            {sl.title && <h3 className="home-banner-strip-title">{sl.title}</h3>}
+                                            {sl.subtitle && <p className="home-banner-strip-subtitle">{sl.subtitle}</p>}
+                                          </div>
+                                        )}
+                                        {sl.buttonText && (
+                                          <div className="home-banner-strip-bottom">
+                                            <a
+                                              href={href}
+                                              target={isExt ? "_blank" : undefined}
+                                              rel={isExt ? "noopener noreferrer" : undefined}
+                                              onClick={(e) => {
+                                                if (!href || !isExt) e.preventDefault();
+                                              }}
+                                              className="home-banner-strip-cta"
+                                            >
+                                              <span>{sl.buttonText}</span>
+                                              <ArrowRight size={13} aria-hidden="true" />
+                                            </a>
+                                          </div>
+                                        )}
+                                      </article>
+                                    );
+                                  })}
+                                </div>
+                                {slides.length > layoutCols && (
+                                  <button
+                                    type="button"
+                                    aria-label="Scroll banners right"
+                                    className="home-banner-strip-nav next"
+                                    disabled={!scrollState.canRight}
+                                    onClick={() => scrollStrip(1)}
+                                  >
+                                    <ChevronRight size={18} />
+                                  </button>
+                                )}
+                              </div>
+                            </section>
+                          );
+                        }
+
                         const activeIdx = Math.min(previewSlides[item.id] || 0, Math.max(slides.length - 1, 0));
                         const slide = slides[activeIdx] || {};
+                        const isVideo = slide.mediaType === "video" || String(slide.imageUrl || "").startsWith("data:video/");
+                        const hasContent = Boolean(slide.tagText || slide.title || slide.subtitle || slide.buttonText);
+                        const goPreviewSlide = (delta) => {
+                          if (slides.length <= 1) return;
+                          setPreviewSlides((prev) => ({
+                            ...prev,
+                            [item.id]: ((prev[item.id] || 0) + delta + slides.length) % slides.length,
+                          }));
+                        };
                         return (
-                          <div key={item.id}>
+                          <section key={item.id} className="home-banner-wrap" aria-label={slide.title || item.tagLine || "Promotional Banner Preview"}>
                             {item.tagLine && (
-                              <div
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "0.35rem",
-                                  padding: "0.2rem 0.7rem",
-                                  borderRadius: "999px",
-                                  background: "rgba(34, 197, 94, 0.14)",
-                                  border: "1px solid rgba(34, 197, 94, 0.3)",
-                                  color: "#4ade80",
-                                  fontSize: "0.7rem",
-                                  fontWeight: 800,
-                                  textTransform: "uppercase",
-                                  letterSpacing: "0.6px",
-                                  marginBottom: "0.6rem",
-                                }}
-                              >
-                                🏷️ {item.tagLine}
-                              </div>
+                              <div className="home-banner-tag">{item.tagLine}</div>
                             )}
                             <div
-                              style={{
-                                position: "relative",
-                                borderRadius: "18px",
-                                overflow: "hidden",
-                                minHeight: "340px",
-                                background:
-                                  slide.imageUrl && !(slide.mediaType === "video" || String(slide.imageUrl).startsWith("data:video/"))
-                                    ? `linear-gradient(90deg, rgba(5,6,12,0.88) 0%, rgba(5,6,12,0.45) 55%, rgba(5,6,12,0.12) 100%), url("${slide.imageUrl}") center/cover no-repeat`
-                                    : "linear-gradient(135deg, #1e1b4b 0%, #0f172a 60%, #050608 100%)",
-                                border: "1px solid rgba(255,255,255,0.1)",
-                                boxShadow: "0 20px 50px rgba(0,0,0,0.45)",
-                                display: "flex",
-                                alignItems: "center",
-                                padding: "2.75rem 3.25rem",
+                              className="home-banner-card"
+                              style={{ cursor: slide.linkUrl?.trim() ? "pointer" : "default" }}
+                              onTouchStart={(e) => {
+                                previewBannerTouchX.current[item.id] = e.touches?.[0]?.clientX ?? null;
+                              }}
+                              onTouchEnd={(e) => {
+                                const startX = previewBannerTouchX.current[item.id];
+                                previewBannerTouchX.current[item.id] = null;
+                                if (startX == null || slides.length <= 1) return;
+                                const endX = e.changedTouches?.[0]?.clientX ?? startX;
+                                const delta = startX - endX;
+                                if (Math.abs(delta) < 40) return;
+                                goPreviewSlide(delta > 0 ? 1 : -1);
+                              }}
+                              onClick={(e) => {
+                                if (e.target.closest("a, button")) return;
+                                const raw = (slide.linkUrl || "").trim();
+                                if (!raw) return;
+                                const isExternal = /^(https?:\/\/|www\.)/i.test(raw) || (!raw.startsWith("/") && raw.includes("."));
+                                if (isExternal) {
+                                  const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+                                  window.open(href, "_blank", "noopener,noreferrer");
+                                }
                               }}
                             >
-                              {slide.imageUrl && (slide.mediaType === "video" || String(slide.imageUrl).startsWith("data:video/")) && (
-                                <>
+                              {slide.imageUrl && (
+                                isVideo ? (
                                   <video
                                     key={slide.id || activeIdx}
                                     src={slide.imageUrl}
@@ -2105,141 +2441,94 @@ export default function HomePageDesignPage() {
                                     muted
                                     loop
                                     playsInline
-                                    style={{
-                                      position: "absolute",
-                                      inset: 0,
-                                      width: "100%",
-                                      height: "100%",
-                                      objectFit: "cover",
-                                    }}
+                                    className="home-banner-media"
                                   />
-                                  <div
-                                    style={{
-                                      position: "absolute",
-                                      inset: 0,
-                                      background:
-                                        "linear-gradient(90deg, rgba(5,6,12,0.86) 0%, rgba(5,6,12,0.42) 55%, rgba(5,6,12,0.12) 100%)",
-                                    }}
+                                ) : (
+                                  <img
+                                    src={slide.imageUrl}
+                                    alt={slide.title || item.tagLine || "Banner"}
+                                    loading="eager"
+                                    decoding="async"
+                                    className="home-banner-media"
                                   />
-                                </>
+                                )
                               )}
+                              <div className={`home-banner-scrim${hasContent ? "" : " minimal"}`} />
 
-                              <div style={{ position: "relative", zIndex: 2, maxWidth: "560px" }}>
-                                {slide.tagText && (
-                                  <div
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: "0.5rem",
-                                      color: "#c4b5fd",
-                                      fontSize: "0.74rem",
-                                      fontWeight: 700,
-                                      letterSpacing: "2px",
-                                      textTransform: "uppercase",
-                                      marginBottom: "0.75rem",
-                                    }}
-                                  >
-                                    <span
-                                      style={{
-                                        width: "20px",
-                                        height: "2px",
-                                        borderRadius: "2px",
-                                        background: "linear-gradient(90deg, #a78bfa, #38bdf8)",
-                                      }}
-                                    />
-                                    {slide.tagText}
-                                  </div>
-                                )}
-                                {slide.title && (
-                                  <h2
-                                    style={{
-                                      margin: "0 0 0.7rem",
-                                      fontSize: "2.6rem",
-                                      lineHeight: 1.08,
-                                      letterSpacing: "-1px",
-                                      fontWeight: 900,
-                                      background: "linear-gradient(180deg, #ffffff 0%, #ddd6fe 100%)",
-                                      WebkitBackgroundClip: "text",
-                                      WebkitTextFillColor: "transparent",
-                                      filter: "drop-shadow(0 4px 18px rgba(0,0,0,0.5))",
-                                    }}
-                                  >
-                                    {slide.title}
-                                  </h2>
-                                )}
-                                {slide.subtitle && (
-                                  <p
-                                    style={{
-                                      margin: "0 0 1.5rem",
-                                      color: "rgba(226,232,240,0.82)",
-                                      fontSize: "1.02rem",
-                                      lineHeight: 1.55,
-                                      maxWidth: "460px",
-                                      fontWeight: 400,
-                                    }}
-                                  >
-                                    {slide.subtitle}
-                                  </p>
-                                )}
-                                {slide.buttonText && (
-                                  <span
-                                    style={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: "0.55rem",
-                                      padding: "0.72rem 1.6rem",
-                                      borderRadius: "999px",
-                                      background: "#ffffff",
-                                      boxShadow: "0 10px 28px rgba(255,255,255,0.18)",
-                                      color: "#0b0d14",
-                                      fontWeight: 700,
-                                      fontSize: "0.86rem",
-                                      letterSpacing: "0.3px",
-                                    }}
-                                  >
-                                    {slide.buttonText} <span aria-hidden="true">→</span>
-                                  </span>
-                                )}
-                              </div>
-
-                              {slides.length > 1 && (
-                                <div
-                                  style={{
-                                    position: "absolute",
-                                    bottom: "16px",
-                                    left: "50%",
-                                    transform: "translateX(-50%)",
-                                    zIndex: 2,
-                                    display: "flex",
-                                    gap: "7px",
-                                    padding: "0.3rem 0.55rem",
-                                    borderRadius: "999px",
-                                    background: "rgba(0,0,0,0.38)",
-                                    backdropFilter: "blur(6px)",
-                                  }}
-                                >
-                                  {slides.map((sl, si) => (
-                                    <button
-                                      key={sl.id || si}
-                                      type="button"
-                                      onClick={() =>
-                                        setPreviewSlides((prev) => ({ ...prev, [item.id]: si }))
-                                      }
-                                      style={{
-                                        width: si === activeIdx ? "24px" : "8px",
-                                        height: "8px",
-                                        borderRadius: "999px",
-                                        border: "none",
-                                        cursor: "pointer",
-                                        transition: "all 0.25s ease",
-                                        background: si === activeIdx ? "#a78bfa" : "rgba(255,255,255,0.45)",
-                                      }}
-                                    />
-                                  ))}
+                              {hasContent && (
+                                <div className="home-banner-content">
+                                  {slide.tagText && (
+                                    <div className="home-banner-eyebrow">
+                                      <span className="home-banner-eyebrow-line" aria-hidden="true" />
+                                      <span>{slide.tagText}</span>
+                                    </div>
+                                  )}
+                                  {slide.title && (
+                                    <h2 className="home-banner-title">{slide.title}</h2>
+                                  )}
+                                  {slide.subtitle && (
+                                    <p className="home-banner-subtitle">{slide.subtitle}</p>
+                                  )}
+                                  {slide.buttonText && (() => {
+                                    const raw = (slide.linkUrl || "").trim();
+                                    const isExternal = raw && (/^(https?:\/\/|www\.)/i.test(raw) || (!raw.startsWith("/") && raw.includes(".")));
+                                    const href = !raw ? undefined : isExternal ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : raw;
+                                    return (
+                                      <a
+                                        href={href}
+                                        target={isExternal ? "_blank" : undefined}
+                                        rel={isExternal ? "noopener noreferrer" : undefined}
+                                        onClick={(e) => {
+                                          if (!href || !isExternal) e.preventDefault();
+                                        }}
+                                        className="home-banner-cta"
+                                        style={{ cursor: href ? "pointer" : "default" }}
+                                      >
+                                        <span>{slide.buttonText}</span>
+                                        <ArrowRight size={15} className="btn-arrow" aria-hidden="true" />
+                                      </a>
+                                    );
+                                  })()}
                                 </div>
                               )}
+
+                              {slides.length > 1 && (
+                                <>
+                                  <button
+                                    type="button"
+                                    aria-label="Previous slide"
+                                    className="home-banner-nav prev"
+                                    onClick={() => goPreviewSlide(-1)}
+                                  >
+                                    <ChevronLeft size={18} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="Next slide"
+                                    className="home-banner-nav next"
+                                    onClick={() => goPreviewSlide(1)}
+                                  >
+                                    <ChevronRight size={18} />
+                                  </button>
+                                  <div className="home-banner-dots" role="tablist" aria-label="Banner slides">
+                                    {slides.map((sl, si) => (
+                                      <button
+                                        key={sl.id || si}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={si === activeIdx}
+                                        aria-label={`Slide ${si + 1}`}
+                                        onClick={() =>
+                                          setPreviewSlides((prev) => ({ ...prev, [item.id]: si }))
+                                        }
+                                        className={`home-banner-dot${si === activeIdx ? " active" : ""}`}
+                                      />
+                                    ))}
+                                  </div>
+                                </>
+                              )}
                             </div>
-                          </div>
+                          </section>
                         );
                       }
 
@@ -2247,249 +2536,167 @@ export default function HomePageDesignPage() {
                         const cardProd = item.cardProductId
                           ? products.find((p) => String(p.id) === String(item.cardProductId))
                           : null;
-                        return (
-                          <div
-                            key={item.id}
-                            style={{
-                              display: "grid",
-                              gridTemplateColumns: cardProd ? "minmax(0, 1.2fr) minmax(0, 0.85fr)" : "1fr",
-                              gap: "2.25rem",
-                              alignItems: "stretch",
-                              padding: "1.75rem 1.75rem",
-                              borderRadius: "20px",
-                              border: "1.5px solid rgba(59, 130, 246, 0.55)",
-                              boxShadow: "0 0 28px rgba(59, 130, 246, 0.14), inset 0 0 0 1px rgba(96, 165, 250, 0.08)",
-                              background: "linear-gradient(135deg, rgba(15,23,42,0.8), rgba(5,6,8,0.96))",
-                            }}
-                          >
-                            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: "1.25rem", padding: "0.5rem 0" }}>
-                              <div>
-                              {item.tagLine && (
-                                <div
-                                  style={{
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: "0.4rem",
-                                    padding: "0.28rem 0.85rem",
-                                    borderRadius: "999px",
-                                    background: "rgba(59, 130, 246, 0.16)",
-                                    border: "1px solid rgba(59, 130, 246, 0.45)",
-                                    color: "#93c5fd",
-                                    fontSize: "0.75rem",
-                                    fontWeight: 700,
-                                    marginBottom: "1rem",
-                                  }}
-                                >
-                                  ✨ {item.tagLine}
-                                </div>
-                              )}
-                              <h2
-                                style={{
-                                  margin: "0 0 0.85rem",
-                                  fontSize: "clamp(2rem, 3.6vw, 2.85rem)",
-                                  lineHeight: 1.1,
-                                  letterSpacing: "-0.8px",
-                                  fontWeight: 900,
-                                  background: "linear-gradient(180deg, #ffffff 0%, #bfdbfe 100%)",
-                                  WebkitBackgroundClip: "text",
-                                  WebkitTextFillColor: "transparent",
-                                  overflowWrap: "anywhere",
-                                  wordBreak: "break-word",
-                                }}
-                              >
-                                {item.heading || "Untitled Heading"}
-                              </h2>
-                              {item.description && (
-                                <p
-                                  style={{
-                                    margin: "0 0 1.4rem",
-                                    color: "rgba(226,232,240,0.78)",
-                                    fontSize: "0.96rem",
-                                    lineHeight: 1.6,
-                                    maxWidth: "560px",
-                                    overflowWrap: "anywhere",
-                                  }}
-                                >
-                                  {item.description}
-                                </p>
-                              )}
-                              {(item.primaryBtnText || item.secondaryBtnText) && (
-                                <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0" }}>
-                                  {item.primaryBtnText && (
-                                    <span
-                                      style={{
-                                        padding: "0.65rem 1.4rem",
-                                        borderRadius: "999px",
-                                        background: "#2563eb",
-                                        color: "#fff",
-                                        fontWeight: 700,
-                                        fontSize: "0.86rem",
-                                      }}
-                                    >
-                                      {item.primaryBtnText} →
-                                    </span>
-                                  )}
-                                  {item.secondaryBtnText && (
-                                    <span
-                                      style={{
-                                        padding: "0.65rem 1.4rem",
-                                        borderRadius: "999px",
-                                        background: "rgba(255,255,255,0.06)",
-                                        border: "1px solid rgba(255,255,255,0.16)",
-                                        color: "#fff",
-                                        fontWeight: 600,
-                                        fontSize: "0.86rem",
-                                      }}
-                                    >
-                                      {item.secondaryBtnText}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                              </div>
-                              {(item.stat1Value || item.stat2Value) && (
-                                <div style={{ display: "flex", gap: "1.75rem", alignItems: "center", paddingTop: "1rem", marginTop: "0.25rem", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
-                                  {item.stat1Value && (
-                                    <div>
-                                      <div style={{ fontSize: "1.4rem", fontWeight: 900, color: "#fff" }}>{item.stat1Value}</div>
-                                      <div style={{ fontSize: "0.74rem", color: "#9ca3af" }}>{item.stat1Label}</div>
-                                    </div>
-                                  )}
-                                  {item.stat1Value && item.stat2Value && (
-                                    <div style={{ width: "1px", height: "32px", background: "rgba(255,255,255,0.12)" }} />
-                                  )}
-                                  {item.stat2Value && (
-                                    <div>
-                                      <div style={{ fontSize: "1.4rem", fontWeight: 900, color: "#34d399" }}>{item.stat2Value}</div>
-                                      <div style={{ fontSize: "0.74rem", color: "#9ca3af" }}>{item.stat2Label}</div>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
+                        const currentPrice = Number(cardProd?.price || 0);
+                        const originalPrice = Number(cardProd?.originalPrice || 0);
+                        const hasDiscount = originalPrice > currentPrice && currentPrice > 0;
+                        const savingsAmount = hasDiscount ? originalPrice - currentPrice : 0;
+                        const discountPct = hasDiscount ? Math.round((savingsAmount / originalPrice) * 100) : 0;
+                        const isNumericRating = item.stat1Value && /^\d+(\.\d+)?$/.test(String(item.stat1Value).trim());
 
-                            {cardProd && (
-                              <div
-                                style={{
-                                  borderRadius: "20px",
-                                  overflow: "hidden",
-                                  border: "1.5px solid rgba(59, 130, 246, 0.6)",
-                                  boxShadow: "0 12px 32px rgba(0, 0, 0, 0.45), 0 0 22px rgba(59, 130, 246, 0.18)",
-                                  background: "#0d111a",
-                                  position: "relative",
-                                  minWidth: 0,
-                                }}
-                              >
-                                <div style={{ position: "relative", aspectRatio: "4 / 3", width: "100%", background: "#0d111a", overflow: "hidden" }}>
-                                  {cardProd.img && (
-                                    <img
-                                      src={cardProd.img}
-                                      alt={cardProd.name}
-                                      style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
-                                    />
-                                  )}
-                                  <div
-                                    style={{
-                                      position: "absolute",
-                                      inset: 0,
-                                      background: "linear-gradient(180deg, rgba(13,17,26,0.18) 0%, rgba(13,17,26,0) 60%, rgba(13,17,26,0.7) 90%, #0d111a 100%)",
-                                      pointerEvents: "none",
-                                    }}
-                                  />
-                                  {item.cardTopBadge && (
-                                    <span
-                                      style={{
-                                        position: "absolute",
-                                        top: "12px",
-                                        left: "12px",
-                                        padding: "0.28rem 0.72rem",
-                                        borderRadius: "999px",
-                                        background: "rgba(15, 23, 42, 0.65)",
-                                        backdropFilter: "blur(8px)",
-                                        WebkitBackdropFilter: "blur(8px)",
-                                        border: "1px solid rgba(255, 255, 255, 0.18)",
-                                        color: "#f1f5f9",
-                                        fontSize: "0.68rem",
-                                        fontWeight: 600,
-                                        letterSpacing: "0.2px",
-                                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.25)",
-                                      }}
-                                    >
-                                      {item.cardTopBadge}
-                                    </span>
-                                  )}
-                                </div>
-                                <div style={{ padding: "0.85rem 1.2rem 1.15rem", background: "#0d111a" }}>
-                                  {item.cardPromoText && (
-                                    <div
-                                      style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: "0.25rem",
-                                        padding: "0.18rem 0.55rem",
-                                        borderRadius: "999px",
-                                        background: "rgba(52, 211, 153, 0.12)",
-                                        border: "1px solid rgba(52, 211, 153, 0.28)",
-                                        fontSize: "0.68rem",
-                                        color: "#34d399",
-                                        fontWeight: 700,
-                                        marginBottom: "0.45rem",
-                                      }}
-                                    >
-                                      ⚡ {item.cardPromoText}
+                        const resolvePreviewLink = (rawLink) => {
+                          const raw = (rawLink || "").trim();
+                          const isExternal = raw && (/^(https?:\/\/|www\.)/i.test(raw) || (!raw.startsWith("/") && raw.includes(".")));
+                          const href = !raw ? undefined : isExternal ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : raw;
+                          return { isExternal, href };
+                        };
+
+                        return (
+                          <section key={item.id} className="home-hero-spotlight" aria-label={item.heading || "Featured Spotlight Preview"}>
+                            <div className={`home-hero-grid${cardProd ? "" : " single-col"}`}>
+                              <div className="home-hero-copy">
+                                <div>
+                                  {item.tagLine && (
+                                    <div className="home-hero-eyebrow">
+                                      <Sparkles size={13} aria-hidden="true" />
+                                      <span>{item.tagLine}</span>
                                     </div>
                                   )}
-                                  <div
-                                    style={{
-                                      fontSize: "1.05rem",
-                                      fontWeight: 800,
-                                      color: "#f8fafc",
-                                      marginBottom: "0.85rem",
-                                      lineHeight: 1.32,
-                                      letterSpacing: "-0.2px",
-                                      display: "-webkit-box",
-                                      WebkitLineClamp: 2,
-                                      WebkitBoxOrient: "vertical",
-                                      overflow: "hidden",
-                                    }}
-                                  >
-                                    {cardProd.name || cardProd.title}
+                                  <h2 className="home-hero-title">{item.heading || "Untitled Heading"}</h2>
+                                  {item.description && (
+                                    <p className="home-hero-desc">{item.description}</p>
+                                  )}
+                                </div>
+
+                                {(item.primaryBtnText || item.secondaryBtnText) && (
+                                  <div className="home-hero-actions">
+                                    {item.primaryBtnText && (() => {
+                                      const { isExternal, href } = resolvePreviewLink(item.primaryBtnLink);
+                                      return (
+                                        <a
+                                          href={href}
+                                          target={isExternal ? "_blank" : undefined}
+                                          rel={isExternal ? "noopener noreferrer" : undefined}
+                                          onClick={(e) => {
+                                            if (!href || !isExternal) e.preventDefault();
+                                          }}
+                                          className="home-hero-btn-primary"
+                                          style={{ cursor: href ? "pointer" : "default" }}
+                                        >
+                                          <span>{item.primaryBtnText}</span>
+                                          <ArrowRight size={16} className="btn-arrow" aria-hidden="true" />
+                                        </a>
+                                      );
+                                    })()}
+                                    {item.secondaryBtnText && (() => {
+                                      const { isExternal, href } = resolvePreviewLink(item.secondaryBtnLink);
+                                      return (
+                                        <a
+                                          href={href}
+                                          target={isExternal ? "_blank" : undefined}
+                                          rel={isExternal ? "noopener noreferrer" : undefined}
+                                          onClick={(e) => {
+                                            if (!href || !isExternal) e.preventDefault();
+                                          }}
+                                          className="home-hero-btn-secondary"
+                                          style={{ cursor: href ? "pointer" : "default" }}
+                                        >
+                                          {item.secondaryBtnText}
+                                        </a>
+                                      );
+                                    })()}
                                   </div>
-                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "0.75rem" }}>
-                                    <div>
-                                      <div style={{ fontSize: "0.66rem", color: "#94a3b8", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "0.1rem" }}>
-                                        Special Price
-                                      </div>
-                                      <div style={{ display: "flex", alignItems: "baseline", gap: "0.45rem" }}>
-                                        <span style={{ fontSize: "1.3rem", fontWeight: 900, color: "#fff", lineHeight: 1 }}>
-                                          ₹{Number(cardProd.price || 0).toLocaleString("en-IN")}
-                                        </span>
-                                        {Number(cardProd.originalPrice || 0) > Number(cardProd.price || 0) && (
-                                          <span style={{ fontSize: "0.85rem", color: "#64748b", textDecoration: "line-through", fontWeight: 600 }}>
-                                            ₹{Number(cardProd.originalPrice).toLocaleString("en-IN")}
-                                          </span>
+                                )}
+
+                                {(item.stat1Value || item.stat2Value) && (
+                                  <div className="home-hero-stats">
+                                    {item.stat1Value && (
+                                      <div className="home-hero-stat-item">
+                                        <div className="home-hero-stat-value">
+                                          {isNumericRating && (
+                                            <Star size={16} fill="#fbbf24" color="#fbbf24" aria-hidden="true" />
+                                          )}
+                                          <span>{item.stat1Value}</span>
+                                        </div>
+                                        {item.stat1Label && (
+                                          <div className="home-hero-stat-label">{item.stat1Label}</div>
                                         )}
                                       </div>
-                                    </div>
-                                    <span
-                                      style={{
-                                        padding: "0.52rem 1.05rem",
-                                        borderRadius: "10px",
-                                        background: "linear-gradient(135deg, #2563eb, #3b82f6)",
-                                        boxShadow: "0 4px 14px rgba(37, 99, 235, 0.4)",
-                                        color: "#fff",
-                                        fontSize: "0.8rem",
-                                        fontWeight: 700,
-                                        whiteSpace: "nowrap",
-                                      }}
-                                    >
-                                      {item.cardButtonText || "View Details"} →
-                                    </span>
+                                    )}
+                                    {item.stat2Value && (
+                                      <div className="home-hero-stat-item accent">
+                                        <div className="home-hero-stat-value">
+                                          <CheckCircle2 size={16} aria-hidden="true" />
+                                          <span>{item.stat2Value}</span>
+                                        </div>
+                                        {item.stat2Label && (
+                                          <div className="home-hero-stat-label">{item.stat2Label}</div>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
-                                </div>
+                                )}
                               </div>
-                            )}
-                          </div>
+
+                              {cardProd && (
+                                <article className="home-hero-product-card">
+                                  <div className="home-hero-product-stage">
+                                    {cardProd.img && (
+                                      <img
+                                        src={cardProd.img}
+                                        alt={cardProd.name || cardProd.title}
+                                        loading="eager"
+                                        decoding="async"
+                                      />
+                                    )}
+                                    {item.cardTopBadge && (
+                                      <span className="home-hero-card-badge">{item.cardTopBadge}</span>
+                                    )}
+                                    {hasDiscount && !item.cardPromoText && (
+                                      <span className="home-hero-card-discount">{discountPct}% OFF</span>
+                                    )}
+                                  </div>
+
+                                  <div className="home-hero-product-body">
+                                    {item.cardPromoText && (
+                                      <div className="home-hero-promo-pill">
+                                        <Zap size={12} fill="currentColor" aria-hidden="true" />
+                                        <span>{item.cardPromoText}</span>
+                                      </div>
+                                    )}
+
+                                    <div className="home-hero-product-title">
+                                      {cardProd.name || cardProd.title}
+                                    </div>
+
+                                    <div className="home-hero-product-footer">
+                                      <div>
+                                        <div className="home-hero-price-label">Special Price</div>
+                                        <div className="home-hero-price-row">
+                                          <span className="home-hero-price">
+                                            ₹{currentPrice.toLocaleString("en-IN")}
+                                          </span>
+                                          {hasDiscount && (
+                                            <span className="home-hero-mrp">
+                                              ₹{originalPrice.toLocaleString("en-IN")}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {hasDiscount && (
+                                          <div className="home-hero-save">
+                                            Save ₹{savingsAmount.toLocaleString("en-IN")}
+                                          </div>
+                                        )}
+                                      </div>
+                                      <span className="home-hero-card-cta">
+                                        <span>{item.cardButtonText || "View Details"}</span>
+                                        <ArrowRight size={15} className="btn-arrow" aria-hidden="true" />
+                                      </span>
+                                    </div>
+                                  </div>
+                                </article>
+                              )}
+                            </div>
+                          </section>
                         );
                       }
 
@@ -2498,44 +2705,31 @@ export default function HomePageDesignPage() {
                           previewSelectedCat === "all"
                             ? products
                             : products.filter((p) =>
-                                String(p.category || p.category_name || "")
-                                  .toLowerCase()
-                                  .includes(previewSelectedCat.toLowerCase())
-                              );
+                              String(p.category || p.category_name || "")
+                                .toLowerCase()
+                                .includes(previewSelectedCat.toLowerCase())
+                            );
                         return (
-                          <div key={item.id}>
-                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", marginBottom: "1rem", flexWrap: "wrap" }}>
+                          <section key={item.id} aria-label={item.title || "Browse by Category"}>
+                            <div className="home-section-header">
                               <div>
                                 {item.tagLine && (
-                                  <div style={{ fontSize: "0.72rem", fontWeight: 800, letterSpacing: "0.6px", color: "#38bdf8", textTransform: "uppercase", marginBottom: "0.3rem" }}>
-                                    {item.tagLine}
-                                  </div>
+                                  <div className="home-section-tag">{item.tagLine}</div>
                                 )}
-                                <h2 style={{ margin: "0 0 0.25rem", fontSize: "1.9rem", fontWeight: 900, color: "#fff" }}>
+                                <h2 className="home-section-title">
                                   {item.title || "Browse by Category"}
                                 </h2>
                                 {item.subtitle && (
-                                  <p style={{ margin: 0, fontSize: "0.86rem", color: "#94a3b8" }}>
+                                  <p className="home-section-subtitle">
                                     {item.subtitle}
                                   </p>
                                 )}
                               </div>
-                              <span
-                                style={{
-                                  padding: "0.45rem 0.95rem",
-                                  borderRadius: "10px",
-                                  border: "1px solid rgba(59,130,246,0.45)",
-                                  background: "rgba(59,130,246,0.12)",
-                                  color: "#60a5fa",
-                                  fontSize: "0.8rem",
-                                  fontWeight: 700,
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
+                              <span className="home-section-link">
                                 See All Products ›
                               </span>
                             </div>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
+                            <div className="home-cat-pills" style={{ marginBottom: "1.1rem" }}>
                               <button
                                 type="button"
                                 onClick={() => setPreviewSelectedCat("all")}
@@ -2543,12 +2737,12 @@ export default function HomePageDesignPage() {
                                   display: "inline-flex",
                                   alignItems: "center",
                                   gap: "0.75rem",
-                                  padding: "0.6rem 1rem",
-                                  borderRadius: "12px",
-                                  border: previewSelectedCat === "all" ? "1.5px solid #3b82f6" : "1px solid rgba(255,255,255,0.1)",
-                                  background: previewSelectedCat === "all" ? "rgba(59,130,246,0.14)" : "rgba(255,255,255,0.04)",
+                                  padding: "0.55rem 1rem",
+                                  borderRadius: "999px",
+                                  border: previewSelectedCat === "all" ? "1.5px solid #2997ff" : "1px solid rgba(255,255,255,0.1)",
+                                  background: previewSelectedCat === "all" ? "rgba(41,151,255,0.14)" : "rgba(255,255,255,0.04)",
                                   color: previewSelectedCat === "all" ? "#fff" : "#e2e8f0",
-                                  fontSize: "0.84rem",
+                                  fontSize: "0.83rem",
                                   fontWeight: 700,
                                   cursor: "pointer",
                                 }}
@@ -2567,12 +2761,12 @@ export default function HomePageDesignPage() {
                                       display: "inline-flex",
                                       alignItems: "center",
                                       gap: "0.75rem",
-                                      padding: "0.6rem 1rem",
-                                      borderRadius: "12px",
-                                      border: isSel ? "1.5px solid #3b82f6" : "1px solid rgba(255,255,255,0.1)",
-                                      background: isSel ? "rgba(59,130,246,0.14)" : "rgba(255,255,255,0.04)",
+                                      padding: "0.55rem 1rem",
+                                      borderRadius: "999px",
+                                      border: isSel ? "1.5px solid #2997ff" : "1px solid rgba(255,255,255,0.1)",
+                                      background: isSel ? "rgba(41,151,255,0.14)" : "rgba(255,255,255,0.04)",
                                       color: isSel ? "#fff" : "#e2e8f0",
-                                      fontSize: "0.84rem",
+                                      fontSize: "0.83rem",
                                       fontWeight: isSel ? 700 : 600,
                                       cursor: "pointer",
                                     }}
@@ -2583,13 +2777,81 @@ export default function HomePageDesignPage() {
                               })}
                             </div>
                             {filteredCatProducts.length > 0 && (
-                              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: "1rem" }}>
+                              <div className="home-product-grid">
                                 {filteredCatProducts.slice(0, 8).map((p) => (
                                   <PreviewProductCard key={p.id} p={p} />
                                 ))}
                               </div>
                             )}
-                          </div>
+                          </section>
+                        );
+                      }
+
+                      if (item.kind === "coupon") {
+                        const isCopied = copiedCouponId === item.id;
+                        const hasFeatures = Boolean(item.feature1Title || item.feature2Title);
+                        const raw = (item.buttonLink || "/shop").trim();
+                        const isExt = /^(https?:\/\/|www\.)/i.test(raw) || (!raw.startsWith("/") && raw.includes("."));
+                        const href = isExt ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : raw;
+                        return (
+                          <section key={item.id} className="home-coupon-card" aria-label={item.heading || "Coupon Promotion Preview"}>
+                            <div className={`home-coupon-grid${hasFeatures ? "" : " single-col"}`}>
+                              <div>
+                                {item.tagLine && <div className="home-coupon-tag">{item.tagLine}</div>}
+                                <h2 className="home-coupon-title">{item.heading || "Special Coupon Offer"}</h2>
+                                {item.description && <p className="home-coupon-desc">{item.description}</p>}
+                                <div className="home-coupon-actions">
+                                  {item.couponCode && (
+                                    <button
+                                      type="button"
+                                      className={`home-coupon-code-btn${isCopied ? " copied" : ""}`}
+                                      onClick={() => handleCopyCoupon(item.id, item.couponCode)}
+                                      title="Click to copy coupon code"
+                                    >
+                                      <span>{isCopied ? "COPIED!" : item.couponCode}</span>
+                                      {isCopied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                                    </button>
+                                  )}
+                                  {item.buttonText && (
+                                    <a
+                                      href={href}
+                                      target={isExt ? "_blank" : undefined}
+                                      rel={isExt ? "noopener noreferrer" : undefined}
+                                      onClick={(e) => {
+                                        if (!isExt) e.preventDefault();
+                                      }}
+                                      className="home-coupon-cta"
+                                    >
+                                      <span>{item.buttonText}</span>
+                                      <ArrowRight size={15} className="btn-arrow" aria-hidden="true" />
+                                    </a>
+                                  )}
+                                </div>
+                              </div>
+                              {hasFeatures && (
+                                <div className="home-coupon-features">
+                                  {item.feature1Title && (
+                                    <div className="home-coupon-feature">
+                                      <CheckCircle2 size={18} className="home-coupon-feature-icon" aria-hidden="true" />
+                                      <div>
+                                        <p className="home-coupon-feature-title">{item.feature1Title}</p>
+                                        {item.feature1Desc && <p className="home-coupon-feature-desc">{item.feature1Desc}</p>}
+                                      </div>
+                                    </div>
+                                  )}
+                                  {item.feature2Title && (
+                                    <div className="home-coupon-feature">
+                                      <CheckCircle2 size={18} className="home-coupon-feature-icon" aria-hidden="true" />
+                                      <div>
+                                        <p className="home-coupon-feature-title">{item.feature2Title}</p>
+                                        {item.feature2Desc && <p className="home-coupon-feature-desc">{item.feature2Desc}</p>}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </section>
                         );
                       }
 
@@ -2621,15 +2883,15 @@ export default function HomePageDesignPage() {
                             .includes(subQ)
                         );
                       } else if (item.kind === "categories") {
-        // Dynamic live categories block — no required fields
-      } else if (item.kind === "text") {
-        if (!String(item.heading || "").trim()) {
-          const msg = "Heading is required.";
-          errs.push(`Text Block #${idx + 1}: ${msg}`);
-          nextFieldErrors[`${item.id}:heading`] = msg;
-          invalidIds[item.id] = true;
-        }
-      } else {
+                        // Dynamic live categories block — no required fields
+                      } else if (item.kind === "text") {
+                        if (!String(item.heading || "").trim()) {
+                          const msg = "Heading is required.";
+                          errs.push(`Text Block #${idx + 1}: ${msg}`);
+                          nextFieldErrors[`${item.id}:heading`] = msg;
+                          invalidIds[item.id] = true;
+                        }
+                      } else {
                         sectionProducts = products.filter((p) => selectedIds.includes(String(p.id)));
                       }
 
@@ -2637,44 +2899,18 @@ export default function HomePageDesignPage() {
                       const visibleProducts = isExpandedPreview ? sectionProducts : sectionProducts.slice(0, 4);
 
                       return (
-                        <div key={item.id}>
+                        <section key={item.id} aria-label={item.title || "Untitled Section"}>
                           {item.tagLine && (
-                            <div
-                              style={{
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "0.35rem",
-                                padding: "0.18rem 0.65rem",
-                                borderRadius: "999px",
-                                background: "rgba(59, 130, 246, 0.16)",
-                                border: "1px solid rgba(59, 130, 246, 0.32)",
-                                color: "#60a5fa",
-                                fontSize: "0.66rem",
-                                fontWeight: 800,
-                                textTransform: "uppercase",
-                                letterSpacing: "0.6px",
-                                marginBottom: "0.4rem",
-                              }}
-                            >
-                              {item.tagLine}
-                            </div>
+                            <div className="home-section-tag">{item.tagLine}</div>
                           )}
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", gap: "1rem" }}>
-                            <h2 style={{ margin: 0, fontSize: "1.6rem", fontWeight: 800, color: "#fff" }}>
+                          <div className="home-section-header">
+                            <h2 className="home-section-title">
                               {item.title || "Untitled Section"}
                             </h2>
                             {sectionProducts.length > 4 && (
                               <button
                                 type="button"
-                                style={{
-                                  background: "none",
-                                  border: "none",
-                                  color: "#60a5fa",
-                                  fontSize: "0.82rem",
-                                  fontWeight: 600,
-                                  cursor: "pointer",
-                                  whiteSpace: "nowrap",
-                                }}
+                                className="home-section-link"
                                 onClick={() =>
                                   setExpandedPreviewSections((prev) => ({
                                     ...prev,
@@ -2701,19 +2937,13 @@ export default function HomePageDesignPage() {
                               No products matched yet for this section.
                             </div>
                           ) : (
-                            <div
-                              style={{
-                                display: "grid",
-                                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-                                gap: "1rem",
-                              }}
-                            >
+                            <div className="home-product-grid">
                               {visibleProducts.map((p) => (
                                 <PreviewProductCard key={p.id} p={p} />
                               ))}
                             </div>
                           )}
-                        </div>
+                        </section>
                       );
                     })}
                 </div>

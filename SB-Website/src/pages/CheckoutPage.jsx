@@ -49,6 +49,7 @@ function CheckoutContent() {
   const [upiId, setUpiId] = useState("customer@okhdfcbank");
   const [isProcessing, setIsProcessing] = useState(false);
   const [pendingNavUrl, setPendingNavUrl] = useState(null);
+  const allowReloadRef = useRef(false);
 
   useEffect(() => {
     if (isProcessing) return;
@@ -61,8 +62,27 @@ function CheckoutContent() {
       e.stopPropagation();
       setPendingNavUrl(href);
     };
+    const handleKeyDown = (e) => {
+      const isReloadKey =
+        e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r");
+      if (isReloadKey) {
+        e.preventDefault();
+        setPendingNavUrl("__RELOAD__");
+      }
+    };
+    const handleBeforeUnload = (e) => {
+      if (allowReloadRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
     document.addEventListener("click", handleDocumentClick, true);
-    return () => document.removeEventListener("click", handleDocumentClick, true);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      document.removeEventListener("click", handleDocumentClick, true);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
   }, [isProcessing]);
 
   // In-Page Add Address Modal State
@@ -982,7 +1002,12 @@ function CheckoutContent() {
                   onClick={() => {
                     const target = pendingNavUrl;
                     setPendingNavUrl(null);
-                    navigate(target);
+                    if (target === "__RELOAD__") {
+                      allowReloadRef.current = true;
+                      window.location.reload();
+                    } else {
+                      navigate(target);
+                    }
                   }}
                   style={{
                     flex: 1,

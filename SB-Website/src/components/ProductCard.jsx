@@ -58,9 +58,11 @@ export default function ProductCard({ product }) {
   );
   const cartQty = cartItem ? Number(cartItem.quantity) || 0 : 0;
 
-  const discountPercent = product.originalPrice
+  const discountPercent = product.originalPrice && product.originalPrice > product.price
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
+  const ratingValue = Number(product.rating || 0);
+  const reviewsCount = Number(product.reviewsCount || 0);
 
   return (
     <div
@@ -70,20 +72,21 @@ export default function ProductCard({ product }) {
         flexDirection: "column",
         overflow: "hidden",
         position: "relative",
-        transformStyle: "preserve-3d",
-        transition: "transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease, border-color 0.4s ease"
+        height: "100%",
+        borderRadius: "16px",
+        transition: "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, border-color 0.28s ease"
       }}
       onMouseEnter={(e) => {
         setIsHovered(true);
-        e.currentTarget.style.transform = "perspective(1000px) translateY(-10px) rotateX(3deg) scale(1.02)";
-        e.currentTarget.style.boxShadow = "0 30px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(139, 92, 246, 0.4)";
-        e.currentTarget.style.borderColor = "rgba(139, 92, 246, 0.6)";
+        e.currentTarget.style.transform = "translateY(-4px)";
+        e.currentTarget.style.boxShadow = "0 18px 38px rgba(0, 0, 0, 0.52), 0 0 24px rgba(41, 151, 255, 0.12)";
+        e.currentTarget.style.borderColor = "rgba(41, 151, 255, 0.38)";
       }}
       onMouseLeave={(e) => {
         setIsHovered(false);
         setMediaIdx(0);
-        e.currentTarget.style.transform = "perspective(1000px) translateY(0) rotateX(0deg) scale(1)";
-        e.currentTarget.style.boxShadow = "var(--shadow-md)";
+        e.currentTarget.style.transform = "translateY(0)";
+        e.currentTarget.style.boxShadow = "var(--shadow-sm)";
         e.currentTarget.style.borderColor = "var(--border)";
       }}
     >
@@ -191,27 +194,31 @@ export default function ProductCard({ product }) {
           </div>
         )}
 
-        {/* Floating Badges */}
+        {/* Floating Badges (High-contrast on any background) */}
         <div
           style={{
             position: "absolute",
-            top: "12px",
-            left: "12px",
+            top: "10px",
+            left: "10px",
             display: "flex",
             flexDirection: "column",
             alignItems: "flex-start",
-            gap: "6px",
+            gap: "5px",
             zIndex: 2,
-            maxWidth: "calc(100% - 70px)"
+            maxWidth: "calc(100% - 62px)"
           }}
         >
           {product.badge && (
             <span
-              className="badge badge-purple"
+              className="badge"
               style={{
                 width: "fit-content",
+                background: "rgba(10, 14, 24, 0.84)",
+                border: "1px solid rgba(255, 255, 255, 0.16)",
+                color: "#f8fafc",
                 backdropFilter: "blur(8px)",
-                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)",
+                WebkitBackdropFilter: "blur(8px)",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.35)",
                 whiteSpace: "nowrap"
               }}
             >
@@ -220,11 +227,13 @@ export default function ProductCard({ product }) {
           )}
           {discountPercent > 0 && (
             <span
-              className="badge badge-emerald"
+              className="badge"
               style={{
                 width: "fit-content",
-                backdropFilter: "blur(8px)",
-                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.4)",
+                background: "#059669",
+                border: "1px solid rgba(255, 255, 255, 0.16)",
+                color: "#ffffff",
+                boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
                 whiteSpace: "nowrap"
               }}
             >
@@ -247,19 +256,21 @@ export default function ProductCard({ product }) {
           }}
           style={{
             position: "absolute",
-            top: "12px",
-            right: "12px",
-            width: "36px",
-            height: "36px",
+            top: "10px",
+            right: "10px",
+            width: "34px",
+            height: "34px",
             borderRadius: "50%",
-            background: "rgba(10, 13, 24, 0.75)",
+            background: "rgba(10, 14, 24, 0.82)",
             backdropFilter: "blur(8px)",
-            border: "1px solid rgba(255, 255, 255, 0.1)",
+            WebkitBackdropFilter: "blur(8px)",
+            border: "1px solid rgba(255, 255, 255, 0.18)",
             display: "grid",
             placeItems: "center",
-            color: isWishlisted ? "#f43f5e" : "#fff",
+            color: isWishlisted ? "#f43f5e" : "#f8fafc",
             zIndex: 3,
-            transition: "all 0.2s ease"
+            boxShadow: "0 4px 12px rgba(0, 0, 0, 0.3)",
+            transition: "transform 0.2s ease"
           }}
           onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.15)")}
           onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
@@ -303,11 +314,15 @@ export default function ProductCard({ product }) {
             >
               {product.category}{product.subCategory ? ` › ${product.subCategory}` : ""}
             </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24", flexShrink: 0 }}>
-              <Star size={13} fill="#fbbf24" />
-              <span style={{ fontWeight: 700, color: "#fff" }}>{product.rating}</span>
-              <span style={{ color: "var(--text-muted)" }}>({product.reviewsCount})</span>
-            </div>
+            {ratingValue > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "3px", color: "#fbbf24", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                <Star size={13} fill="#fbbf24" />
+                <span style={{ fontWeight: 700, color: "#fff" }}>{ratingValue}</span>
+                {reviewsCount > 0 && (
+                  <span style={{ color: "var(--text-muted)" }}>({reviewsCount})</span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Product Title */}
@@ -340,20 +355,22 @@ export default function ProductCard({ product }) {
           <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "0.85rem" }}>
             <span
               style={{
-                fontSize: "1.35rem",
-                fontWeight: 900,
+                fontSize: "1.32rem",
+                fontWeight: 800,
                 color: "#fff",
+                fontVariantNumeric: "tabular-nums",
                 fontFamily: "var(--font-display)"
               }}
             >
               {formatINR(product.price)}
             </span>
-            {product.originalPrice && (
+            {product.originalPrice > product.price && (
               <span
                 style={{
-                  fontSize: "0.85rem",
+                  fontSize: "0.84rem",
                   color: "var(--text-muted)",
-                  textDecoration: "line-through"
+                  textDecoration: "line-through",
+                  fontVariantNumeric: "tabular-nums"
                 }}
               >
                 {formatINR(product.originalPrice)}

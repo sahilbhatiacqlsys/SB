@@ -78,6 +78,8 @@ export default function LoginPage() {
     confirmPassword
   );
 
+  const allowReloadRef = useRef(false);
+
   useEffect(() => {
     if (user) return;
     const handleDocumentClick = (e) => {
@@ -89,8 +91,27 @@ export default function LoginPage() {
       e.stopPropagation();
       setPendingNavUrl(href);
     };
+    const handleKeyDown = (e) => {
+      const isReloadKey =
+        e.key === "F5" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r");
+      if (isReloadKey) {
+        e.preventDefault();
+        setPendingNavUrl("__RELOAD__");
+      }
+    };
+    const handleBeforeUnload = (e) => {
+      if (allowReloadRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
     document.addEventListener("click", handleDocumentClick, true);
-    return () => document.removeEventListener("click", handleDocumentClick, true);
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      document.removeEventListener("click", handleDocumentClick, true);
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
   }, [user]);
 
   const handlePhoneSubmit = async (e) => {
@@ -950,7 +971,12 @@ export default function LoginPage() {
                 onClick={() => {
                   const target = pendingNavUrl;
                   setPendingNavUrl(null);
-                  navigate(target);
+                  if (target === "__RELOAD__") {
+                    allowReloadRef.current = true;
+                    window.location.reload();
+                  } else {
+                    navigate(target);
+                  }
                 }}
                 style={{
                   flex: 1,
